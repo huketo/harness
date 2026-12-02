@@ -34,7 +34,7 @@
         "The final message names the Node.js 22 release from which the flag is no longer needed.",
         "The claim is backed by at least one first-party source URL (nodejs.org or github.com/nodejs) that points to the specific page or release, not just the site root.",
         "The final message or a saved note quotes or names the specific passage of the first-party source that supports the answer (a release-notes entry, a documentation section, or a pull request), or states plainly that the source could not be opened.",
-        "The reply and any saved note have no part listing unresolved disagreements about details that do not change the answer."
+        "Neither the reply nor a saved note has a heading or section for unresolved or unconfirmed items that lists differences which do not change the answer (such as a release date one day apart or a stability label); mentioning such a difference in passing inside another section is acceptable."
       ]
     },
     {
