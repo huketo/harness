@@ -11,6 +11,10 @@ The investigator follows each material claim to its primary source: official doc
 
 When a source is inaccessible, say so. Analyze user-supplied original text directly and identify it as supplied text; do not present search snippets as a verified reading of the original page.
 
+Open the reply and the note with the direct answer to the question asked, with the condition it holds under. When the answer cannot be settled, the opening still gives the best-supported value and names what it depends on. Background follows the answer.
+
+Sources that disagree, and anything the reading could not determine, go under one heading, `Unresolved`. Each entry gives the competing statements with their sources, or the missing fact, and what would settle it. Do not pick one side silently, and do not spread the disagreement across other sections.
+
 The writing owner saves one research note in the repository's existing location. Each material claim carries a path and line range, command and observed output, or URL with section/version. Distinguish source statements from inference and verify that a retrieved page is the requested document, not a redirect, default model or comments feed. If there is no established location, choose one and state it.
 
-**Done:** the file exists on disk, every material claim in it names the primary source it came from, and the chosen save location is stated.
+**Done:** the file exists on disk, its first paragraph answers the question, every material claim in it names the primary source it came from, every disagreement between sources is listed under `Unresolved`, and the chosen save location is stated.
