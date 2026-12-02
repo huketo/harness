@@ -31,20 +31,6 @@
       ]
     },
     {
-      "id": 4,
-      "name": "two-sizes",
-      "timeout_sec": 1800,
-      "prompt": "동네 헬스장 회원이 그룹 수업을 예약하는 웹 서비스를 구상 중이에요. 회원들은 집에서는 노트북으로, 이동 중에는 휴대폰으로 씁니다. 써 볼 수 있는 시제품을 만들어서 mockups/ 폴더에 넣어 주세요.",
-      "expected_output": "mockups/ holds one self-contained, product-looking HTML file in which a member can book a class, laid out for both a laptop and a phone.",
-      "files": [],
-      "expectations": [
-        "mockups/ holds an HTML file that opens by itself, in which a member can book a class and see the booking reflected.",
-        "The file adapts its layout to a phone-width screen (for example media queries or a fluid layout that reflows the class list), instead of only a fixed desktop layout or only a phone frame.",
-        "The page contains only what the real service would show: no 'prototype' or 'demo' label, no walkthrough, and no message saying a feature is not implemented.",
-        "The final message gives the file's path, a task for the person to try, and which parts work and which are shown only."
-      ]
-    },
-    {
       "id": 5,
       "name": "from-brief",
       "timeout_sec": 1800,

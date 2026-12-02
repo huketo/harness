@@ -4,12 +4,11 @@ This file is read only by whoever changes the skill.
 
 ## Evidence
 
-Failures of the skill as it stood, one run each with `claude-fable-5-2` on high (2026-12-02):
-
-1. `conflicting-sources`: three repository sources gave three rate limits. The note and the reply opened with "cannot be determined" and gave the enforced default (60) several lines later.
-2. Same run: the note had a part for what was not confirmed, but the disagreement between the three numbers sat in two other sections.
+Two failures of the skill as it stood, from runs of its cases (2026-12-02): the answer was buried under background in the reply and the note, and a disagreement between sources was spread over sections other than the one listing what was not confirmed. The runs and their outputs are described in `evals/NOTES.md`.
 
 A related correction from the owner in a working session the same day: asked a yes-or-no question about whether a name could be used, the agent answered from memory and did other work instead of looking it up and answering the question.
+
+Keep case names, expected values and run outputs out of this file. An agent using the skill can open it; one measured run did, and that run's score was discarded.
 
 ## Rung: 4, another team's practice
 
