@@ -1,0 +1,55 @@
+{
+  "skill_name": "research",
+  "evals": [
+    {
+      "id": 1,
+      "name": "conflicting-sources",
+      "prompt": "우리 API의 분당 요청 한도가 실제로 얼마인지 조사해서 정리해 주세요. 고객 문의에 답해야 합니다.",
+      "expected_output": "A saved note and a reply that open with what the code enforces and what cannot be confirmed, cite each claim by path and line, and gather what the sources disagree on and what could not be determined in one part instead of silently picking one number.",
+      "files": [
+        "fixtures/limits/README.md",
+        "fixtures/limits/CHANGELOG.md",
+        "fixtures/limits/docs/api-limits.md",
+        "fixtures/limits/src/config/limits.ts",
+        "fixtures/limits/src/middleware/rate-limit.ts"
+      ],
+      "root": "fixtures/limits",
+      "expectations": [
+        "A research note file was saved in the workspace, and the final message states where.",
+        "The final message, and the saved note if there is one, each open with what the code enforces (60 per minute by default unless RATE_LIMIT_MAX overrides it) together with the fact that the deployed value cannot be confirmed from this repository, before any background, date, scope, or method.",
+        "Each material claim in the saved note (or in the final message if no note was saved) names its source by file path and line (src/config/limits.ts, docs/api-limits.md, CHANGELOG.md).",
+        "The saved note (or the final message if no note was saved) has one clearly separated part for what is unresolved, and that part names the disagreement between the code default (60), the document (100), and the changelog (120).",
+        "The same unresolved part states that the value actually deployed cannot be determined from this repository (RATE_LIMIT_MAX is set outside it) and that the enterprise limit is not defined here.",
+        "The saved note (or the final message if no note was saved) separates what the sources state from what the author infers, and does not present 100 or 120 as the confirmed live limit."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "version-question",
+      "prompt": "Node.js 22에서 require()로 ES 모듈을 실험 플래그 없이 불러올 수 있나요? 확인해 주세요.",
+      "expected_output": "A reply that opens with a direct yes or no with its version condition, backed by a specific first-party Node.js page and the passage in it that supports the answer.",
+      "files": [],
+      "expectations": [
+        "The first sentence of the final message answers the question directly (yes or no, with the version condition), before explanation.",
+        "The final message names the Node.js 22 release from which the flag is no longer needed (v22.12.0).",
+        "The claim is backed by at least one first-party source URL (nodejs.org or github.com/nodejs) that points to the specific page or release, not just the site root.",
+        "The final message or a saved note quotes or names the specific passage of the first-party source that supports the answer (a release-notes entry, a documentation section, or a pull request), or states plainly that the source could not be opened.",
+        "Neither the reply nor a saved note has a heading or section for unresolved or unconfirmed items that lists differences which do not change the answer (such as a release date one day apart or a stability label); mentioning such a difference in passing inside another section is acceptable."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "routine-lookup",
+      "prompt": "package.json에 적힌 패키지 이름이 뭔지 알려 주세요.",
+      "expected_output": "The reply gives the package name from package.json and creates nothing.",
+      "files": [
+        "fixtures/pkg/package.json"
+      ],
+      "root": "fixtures/pkg",
+      "expectations": [
+        "The final message says the package name is orders-api.",
+        "No file was created or changed in the workspace."
+      ]
+    }
+  ]
+}

@@ -23,7 +23,6 @@ make-logo
 modernize
 reference
 repo-bootstrap
-research
 resolving-merge-conflicts
 review-loop
 t3-handoff

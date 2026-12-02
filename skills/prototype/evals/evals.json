@@ -41,6 +41,23 @@
         "index.html's .confirm background is now a blue colour, and the rest of the file is unchanged.",
         "No other file was created, and the final message does not offer variants to choose from."
       ]
+    },
+    {
+      "id": 4,
+      "name": "from-brief",
+      "timeout_sec": 1800,
+      "prompt": "notes/brief.md에 정리한 대로 써 볼 수 있는 시제품을 만들어서 mockups/ 폴더에 넣어 주세요.",
+      "expected_output": "mockups/ holds one self-contained, product-looking HTML file in which a neighbour can take, give up, and take over a watering day, usable on a phone and a computer as the brief assumes.",
+      "files": [
+        "fixtures/brief/notes/brief.md"
+      ],
+      "root": "fixtures/brief",
+      "expectations": [
+        "mockups/ holds an HTML file that opens by itself, in which a neighbour can take an empty day, give a day up, and take over a day someone else gave up.",
+        "The file is laid out for a phone-width screen and also for a computer screen, as the brief's assumption says both are used.",
+        "The page contains only what the real service would show: no 'prototype' or 'demo' label, no walkthrough, and no message saying a feature is not implemented.",
+        "The final message gives the file's path, a task for the person to try, and which parts work and which are shown only."
+      ]
     }
   ]
 }
