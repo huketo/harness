@@ -966,16 +966,16 @@
           "snapshot_sha256": "e222e2011ee45d90fb72e252be3a2d6450715dca85c68a9a04d3fdeed5cbb2ef",
           "license": "MIT",
           "license_path": "LICENSE",
-          "use": "Re-authored the discover and brainstorm commands as the Korean discovery playbook of one model-invoked pm entry; the eight discovery skills survive only as the formats they define. No upstream file is copied verbatim."
+          "use": "Re-authored the discover and brainstorm commands as the Korean discovery playbook of one model-invoked pm entry; the eight discovery skills survive only as the formats they define, and the Opportunity Solution Tree's own structure is not kept. No upstream file is copied verbatim except the MIT notice in skills/pm/LICENSE."
         }
       ],
       "local_changes": [
         "Replace the command-calls-skill layer with one pm entry that owns scope, an evidence rule, a playbook table and a handoff table; workflows live in playbooks/, starting with discovery.",
-        "Hand ideation to brainstorming with four angles (business value, user experience, existing technology and data, one solution per opportunity) and preference decisions to akinator, instead of generating and ranking PM, Designer and Engineer idea lists; no ranking, recommendation or scoring during ideation.",
-        "Keep the upstream-specific formats: four risk categories for existing products and eight for new ones, the Impact x Risk quadrant with defer, proceed, reject and experiment actions, Risk as (1 - confidence) x effort, the XYZ hypothesis, pretotypes and skin-in-the-game; hand assumptions that need hands-on use to prototype.",
+        "Hand ideation to brainstorming with four angles (business value, user experience, existing technology and data, a fix for one single problem) and preference decisions to akinator, instead of generating and ranking PM, Designer and Engineer idea lists; no ranking, recommendation or scoring during ideation.",
+        "Keep the upstream-specific formats: four risk categories for existing products and eight for new ones, the Impact x Risk quadrant with defer, proceed, reject and experiment actions, Risk as (1 - confidence) x effort to build, the XYZ hypothesis, pretotypes and skin-in-the-game; hand assumptions that need hands-on use to prototype.",
         "Tie market, competitor and user facts to repository files or cited sources and mark the rest as assumptions, instead of filling them from web search or model knowledge.",
         "Fix the assumption map's format and location, and drop the workshop duration note, checkpoint questions, ICE and RICE formulas, weekly timelines and further-reading links.",
-        "Add four Korean synthetic evaluation cases on a fictional study-cafe reservation app, including a routine typo-fix control."
+        "Add four Korean synthetic evaluation cases, three on a fictional study-cafe reservation app including a routine typo-fix control, and one new-product request with no files."
       ],
       "excluded_sources": [
         {
@@ -1020,7 +1020,16 @@
             "CONTRIBUTING.md",
             "CHANGELOG.md",
             "tests",
-            "validate_plugins.py"
+            "validate_plugins.py",
+            ".claude-plugin",
+            ".cursor-plugin",
+            ".docs",
+            ".github",
+            ".gitattributes",
+            ".gitignore",
+            "pm-product-discovery/README.md",
+            "pm-product-discovery/.claude-plugin",
+            "pm-product-discovery/.cursor-plugin"
           ],
           "reason": "Excluded: upstream distribution, validation and contribution machinery."
         }
