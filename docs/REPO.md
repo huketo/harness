@@ -127,6 +127,8 @@ mise exec -- node --test t3/scheduled/host-sync.test.mjs
 
 2026-12-02에는 [phuryn/pm-skills](https://github.com/phuryn/pm-skills/tree/9af7bfd0bc47fdad43c2eaa7a43cd13918e7aaef)의 MIT 자료 가운데 `pm-product-discovery`의 `discover`·`brainstorm` 명령과 발상·가정·실험·Opportunity Solution Tree 스킬 여덟 개를, 진입 스킬 `pm`과 첫 플레이북 `playbooks/discovery.md`로 한국어로 다시 써서 편입했습니다. 상류는 명령이 스킬을 부르는 2층 구조이지만, 여기서는 명령을 플레이북으로 옮기고 스킬에서는 상류가 고유하게 정한 형식(기존 제품의 네 위험 범주와 신제품의 여덟 범주, Impact × Risk 사분면별 조치, XYZ 가설과 프리토타입)만 남겼습니다. 진행 방식은 일반 스킬이 소유하고 내용은 `pm`이 소유합니다: 발상은 `brainstorming`에, 사람의 선호로 갈리는 결정은 `akinator`에, 써 봐야 아는 가정은 `prototype`에 넘기며, `brainstorming`에는 호출한 작업이 넘긴 각도를 먼저 쓰고 결과의 경로를 돌려주는 줄을 더했습니다. `akinator`에는 호출한 작업이 넘긴 후보로 시작한다는 줄을 더했습니다. 시장·경쟁사·사용자에 관한 사실은 파일이나 인용한 출처에 묶고, 묶지 못한 것은 가정으로 표시합니다. 나머지 단계의 플레이북은 보류했고, GTM·마케팅·`pm-toolkit`·`pm-ai-shipping`·`live-polls`·`live-qa`는 제외했습니다. 고정 revision·입력 해시·로컬 변경·제외 목록은 `third-party/adopted-skills.json`, 원저작자 고지는 `skills/pm/LICENSE`, 가상 제품 fixture를 쓰는 사례는 `skills/pm/evals/evals.json`에 있습니다.
 
+같은 날 두 번째 단계로 같은 상류의 `pm-execution`에서 `create-prd`·`pre-mortem` 스킬과 `write-prd`·`pre-mortem` 명령을 `pm`의 플레이북 `playbooks/prd.md`와 `playbooks/risk-review.md`로 다시 썼습니다. `prd`에서는 현재 값·목표 값·기간이 붙은 성공 기준과, 근거 없는 주장을 가정으로, 정하지 않은 결정을 열린 질문으로 나누는 규칙만 남겼습니다. `risk-review`에서는 Tiger·Paper Tiger·Elephant의 세 갈래, 출시 전·출시 뒤 30일 안·지켜봄의 시점, 출시 전 위험의 완화 조치·담당·기한만 남기고 출시 뒤의 실패 판정 기준을 더했습니다. 백로그를 다루는 `user-stories`·`job-stories`·`wwas`·`test-scenarios`는 스킬이 없을 때도 백로그 사례가 기대를 모두 통과했으므로 편입하지 않았고, 따라서 `backlog` 플레이북도 만들지 않았습니다. `strategy-red-team`은 가정의 순위를 `discovery`의 가정 지도가 이미 다루므로 편입하지 않았습니다.
+
 ## 서드파티 스킬
 
 설치 관리자가 내려받은 스킬과 플러그인 checkout은 이 레포가 소유하지 않습니다. 관리형 디렉터리를 복사하면 상류 업데이트와 로컬 사본이 갈라지므로, 공개 핀과 필요한 패치만 보존합니다.

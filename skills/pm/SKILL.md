@@ -21,7 +21,7 @@ license: MIT
 | 플레이북 | 쓰는 때 | 산출물 |
 | --- | --- | --- |
 | [`discovery`](playbooks/discovery.md) | 제품·기능 아이디어가 필요할 때, 아이디어나 제품의 위험 가정을 찾고 무엇부터 확인할지 정할 때 | 가정 지도 |
-| [`prd`](playbooks/prd.md) | PRD를 쓰거나 메모·초안을 PRD로 다시 쓸 때. 위험 점검까지 요청하면 PRD를 끝낸 뒤 `risk-review` | 성공 기준과 가정·열린 질문이 있는 PRD |
+| [`prd`](playbooks/prd.md) | PRD를 쓰거나 메모·초안을 PRD로 다시 쓸 때. 위험 점검까지 요청하면 PRD를 끝낸 뒤 `risk-review`, 가정을 무엇부터 확인할지까지 요청하면 PRD를 끝낸 뒤 `discovery` | 성공 기준과 가정·열린 질문이 있는 PRD |
 | [`risk-review`](playbooks/risk-review.md) | PRD나 계획 문서를 두고 출시 전에 무엇이 잘못될지 점검할 때. 위험에서 무엇부터 확인할지까지 요청하면 점검을 끝낸 뒤 `discovery` | 출시 전 점검표 |
 
 ## 인계

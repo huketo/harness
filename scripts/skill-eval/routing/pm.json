@@ -35,6 +35,10 @@
 					"goes_to": "writing-for-humans"
 				},
 				{
+					"prompt": "@planning/prd.md 를 개발 백로그로 나눠주세요. 스토리마다 인수 기준이 필요합니다.",
+					"goes_to": "none"
+				},
+				{
 					"prompt": "사내 위키의 신규 입사자 안내서를 처음 온 사람이 읽기 쉽게 다시 써 주세요.",
 					"goes_to": "writing-for-humans"
 				},
