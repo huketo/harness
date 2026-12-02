@@ -11,7 +11,12 @@
 				"@planning/prd-draft.md 는 메모 수준입니다. 리뷰에 올릴 수 있는 PRD로 다시 써주세요.",
 				"@planning/prd.md 를 다음 달에 출시합니다. 출시 전에 무엇이 잘못될 수 있는지 점검해주세요.",
 				"Run a pre-mortem on our checkout redesign plan before it ships.",
-				"Rewrite this one-page feature memo into a PRD the team can review."
+				"Rewrite this one-page feature memo into a PRD the team can review.",
+				"@research/interview-notes.md 와 @README.md 를 바탕으로 이용자가 앱을 처음 알고 예약해서 재방문하기까지의 고객 여정 지도를 그려주세요.",
+				"@planning/prd-draft.md 의 같이 앉기 기능을 만들기 전에 이용자 인터뷰 질문지를 짜주세요. 이 기능을 쓸 의향이 있는지 확인하고 싶습니다.",
+				"자리잡이를 지금 한 구의 14개 매장에서 서울 전체 스터디카페로 넓히려 합니다. 시장 규모(TAM·SAM·SOM)를 추정해 주세요.",
+				"@research/competitor-notes.md 의 메모를 정리해서 자리잡이의 경쟁 분석과 차별화 기회를 정리해 주세요.",
+				"Build a customer journey map from our user interview notes and highlight the biggest drop-off points."
 			],
 			"should_not_fire": [
 				{
@@ -39,6 +44,10 @@
 					"goes_to": "none"
 				},
 				{
+					"prompt": "@research/interview-notes.md 에 나오는 이용자 A~E의 직업과 앱 예약 횟수만 간단한 표로 정리해서 답해 주세요.",
+					"goes_to": "none"
+				},
+				{
 					"prompt": "사내 위키의 신규 입사자 안내서를 처음 온 사람이 읽기 쉽게 다시 써 주세요.",
 					"goes_to": "writing-for-humans"
 				},
@@ -53,6 +62,39 @@
 				{
 					"prompt": "다음 달 출시하는 같이 앉기 기능의 앱스토어 소개 문구를 써 주세요.",
 					"goes_to": "marketing"
+				},
+				{
+					"prompt": "OAuth 2.1 초안과 RFC 7636 원문에서 PKCE 필수 조건과 refresh token rotation 규정을 조사해서 출처와 함께 정리해 주세요.",
+					"goes_to": "research"
+				},
+				{
+					"prompt": "PostgreSQL 17 공식 문서에서 논리적 복제 슬롯 장애 조치(failover) 동작과 제약 사항을 조사해 주세요.",
+					"goes_to": "research"
+				},
+				{
+					"prompt": "Check the official Node.js 24 documentation for native TypeScript type-stripping limitations and record the citations.",
+					"goes_to": "research"
+				}
+			]
+		},
+		"research": {
+			"should_fire": [
+				"OAuth 2.1 초안과 RFC 7636 원문에서 PKCE 필수 조건과 refresh token rotation 규정을 조사해서 출처와 함께 정리해 주세요.",
+				"PostgreSQL 17 공식 문서에서 논리적 복제 슬롯 장애 조치(failover) 동작과 제약 사항을 조사해 주세요.",
+				"Check the official Node.js 24 documentation for native TypeScript type-stripping limitations and record the citations."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "자리잡이를 지금 한 구의 14개 매장에서 서울 전체 스터디카페로 넓히려 합니다. 시장 규모(TAM·SAM·SOM)를 추정해 주세요.",
+					"goes_to": "pm"
+				},
+				{
+					"prompt": "@research/competitor-notes.md 의 메모를 정리해서 자리잡이의 경쟁 분석과 차별화 기회를 정리해 주세요.",
+					"goes_to": "pm"
+				},
+				{
+					"prompt": "@research/interview-notes.md 와 @README.md 를 바탕으로 이용자가 앱을 처음 알고 예약해서 재방문하기까지의 고객 여정 지도를 그려주세요.",
+					"goes_to": "pm"
 				}
 			]
 		},
@@ -97,6 +139,14 @@
 				{
 					"prompt": "@planning/prd.md 를 다음 달에 출시합니다. 출시 전에 무엇이 잘못될 수 있는지 점검해주세요.",
 					"goes_to": "pm"
+				},
+				{
+					"prompt": "@research/competitor-notes.md 의 메모를 정리해서 자리잡이의 경쟁 분석과 차별화 기회를 정리해 주세요.",
+					"goes_to": "pm"
+				},
+				{
+					"prompt": "자리잡이를 지금 한 구의 14개 매장에서 서울 전체 스터디카페로 넓히려 합니다. 시장 규모(TAM·SAM·SOM)를 추정해 주세요.",
+					"goes_to": "pm"
 				}
 			]
 		},
@@ -108,6 +158,10 @@
 			"should_not_fire": [
 				{
 					"prompt": "@planning/prd-draft.md 는 메모 수준입니다. 리뷰에 올릴 수 있는 PRD로 다시 써주세요.",
+					"goes_to": "pm"
+				},
+				{
+					"prompt": "@planning/prd-draft.md 의 같이 앉기 기능을 만들기 전에 이용자 인터뷰 질문지를 짜주세요. 이 기능을 쓸 의향이 있는지 확인하고 싶습니다.",
 					"goes_to": "pm"
 				}
 			]

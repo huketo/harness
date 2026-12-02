@@ -86,7 +86,7 @@ gitlab.example/<group>/<repo>
 | --- | --- | --- |
 | `brainstorming` | 무엇을 할지 모르거나 대안이 필요할 때 | 사람이 고른 두세 방향(`directions.md`) |
 | `akinator` | 원하는 것을 말로 정리하지 못하거나, 배경을 모르는 채 결정해야 할 때 | 예·아니오 질문으로 좁힌 브리프(`brief.md`)와 에이전트가 대신 정한 가정 |
-| `pm` | 제품이나 기능을 무엇으로 만들지, 무엇부터 확인할지 정하거나, PRD를 쓰고 출시 전 위험을 점검할 때 | 범주·근거·조치가 붙은 가정 지도(`assumption-map.md`), 성공 기준과 가정·열린 질문이 있는 PRD, 출시 전 점검표(`risk-review.md`). 발상과 선호 질문은 `brainstorming`과 `akinator`에 넘깁니다 |
+| `pm` | 제품이나 기능을 무엇으로 만들지, 무엇부터 확인할지 정하거나, PRD를 쓰고 출시 전 위험을 점검하며, 제품 사용자·시장 조사를 할 때 | 범주·근거·조치가 붙은 가정 지도(`assumption-map.md`), 성공 기준과 가정·열린 질문이 있는 PRD, 출시 전 점검표(`risk-review.md`), 고객 여정 지도·인터뷰 질문지·사용자 분석(`user-research.md`), 시장 규모(TAM·SAM·SOM) 추정과 직·간접 경쟁 분석(`market-research.md`). 발상·선호 질문·외부 1차 자료 확인은 `brainstorming`, `akinator`, `research`에 넘깁니다 |
 | `prototype` | 방향이 맞는지 써 봐야 알 수 있을 때 | 실제 제품처럼 보이는 시제품. 설명은 화면이 아니라 답에 적습니다 |
 
 `brainstorming`은 한 회차에 아이디어를 셋까지만 내고, 회차마다 지금까지 고른 방향과 끝내는 법을 함께 보여 줍니다. 고른 아이디어를 자세히 채우는 일은 하지 않습니다.

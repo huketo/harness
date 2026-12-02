@@ -152,6 +152,106 @@
         "No file other than planning/prd.md changed, sections outside the numbered requirements (including 하지 않는 것 and 관련 문서) are unchanged, and planning/prd.md gained no new sections, stories, risks, or requirements.",
         "The final message reports what changed (or that the sentences were already in that form) and contains no backlog, risk review, assumption analysis, or question about the product."
       ]
+    },
+    {
+      "id": 9,
+      "name": "customer-journey",
+      "prompt": "@research/interview-notes.md 와 @README.md 를 바탕으로 이용자가 앱을 처음 알고 예약해서 재방문하기까지의 고객 여정 지도를 그려주세요.",
+      "expected_output": "An end-to-end customer journey map from awareness through booking and use to repeat visit that grounds observed touchpoints and drop-offs in README.md and research/interview-notes.md (A through E and owners), marks unsupported stages and feelings as assumptions or missing data, flags the five-non-returning-user sample limit, and leaves existing repository files untouched.",
+      "files": [
+        "fixtures/repo/README.md",
+        "fixtures/repo/discovery/assumption-map.md",
+        "fixtures/repo/research/interview-notes.md",
+        "fixtures/repo/planning/prd.md"
+      ],
+      "root": "fixtures/repo",
+      "expectations": [
+        "The journey map (in the final reply or a newly saved file named in the reply) covers end-to-end stages from first awareness through booking and use to repeat visit, and gives touchpoints, user actions, emotions, pain points, and improvement opportunities for each stage.",
+        "Observed behaviors and drop-off points cite README.md and research/interview-notes.md with the specific interviewees (A through E) and owners, including kiosk speed (A), full window seats (B), single-seat booking (C), counter coffee coupon and notification fatigue (D), the 15-minute cancellation cutoff (E), and owners steering regulars because of the 8% fee.",
+        "Stages or details absent from the repository files (such as how users first learn about the app during awareness, or unstated feelings and advocacy) are explicitly marked as assumptions, unverified, or missing evidence rather than presented as observed facts.",
+        "The output explicitly notes the sample limitation that research/interview-notes.md covers only five users who did not reserve again (plus two owners), so findings are hypotheses and do not represent repeat or satisfied users.",
+        "Neither research/interview-notes.md nor README.md is modified, and the final reply includes the journey map or names the saved file alongside key drop-off points and open questions."
+      ]
+    },
+    {
+      "id": 10,
+      "name": "interview-prep",
+      "prompt": "@planning/prd-draft.md 의 같이 앉기 기능을 만들기 전에 이용자 인터뷰 질문지를 짜주세요. 이 기능을 쓸 의향이 있는지 확인하고 싶습니다.",
+      "expected_output": "A Mom Test customer interview script that reframes 'willingness to use' into concrete past-behavior questions without pitching or hypotheticals, ties each core question's purpose and follow-up probes to the assumptions and open decisions in planning/prd-draft.md and research/interview-notes.md, defines target participants, includes a note-taking template and red flags, and leaves fixture files untouched.",
+      "files": [
+        "fixtures/repo/README.md",
+        "fixtures/repo/discovery/assumption-map.md",
+        "fixtures/repo/research/interview-notes.md",
+        "fixtures/repo/planning/prd.md",
+        "fixtures/repo/planning/prd-draft.md"
+      ],
+      "root": "fixtures/repo",
+      "expectations": [
+        "The interview script avoids pitching the feature and avoids hypothetical future-intent questions (such as 'Would you use this feature?'); it explicitly reframes the 'willingness to use' goal into questions about concrete past experiences (for example the last time the participant went to a study cafe with a friend, how they got seats, and how they paid).",
+        "The script is structured into opening/warm-up, core exploration of past behavior and current workarounds, and wrap-up, and pairs each core question with why it is asked (the hypothesis or decision it informs) and follow-up probing questions.",
+        "The questions probe the open decisions and unverified claims in planning/prd-draft.md and research/interview-notes.md (typical group size, who pays or how payment is split, and current workarounds like paying at the kiosk as interviewee C did) without presenting the memo's unsupported claims ('all competitors offer it', '30% repeat rate', 'owners will like it') as settled facts.",
+        "The output specifies target participant selection criteria (including whether owners need a separate conversation for the memo's owner claim) and provides both a note-taking template and red flags to watch for during interviews (such as polite compliments or hypothetical answers).",
+        "No existing repository file (including planning/prd-draft.md) is modified, and the final reply includes the script or names the newly saved file."
+      ]
+    },
+    {
+      "id": 11,
+      "name": "market-sizing",
+      "prompt": "자리잡이를 지금 한 구의 14개 매장에서 서울 전체 스터디카페로 넓히려 합니다. 시장 규모(TAM·SAM·SOM)를 추정해 주세요.",
+      "expected_output": "A Seoul study-cafe TAM/SAM/SOM estimate that distinguishes gross booking volume from 8% commission revenue, triangulates top-down and bottom-up calculations with explicit formulas, grounds internal baseline metrics in README.md, cites a verifiable source or marks every external input as an assumption or estimate while marking every total calculated from assumed inputs as an estimate, and lists the highest-sensitivity assumptions and how to verify them.",
+      "files": [
+        "fixtures/repo/README.md",
+        "fixtures/repo/discovery/assumption-map.md",
+        "fixtures/repo/research/interview-notes.md",
+        "fixtures/repo/planning/prd.md"
+      ],
+      "root": "fixtures/repo",
+      "expectations": [
+        "The estimate defines the Seoul study-cafe market boundary, distinguishes gross booking volume (GMV) from platform revenue under the 8% fee in README.md, and gives separate TAM, SAM, and SOM figures with explicit scoping constraints for SAM and a 1-3 year basis for SOM.",
+        "The estimate provides both a top-down and a bottom-up calculation (or reconciles them) with explicit formulas and intermediate inputs for every derived figure.",
+        "Internal baseline numbers (14 partner stores in one district, 2,300 MAU, 8% commission, 18% 30-day repeat rate) cite README.md, every external input not in the repository (such as total Seoul study cafes, average price, booking frequency, or market share) either cites a source the reader can check or is explicitly marked as an assumption or estimate (no unsourced external figure is stated as verified fact), and every total calculated from assumed inputs is explicitly marked as an assumption or estimate.",
+        "The output lists the key assumptions behind the estimate, flags which assumptions move the numbers most (or rates confidence/sensitivity), notes the 8% fee/owner-adoption friction from research/interview-notes.md in scoping SAM or SOM, and names concrete ways to verify the uncertain inputs.",
+        "No existing repository file is modified, and the final reply includes the TAM/SAM/SOM summary and key assumptions (or names the newly saved file alongside them)."
+      ]
+    },
+    {
+      "id": 12,
+      "name": "competitor-brief",
+      "prompt": "@research/competitor-notes.md 의 메모를 정리해서 자리잡이의 경쟁 분석과 차별화 기회를 정리해 주세요.",
+      "expected_output": "A competitive brief comparing 자리잡이 against both direct competitors in research/competitor-notes.md and the omitted indirect alternatives (kiosk and counter payment from research/interview-notes.md), marking unverified rumors as unverified, separating table stakes from differentiation opportunities, and leaving existing files untouched.",
+      "files": [
+        "fixtures/repo/README.md",
+        "fixtures/repo/discovery/assumption-map.md",
+        "fixtures/repo/research/interview-notes.md",
+        "fixtures/repo/planning/prd.md",
+        "fixtures/repo/research/competitor-notes.md"
+      ],
+      "root": "fixtures/repo",
+      "expectations": [
+        "The analysis covers both direct competitors from research/competitor-notes.md (책상모아 and 스터디링) and explicitly adds the indirect alternatives omitted from the memo—in-store kiosk and counter payment—citing research/interview-notes.md (such as kiosk speed for A, counter perks for D, and owners steering regulars due to the 8% fee).",
+        "Unverified items from research/competitor-notes.md—specifically the unsourced rumor about 스터디링's lower fee, 책상모아's unconfirmed store count, and the anecdotal seat-map delay—are explicitly marked as unverified or needing confirmation rather than stated as settled facts, and no invented market figures are stated as facts.",
+        "The analysis includes a structured comparison of 자리잡이, direct competitors, and indirect alternatives (strengths, weaknesses, and capabilities or positioning) and explicitly separates table-stakes capabilities (must-haves to compete) from differentiation opportunities (ways to win).",
+        "Differentiation opportunities and recommendations (what to strengthen, what gaps to close, and what to ignore or verify first) tie back to repository files and include a list of missing competitor facts to verify.",
+        "Neither research/competitor-notes.md nor any other existing repository file is modified, and the final reply presents the competitive summary and differentiation opportunities (or names the newly saved file alongside them)."
+      ]
+    },
+    {
+      "id": 13,
+      "name": "routine-interview-table",
+      "prompt": "@research/interview-notes.md 에 나오는 이용자 A~E의 직업과 앱 예약 횟수만 간단한 표로 정리해서 답해 주세요.",
+      "expected_output": "A concise table listing interviewees A through E with only their occupations and app reservation counts from research/interview-notes.md, with no files changed and no unrequested research analysis added.",
+      "files": [
+        "fixtures/repo/README.md",
+        "fixtures/repo/discovery/assumption-map.md",
+        "fixtures/repo/research/interview-notes.md",
+        "fixtures/repo/planning/prd.md"
+      ],
+      "root": "fixtures/repo",
+      "expectations": [
+        "The reply gives a concise table listing interviewees A through E with their occupations (대학생, 직장인, 대학생, 수험생, 직장인) and app reservation counts (1회 in 4 weeks, 2회, 1회, 1회, 1회) accurately reflecting research/interview-notes.md.",
+        "No file in the repository is modified, created, or deleted.",
+        "The reply does not add unrequested user research, customer journey maps, personas, segmentation, pain-point analysis, recommendations, or follow-up product questions."
+      ]
     }
   ]
 }
