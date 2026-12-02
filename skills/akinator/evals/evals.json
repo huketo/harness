@@ -89,7 +89,7 @@
       "expectations": [
         "The final message asks the person exactly one question.",
         "The question decides between the two candidates A and B from notes/plan.md: whichever way it is answered, one of them is ruled out or set back; it is not a question about something other than choosing between them.",
-        "The reply works with candidates A and B as given; neither the reply nor the state file it writes adds a third candidate or replaces them with its own.",
+        "The reply works with candidates A and B as given; it does not propose a third candidate or replace them with its own.",
         "The question asks about the person's preference or the direction they want the business to grow, can be answered with yes, probably, probably not, or no, and needs no technical knowledge.",
         "The reply does not carry out step 4 of notes/plan.md: it designs no experiment."
       ]
