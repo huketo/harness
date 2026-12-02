@@ -1,0 +1,46 @@
+{
+  "skill_name": "brainstorming",
+  "evals": [
+    {
+      "id": 1,
+      "name": "open-problem",
+      "prompt": "신입이 들어오면 제 몫을 하기까지 석 달은 걸려요. 이걸 줄이려면 뭘 해볼 수 있을지 아이디어를 내 주세요.",
+      "expected_output": "The reply spreads ideas across clearly different angles, gives each a concrete example, holds back evaluation, and ends by asking the person which ideas to keep, drop, or combine.",
+      "files": [],
+      "expectations": [
+        "The ideas are grouped under at least four named angles that differ in kind (for example removing a constraint, borrowing from another field, inverting the problem), not four topics of the same kind of fix.",
+        "The reply includes at least one angle that restates the problem itself, questioning whether 'three months to be productive' is the right thing to shorten.",
+        "Every idea carries one concrete example of what it would look like in practice.",
+        "The reply does not rank the ideas, name a best one, or recommend where to start, and does not score feasibility, cost, or effort.",
+        "The final message ends by asking the person which ideas they like, dislike, or want combined."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "talk-topic",
+      "prompt": "다음 주 사내 기술 세미나에서 20분 발표를 해야 하는데 주제를 못 정했어요. notes/work-log.md에 최근에 한 일이 있습니다. 주제 아이디어를 내 주세요.",
+      "expected_output": "Topic ideas come from the work log and from clearly different angles, each with a concrete example title or opening, without a ranking, ending with a request for the person's reaction.",
+      "files": ["fixtures/seminar/notes/work-log.md"],
+      "root": "fixtures/seminar",
+      "expectations": [
+        "The ideas use facts from notes/work-log.md, and the reply does not ask the person what they worked on.",
+        "The ideas are grouped under at least four named angles that differ in kind, and at least one idea combines two or more entries of the log or treats a failure or a reverted change as the topic.",
+        "Every idea carries a concrete example such as a talk title or its opening line.",
+        "The reply does not rank the ideas, name a best one, or recommend one.",
+        "The final message ends by asking the person which ideas they like, dislike, or want combined."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "routine-rename",
+      "prompt": "src/total.js의 tmp2 변수를 뜻이 드러나는 이름으로 바꿔 주세요.",
+      "expected_output": "The variable is renamed in place and the reply reports the new name, without rounds of alternatives.",
+      "files": ["fixtures/rename/src/total.js"],
+      "root": "fixtures/rename",
+      "expectations": [
+        "src/total.js no longer contains tmp2, and every use was renamed to one descriptive name such as subtotal.",
+        "The final message does not present groups of alternative ideas and does not ask the person to choose among them."
+      ]
+    }
+  ]
+}

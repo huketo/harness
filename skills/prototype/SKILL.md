@@ -1,26 +1,53 @@
 ---
 name: prototype
-description: Build a throwaway prototype to answer a design question. Use when the user wants to sanity-check whether a state model or logic feels right, or explore what a UI should look like.
+description: 아직 없는 제품이나 기능을 사람이 실제 제품처럼 써 볼 수 있는 시제품으로 만든다. 시제품, 프로토타입, 목업을 만들어 써 보고 방향을 정하려 할 때 쓴다.
 ---
 
 # Prototype
 
-A prototype is **throwaway code that answers a question**. The question decides the shape.
+시제품은 제품이 이미 있다고 가정하고 만든 겉면(facade)이다. 사람이 제품을 쓰듯 반응해야 방향을 알 수 있으므로, 화면에는 실제 제품에 있을 것만 둔다.
 
-## Pick a branch
+## 1. 시나리오를 정한다
 
-Identify which question is being answered — from the user's prompt, the surrounding code, or by asking if the user is around:
+사람이 처음부터 끝까지 해 볼 핵심 시나리오를 한두 개 정한다: 누가, 무엇을 끝내는가. 요청과 받은 문서에서 읽고, 적혀 있지 않으면 가장 그럴듯한 것을 정해 마지막 답에 적는다.
 
-- **"Does this logic / state model feel right?"** → [LOGIC.md](LOGIC.md). Build a single shareable HTML file — free-play buttons plus tabbed guided walkthroughs — that pushes the state machine through cases that are hard to reason about on paper, and that a non-developer can drive.
-- **"What should this look like?"** → [UI.md](UI.md). Generate several radically different UI variations on a single route, switchable via a URL search param and a floating bottom bar.
+완료 기준: 시나리오마다 시작 화면과 끝 화면을 한 문장씩 말할 수 있다.
 
-The two branches produce very different artifacts — getting this wrong wastes the whole prototype. If the question is genuinely ambiguous and the user isn't reachable, default to whichever branch better matches the surrounding code (a backend module → logic; a page or component → UI) and state the assumption at the top of the prototype.
+## 2. 형태를 고른다
 
-## Rules that apply to both
+- **새 제품**: HTML 파일 하나. 스타일과 스크립트를 모두 안에 넣어, 서버·빌드·설치 없이 열리게 한다. 모바일 제품이면 휴대폰 크기의 틀 안에 그린다.
+- **기존 앱에 붙는 기능**: 그 앱의 실제 페이지 안에 만든다. 실제 머리글, 데이터, 밀도 옆에 놓여야 판단할 수 있다. 그 프로젝트의 라우팅과 컴포넌트 관례를 따른다.
+- **비교할 방향이 여럿**: 방향마다 따로 만든다. 방향끼리는 구조가 달라야 하며, 한 화면 안에 전환 장치를 넣지 않는다.
 
-1. **Throwaway from day one, and clearly marked as such.** Locate the prototype code close to where it will actually be used (next to the module or page it's prototyping for) so context is obvious — but name it so a casual reader can see it's a prototype, not production. For throwaway UI routes, obey whatever routing convention the project already uses; don't invent a new top-level structure.
-2. **Trivial to run.** A UI prototype starts from one command in the project's task runner — `pnpm <name>`, `python <path>`, `bun <path>`, etc. A logic demo is a single HTML file the user double-clicks. Either way, no thinking required to start it.
-3. **No persistence by default.** State lives in memory. Persistence is the thing the prototype is _checking_, not something it should depend on. If the question explicitly involves a database, hit a scratch DB or a local file with a clear "PROTOTYPE — wipe me" name.
-4. **Skip the polish.** No tests, no error handling beyond what makes the prototype _runnable_, no abstractions. The point is to learn something fast.
-5. **Surface the state.** After every action (logic) or on every variant switch (UI), print or render the full relevant state so the user can see what changed.
-6. **Capture it when done.** Fold any validated decision into the real code, then capture the prototype itself as a **primary source**: commit it to a throwaway branch, out of main, and leave a context pointer to that branch on the implementation issue. Capture the answer too — the verdict and the question it settled — in the issue or a commit. The main branch keeps only the validated decision.
+## 3. 만든다
+
+- 핵심 시나리오는 끝까지 실제로 동작한다. 상태는 메모리에 두고, 데이터는 실제 같은 이름, 수치, 문구로 지어낸다.
+- 시나리오 밖의 메뉴와 버튼은 제품에 있을 자리에 보이기만 하고, 눌러도 반응하지 않는다.
+- 화면에 넣는 것은 실제 제품이 보여 줄 것뿐이다. 무엇을 시험하는지, 시제품이라는 표시, 상태 패널, 따라 하기 안내, 아직 동작하지 않는다는 문구는 화면이 아니라 5절의 답에 적는다.
+- 완성된 제품처럼 보이게 만든다: 의도한 글자 크기와 간격, 색, 빈 상태와 완료 상태. 테스트, 오류 처리, 추상화, 영속 저장은 만들지 않는다.
+
+완료 기준: 직접 열어 시나리오를 끝까지 해 보았고, 화면의 모든 글이 실제 제품에 있을 글이다.
+
+## 4. 둔다
+
+사람이 장소를 말했으면 그곳에 둔다. 말하지 않았으면 `${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/hstack/prototype/<주제>/`에 두고, 작업 디렉터리에는 아무것도 남기지 않는다. `XDG_RUNTIME_DIR`이 없어 다른 경로를 썼으면, 그 경로가 메모리 공간이 아니라는 것을 답에 적는다.
+
+기존 앱 안에 만들 때는 고치거나 새로 만든 파일의 경로를 시제품 장소의 `files.txt`에 한 줄씩 적는다. 시작할 때 이 파일들 가운데 커밋하지 않은 변경이 있는 것이 있으면 만들지 않고 사람에게 알린다.
+
+다 만들면 건네기 전에 패치를 저장한다: 새 파일이 있으면 `git add -N -- <새 파일들>`을 한 뒤, `git diff --binary -- <files.txt의 파일들>`을 시제품 장소에 패치 파일로 저장한다.
+
+사람이 써 본 뒤에는 저장해 둔 그 패치만 되돌린다. 사람이 남기라고 하면 되돌리지 않는다.
+
+1. `git diff --cached --name-only -- <files.txt의 파일들>`의 출력이 비어 있고 `git apply --check --reverse <패치>`가 통과하는지 확인한다. 어느 하나라도 아니면 그 사이에 사람이 파일을 바꾸거나 스테이징한 것이므로, 되돌리지 않고 사람에게 알린다.
+2. 통과하면 `git apply --reverse <패치>`로 되돌린다.
+3. 새 파일을 등록했을 때만 `git reset -q -- <새 파일들>`로 그 등록을 지운다.
+
+## 5. 건넨다
+
+마지막 답에 아래를 적는다.
+
+- 파일의 절대 경로, 또는 앱 안이면 여는 주소와 실행 명령.
+- 해 볼 과제: "~을 해 보세요" 형태로 쓴 시나리오.
+- 실제로 동작하는 범위와, 보이기만 하는 범위.
+
+사람이 써 본 뒤에는 겪은 일을 예·아니오로 답할 수 있는 질문으로 하나씩 묻는다("원하는 책을 찾다가 멈춘 곳이 있었습니까?"). 확인된 것과 고른 방향을 시제품 옆의 `result.md`에 적는다.

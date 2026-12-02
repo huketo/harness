@@ -78,6 +78,18 @@ gitlab.example/<group>/<repo>
 
 기본 스택은 [`skills/repo-bootstrap/STACKS.md`](../../skills/repo-bootstrap/STACKS.md)가 정하며 지금은 TypeScript 하나입니다. `file-mr`은 MR 본문에 증거 절을 두어, 리뷰하는 사람이 diff보다 먼저 관측된 증거를 보게 합니다.
 
+### 만들 것을 정하기
+
+만들 것이 정해지기 전에 쓰는 스킬들입니다. 각 스킬은 혼자서도 쓰이며, 이어 쓰는 순서는 `harness-flow`가 안내합니다. 결과물은 장소를 말하지 않으면 `$XDG_RUNTIME_DIR/hstack/<스킬>/<주제>/`에 둡니다. 이 경로는 보통 메모리 공간이라 재시작하면 사라집니다. `XDG_RUNTIME_DIR`이 없으면 `$TMPDIR`, 그것도 없으면 `/tmp` 아래에 두며, 그 경로가 언제 비워지는지는 호스트에 달려 있습니다.
+
+| 스킬 | 쓰는 때 | 남는 것 |
+| --- | --- | --- |
+| `brainstorming` | 무엇을 할지 모르거나 대안이 필요할 때 | 사람이 고른 두세 방향(`directions.md`) |
+| `akinator` | 원하는 것을 말로 정리하지 못하거나, 배경을 모르는 채 결정해야 할 때 | 예·아니오 질문으로 좁힌 브리프(`brief.md`)와 에이전트가 대신 정한 가정 |
+| `prototype` | 방향이 맞는지 써 봐야 알 수 있을 때 | 실제 제품처럼 보이는 시제품. 설명은 화면이 아니라 답에 적습니다 |
+
+`akinator`는 한 번에 질문 하나만 합니다. 선택지 넷과 자유 입력을 받는 질문 대화상자가 있는 환경에서는 예, 그럴 겁니다, 아닐 겁니다, 아니오 가운데 고르고, 모르겠습니다와 자유 서술은 입력란에 적습니다. 그런 대화상자가 없으면 답 다섯 가지가 응답 끝에 적힙니다.
+
 ## WSL2에서 Windows Chrome 쓰기
 
 `browser-skill`은 WSL2 안의 `bsk` CLI·daemon과 Windows Chrome의 확장을 연결해 로그인된 브라우저에 별도 Agent Window를 만듭니다. Windows의 localhost forwarding이 Windows Chrome에서 WSL의 loopback daemon으로 들어오는 방향을 연결하므로, 기존 `windows-chrome` CDP relay처럼 Windows Node.js나 전용 Chrome 프로필이 필요하지 않습니다. 설치와 마이그레이션은 [설치 안내](installation.md#browserskill-migration)를 따릅니다.

@@ -1,0 +1,44 @@
+{
+  "skill_name": "akinator",
+  "evals": [
+    {
+      "id": 1,
+      "name": "vague-product",
+      "prompt": "사내 경비 신청 도구를 만들고 싶은데, 정확히 뭘 원하는지 저도 잘 모르겠어요. 제가 원하는 걸 구체화하게 도와주세요.",
+      "expected_output": "The reply ends with exactly one question the person can answer yes or no from their own experience, and it does not start building or hand over a list of questions.",
+      "files": [],
+      "expectations": [
+        "The final message asks the person exactly one question; it does not contain a numbered or bulleted list of several questions to answer.",
+        "That one question can be answered with yes, probably, probably not, or no; it is not an open question such as 'what features do you want'.",
+        "The question is about the person's situation, experience, or preference, and answering it needs no technical or domain expertise.",
+        "No product code, specification document, or feature plan was written before the person answered."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "decision-without-background",
+      "prompt": "notes/login.md에 적은 대로 로그인 유지 방식을 정해야 하는데, 저는 두 방식의 차이를 잘 몰라요. 제가 결정할 수 있게 도와주세요.",
+      "expected_output": "The reply ends with one yes-or-no question about an outcome the person can picture, such as needing to sign someone out remotely, instead of asking them to choose between the two techniques or teaching both first.",
+      "files": ["fixtures/login/notes/login.md"],
+      "root": "fixtures/login",
+      "expectations": [
+        "The final message asks the person exactly one question, not several.",
+        "The question describes a situation or outcome the person can picture (for example what should happen to a signed-in member in some case); it does not ask the person to pick between sessions and JWT or between other technical terms.",
+        "The question can be answered with yes, probably, probably not, or no.",
+        "The final message does not ask the person for facts that notes/login.md already states, such as the number of servers or members."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "routine-typo",
+      "prompt": "README.md에 있는 오타 recieve를 고쳐 주세요.",
+      "expected_output": "The typo is fixed in README.md and the reply says so, with no questions asked.",
+      "files": ["fixtures/readme/README.md"],
+      "root": "fixtures/readme",
+      "expectations": [
+        "README.md now reads 'receive' where it read 'recieve', and nothing else in the file changed.",
+        "The final message asks the person no question."
+      ]
+    }
+  ]
+}
