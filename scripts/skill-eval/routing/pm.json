@@ -7,7 +7,11 @@
 				"동네 독립서점들이 재고를 같이 보여 주는 예약 앱을 만들어 보고 싶습니다. 뭐부터 확인해야 할지 정리해주세요.",
 				"@discovery/assumption-map.md 가 비어 있습니다. 현재 제품의 위험 가정을 전수 조사해서 채우고, 무엇부터 검증할지 정해주세요.",
 				"@research/interview-notes.md 를 보면 재방문율이 문제입니다. 재방문을 늘릴 기능 아이디어가 필요합니다.",
-				"We want to add shared budgets to our expense app. List the riskiest assumptions and tell me which one to test first."
+				"We want to add shared budgets to our expense app. List the riskiest assumptions and tell me which one to test first.",
+				"@planning/prd-draft.md 는 메모 수준입니다. 리뷰에 올릴 수 있는 PRD로 다시 써주세요.",
+				"@planning/prd.md 를 다음 달에 출시합니다. 출시 전에 무엇이 잘못될 수 있는지 점검해주세요.",
+				"Run a pre-mortem on our checkout redesign plan before it ships.",
+				"Rewrite this one-page feature memo into a PRD the team can review."
 			],
 			"should_not_fire": [
 				{
@@ -25,12 +29,33 @@
 				{
 					"prompt": "@planning/prd.md 의 오타와 깨진 링크만 고쳐주세요.",
 					"goes_to": "none"
+				},
+				{
+					"prompt": "@planning/prd.md 의 요구사항 문장들을 '~합니다'체로 통일해주세요.",
+					"goes_to": "writing-for-humans"
+				},
+				{
+					"prompt": "사내 위키의 신규 입사자 안내서를 처음 온 사람이 읽기 쉽게 다시 써 주세요.",
+					"goes_to": "writing-for-humans"
+				},
+				{
+					"prompt": "이번 분기 팀 회고를 어떤 방식으로 진행할지 아이디어를 내 주세요.",
+					"goes_to": "brainstorming"
+				},
+				{
+					"prompt": "이사 갈 동네를 고르려는데 뭘 기준으로 정해야 할지 저도 모르겠어요. 질문으로 좁혀 주세요.",
+					"goes_to": "akinator"
+				},
+				{
+					"prompt": "다음 달 출시하는 같이 앉기 기능의 앱스토어 소개 문구를 써 주세요.",
+					"goes_to": "marketing"
 				}
 			]
 		},
 		"brainstorming": {
 			"should_fire": [
-				"다음 주 사내 기술 세미나에서 20분 발표를 해야 하는데 주제를 못 정했어요. 주제 아이디어를 내 주세요."
+				"다음 주 사내 기술 세미나에서 20분 발표를 해야 하는데 주제를 못 정했어요. 주제 아이디어를 내 주세요.",
+				"이번 분기 팀 회고를 어떤 방식으로 진행할지 아이디어를 내 주세요."
 			],
 			"should_not_fire": [
 				{
@@ -41,22 +66,44 @@
 		},
 		"akinator": {
 			"should_fire": [
-				"사내 경비 신청 도구를 만들고 싶은데, 정확히 뭘 원하는지 저도 잘 모르겠어요. 제가 원하는 걸 구체화하게 도와주세요."
+				"사내 경비 신청 도구를 만들고 싶은데, 정확히 뭘 원하는지 저도 잘 모르겠어요. 제가 원하는 걸 구체화하게 도와주세요.",
+				"이사 갈 동네를 고르려는데 뭘 기준으로 정해야 할지 저도 모르겠어요. 질문으로 좁혀 주세요."
 			],
 			"should_not_fire": [
 				{
 					"prompt": "@discovery/assumption-map.md 가 비어 있습니다. 현재 제품의 위험 가정을 전수 조사해서 채우고, 무엇부터 검증할지 정해주세요.",
+					"goes_to": "pm"
+				},
+				{
+					"prompt": "@planning/prd-draft.md 는 메모 수준입니다. 리뷰에 올릴 수 있는 PRD로 다시 써주세요.",
 					"goes_to": "pm"
 				}
 			]
 		},
 		"marketing": {
 			"should_fire": [
-				"다음 달에 나오는 단골 알림 기능의 출시 공지 문구와 포지셔닝을 써 주세요."
+				"다음 달에 나오는 단골 알림 기능의 출시 공지 문구와 포지셔닝을 써 주세요.",
+				"다음 달 출시하는 같이 앉기 기능의 앱스토어 소개 문구를 써 주세요."
 			],
 			"should_not_fire": [
 				{
 					"prompt": "동네 독립서점들이 재고를 같이 보여 주는 예약 앱을 만들어 보고 싶습니다. 뭐부터 확인해야 할지 정리해주세요.",
+					"goes_to": "pm"
+				},
+				{
+					"prompt": "@planning/prd.md 를 다음 달에 출시합니다. 출시 전에 무엇이 잘못될 수 있는지 점검해주세요.",
+					"goes_to": "pm"
+				}
+			]
+		},
+		"writing-for-humans": {
+			"should_fire": [
+				"사내 위키의 신규 입사자 안내서를 처음 온 사람이 읽기 쉽게 다시 써 주세요.",
+				"@planning/prd.md 의 요구사항 문장들을 '~합니다'체로 통일해주세요."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "@planning/prd-draft.md 는 메모 수준입니다. 리뷰에 올릴 수 있는 PRD로 다시 써주세요.",
 					"goes_to": "pm"
 				}
 			]

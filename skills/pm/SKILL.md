@@ -1,6 +1,6 @@
 ---
 name: pm
-description: 제품이나 기능을 무엇으로 만들지, 무엇부터 확인할지 정할 때 쓴다. 제품·기능 아이디어, 위험 가정, 검증 순서와 실험. 제품과 무관한 아이디어는 brainstorming, 원하는 것을 말로 정리하지 못하는 사람은 akinator, 포지셔닝·출시·카피는 marketing으로 간다.
+description: 제품이나 기능을 무엇으로 만들지, 무엇부터 확인할지 정하거나, PRD를 쓰고 출시 전 위험을 점검할 때 쓴다. 제품·기능 아이디어, 위험 가정, 검증 순서와 실험, PRD 작성·재작성, 출시 전 사전 부검(pre-mortem). 제품과 무관한 아이디어는 brainstorming, 원하는 것을 말로 정리하지 못하는 사람은 akinator, 포지셔닝·출시 공지·카피는 marketing, 문서의 문장과 용어만 고치는 일은 writing-for-humans로 간다.
 license: MIT
 ---
 
@@ -21,6 +21,8 @@ license: MIT
 | 플레이북 | 쓰는 때 | 산출물 |
 | --- | --- | --- |
 | [`discovery`](playbooks/discovery.md) | 제품·기능 아이디어가 필요할 때, 아이디어나 제품의 위험 가정을 찾고 무엇부터 확인할지 정할 때 | 가정 지도 |
+| [`prd`](playbooks/prd.md) | PRD를 쓰거나 메모·초안을 PRD로 다시 쓸 때. 위험 점검까지 요청하면 PRD를 끝낸 뒤 `risk-review` | 성공 기준과 가정·열린 질문이 있는 PRD |
+| [`risk-review`](playbooks/risk-review.md) | PRD나 계획 문서를 두고 출시 전에 무엇이 잘못될지 점검할 때. 위험에서 무엇부터 확인할지까지 요청하면 점검을 끝낸 뒤 `discovery` | 출시 전 점검표 |
 
 ## 인계
 
