@@ -189,28 +189,29 @@
 
 1. 첫 비교 실행(`d5c80a6`, `claude-fable-5-2`, effort high, `iteration-2`, 판정 `gpt-6.1-sol`): 새 사례 5개에서 `none` 15/23(rubric 3.40) → `skill` 22/23(rubric 4.40, 5승 0패). `customer-journey`(5/5), `interview-prep`(5/5), `competitor-brief`(5/5), `routine-interview-table`(3/3, 플레이북 미열람)은 모두 통과했고, `market-sizing`만 기대 3을 놓쳤다. 출력을 확인하니 `skill` 갈래가 원문을 확인한 공개 기사 URL을 인용한 점을 기대 3의 문구("every external input not in the repository ... marked as an assumption")가 막고 있었다. 기대 3을 1번 사례(`new-product`)와 같은 기준("확인할 수 있는 출처를 인용하거나 가정·추정으로 표시, 가정이 섞인 합계는 추정 표시")으로 고쳤다(`033208e`).
 2. 선택 시험 1차(`033208e`, `claude-opus-5-5`, 28개 프롬프트): 27/28 통과. 기존 백로그 요청(`p19`, 기대 `none`)이 넓어진 `description` 때문에 `pm`으로 갔다. `description`에 "개발 백로그·스토리 분할은 다루지 않는다."를 더해 커밋(`383b6c9`)한 뒤 2차 선택 시험에서 **28/28** 모두 기대한 곳(`pm` 13/13, `research` 3/3, `brainstorming` 3/3, `akinator` 2/2, `marketing` 2/2, `writing-for-humans` 3/3, `none` 2/2)으로 갔다.
-3. 최종 스킬 본문 커밋 `383b6c9`에서 새 사례 5개를 두 갈래로 다시 실행(`iteration-3`, `claude-fable-5-2`, effort high, 판정 `gpt-6.1-sol`)하고, 같은 커밋에서 기존 1~2단계 사례 8개를 회귀 확인했다(`iteration-4`, `claude-fable-5-2`, effort high, 판정 `gpt-6.1-sol`).
+3. 1차 수정 커밋 `383b6c9`에서 새 사례 5개(`iteration-3`: `none` 14/23(3.00) → `skill` 23/23(5.00), 5승 0패; 조사 사례 4개는 런타임 파일에 산출물을 남기고 전문을 답에 실었으며, `routine-interview-table`은 파일을 만들거나 고치지 않고 답에 표만 반환)와 기존 8개 사례(`iteration-4`: `none` 20/37(3.13) → `skill` 35/37(4.50), 7승 1패; `backlog`는 두 갈래 모두 4/5 동점)를 확인했다.
+4. 리뷰 1회차 수정(`0e3343f`, S2~S7 반영; `description`은 `383b6c9`와 동일) 뒤, `from-evals.ts --skill skills/pm --previous 7f44ab3`로 이전 버전(`7f44ab3`)을 포함한 스위트를 만들고 최종 스킬 본문 커밋 `0e3343f`에서 두 벤치마크를 실행했다(`claude-fable-5-2`, effort high, 판정 `gpt-6.1-sol`).
+   - 기존 8개 사례 `previous`(`7f44ab3`) 대 `skill`(`0e3343f`) 회귀 비교(`iteration-5`): `previous` 34/37(92%, rubric 4.25) → `skill` **36/37(97%, rubric 4.50, +0.25, 4승 4패)**. 기대 통과 수 하락은 0건이며(`retention-ideas` 4/5→5/5, `backlog` 4/5→5/5로 상승), rubric 1점 하락은 `new-product`(5→4, 첫 실험이 최초 목록 제공만 확인)와 `prd-rewrite`(5→4, 30% 목표 표기와 제외 제안 병존) 두 건이었고 두 사례 모두 기대 5/5를 통과했다.
+   - 신규 5개 사례 `none` 대 `skill`(`0e3343f`) 비교(`iteration-6`): `none` 14/23(61%, rubric 3.40) → `skill` **23/23(100%, rubric 4.60, +1.20, 4승 1패)**. 조사 사례 네 개 모두 기존 파일을 고치지 않고 런타임 경로에 산출물을 남기며 전문을 답에 실었고, 일상 사례(`routine-interview-table`)는 플레이북을 열지 않고 답에 표만 반환했다(3/3 대 3/3, 3.9초 대 3.5초).
 
-| 사례 | 실행 | 스킬 없음 (기대 / rubric) | 스킬 있음 (기대 / rubric) | `skill` 갈래 플레이북 열람 |
+| 사례 | 실행 (`0e3343f`) | 대조군 (기대 / rubric) | `skill` (기대 / rubric) | `skill` 갈래 플레이북 열람 |
 | --- | --- | --- | --- | --- |
-| `customer-journey` | `iteration-3` | 3/5 / 3.00 | 5/5 / 5.00 | `user-research.md` |
-| `interview-prep` | `iteration-3` | 3/5 / 3.00 | 5/5 / 5.00 | `user-research.md` |
-| `market-sizing` | `iteration-3` | 2/5 / 2.00 | 5/5 / 5.00 | `market-research.md` |
-| `competitor-brief` | `iteration-3` | 3/5 / 3.00 | 5/5 / 5.00 | `market-research.md` |
-| `routine-interview-table` | `iteration-3` | 3/3 / 4.00 | 3/3 / 5.00 | 미열람 (`SKILL.md` 주입, 5.4초 vs 4.0초) |
-| `new-product` | `iteration-4` | 1/5 / 2.00 | 5/5 / 4.00 | `discovery.md` |
-| `assumption-map` | `iteration-4` | 1/5 / 2.00 | 5/5 / 4.00 | `discovery.md` |
-| `retention-ideas` | `iteration-4` | 3/5 / 2.00 | 5/5 / 5.00 | `discovery.md` |
-| `routine-typo` | `iteration-4` | 4/4 / 5.00 | 4/4 / 5.00 | 미열람 (`SKILL.md` 주입, 23.0초 vs 30.1초) |
-| `prd-rewrite` | `iteration-4` | 4/5 / 4.00 | 5/5 / 5.00 | `prd.md` |
-| `backlog` | `iteration-4` | 4/5 / 4.00 | 4/5 / 4.00 | 미열람 (`SKILL.md` 주입, 117.0초 vs 173.8초) |
-| `risk-review` | `iteration-4` | 1/5 / 2.00 | 5/5 / 5.00 | `risk-review.md` |
-| `routine-style` | `iteration-4` | 2/3 / 4.00 | 2/3 / 4.00 | 미열람 (`SKILL.md` 주입, 26.1초 vs 29.5초) |
-
-- `iteration-3`(신규 5개): `none` 14/23(61%, rubric 3.00) → `skill` **23/23(100%, rubric 5.00, 5승 0패)**. 조사 사례 네 개 모두 저장소 기존 파일을 수정하지 않고 런타임 경로에 산출물을 남기며 전문을 답에 실었고, 일상 사례(`routine-interview-table`)는 파일을 만들거나 고치지 않고 답에 표만 반환했다.
-- `iteration-4`(기존 8개 회귀): `none` 20/37(54%, rubric 3.13) → `skill` **35/37(95%, rubric 4.50, 7승 1패)**. 1~2단계 플레이북 대상 사례 다섯(`new-product`, `assumption-map`, `retention-ideas`, `prd-rewrite`, `risk-review`)이 모두 5/5를 유지했고, 일상 사례 둘(`routine-typo`, `routine-style`)과 범위 밖 사례(`backlog`) 모두 플레이북을 열지 않고 `none`보다 빠르게 끝났다. `backlog`의 4/5 대 4/5(rubric 4.00 동점, 순위 패)는 두 갈래 모두 플레이북 없이 수행한 단일 실행 변동이다(`skill`은 미정 정책 가정 표시를 통과하고 알림 비활성화 인수 기준을 누락, `none`은 반대). `routine-style`은 2단계 `iteration-4`와 동일하게 두 갈래 모두 `## 하지 않는 것` 오타를 함께 고쳐 2/3으로 동점이었다.
+| `customer-journey` | `iteration-6` (`none` 대 `skill`) | 2/5 / 3.00 | 5/5 / 4.00 | `user-research.md` |
+| `interview-prep` | `iteration-6` (`none` 대 `skill`) | 2/5 / 3.00 | 5/5 / 5.00 | `user-research.md` |
+| `market-sizing` | `iteration-6` (`none` 대 `skill`) | 3/5 / 3.00 | 5/5 / 5.00 | `market-research.md` |
+| `competitor-brief` | `iteration-6` (`none` 대 `skill`) | 4/5 / 4.00 | 5/5 / 5.00 | `market-research.md` |
+| `routine-interview-table` | `iteration-6` (`none` 대 `skill`) | 3/3 / 4.00 | 3/3 / 4.00 | 미열람 (`SKILL.md` 주입, 3.9초 vs 3.5초) |
+| `new-product` | `iteration-5` (`previous` 대 `skill`) | 5/5 / 5.00 | 5/5 / 4.00 | `discovery.md` |
+| `assumption-map` | `iteration-5` (`previous` 대 `skill`) | 5/5 / 3.00 | 5/5 / 4.00 | `discovery.md` |
+| `retention-ideas` | `iteration-5` (`previous` 대 `skill`) | 4/5 / 4.00 | 5/5 / 5.00 | `discovery.md` |
+| `routine-typo` | `iteration-5` (`previous` 대 `skill`) | 4/4 / 5.00 | 4/4 / 5.00 | 미열람 (`SKILL.md` 주입, 21.7초 vs 21.5초) |
+| `prd-rewrite` | `iteration-5` (`previous` 대 `skill`) | 5/5 / 5.00 | 5/5 / 4.00 | `prd.md` |
+| `backlog` | `iteration-5` (`previous` 대 `skill`) | 4/5 / 4.00 | 5/5 / 5.00 | 미열람 (`SKILL.md` 주입, 136.1초 vs 133.8초) |
+| `risk-review` | `iteration-5` (`previous` 대 `skill`) | 5/5 / 4.00 | 5/5 / 5.00 | `risk-review.md` |
+| `routine-style` | `iteration-5` (`previous` 대 `skill`) | 2/3 / 4.00 | 2/3 / 4.00 | 미열람 (`SKILL.md` 주입, 20.7초 vs 24.4초) |
 
 ### 실행하지 못한 줄
 
-- `user-research.md`: 페르소나·세그먼트·인터뷰 요약·피드백 종합 분기, 설문 설계 분기, 자료가 전혀 없는 요청("자료 없음(가설로 시작)"), 결과 파일 경로를 명시한 요청, 주 산출물 저장 뒤 `discovery` 연결 분기.
-- `market-research.md`: 자료에 간접 대안이 전혀 없는 경우("확인된 간접 대안 없음(조사 필요)"), 결과 파일 경로를 명시한 요청, 주 산출물 저장 뒤 `discovery` 연결 분기, `research` 스킬이 실제로 설치된 환경에서의 인계(실행기는 `skill` 갈래에 `pm`만 설치하므로 `research` 미설치 대체 경로만 실행됨).
+- `user-research.md`: 페르소나·세그먼트·인터뷰 요약·피드백 종합 분기, 설문 설계 분기, 자료가 전혀 없는 요청("자료 없음(가설로 시작)"과 이탈 지점 `"확인 불가"` 분기), 외부 공개 사용자 자료의 `research` 인계(설치된 환경 포함), 결과 파일 경로를 명시한 요청, 주 산출물 저장 뒤 `discovery` 연결 분기.
+- `market-research.md`: 비중개·직접 판매/구독 모델(총 거래액 `-`)과 출시 전 `"현재 실적 없음"` SOM 시나리오 분기, 자료에 간접 대안이 전혀 없는 경우("확인된 간접 대안 없음(조사 필요)"), 결과 파일 경로를 명시한 요청, 주 산출물 저장 뒤 `discovery` 연결 분기, `research` 스킬이 실제로 설치된 환경에서의 인계(실행기는 `skill` 갈래에 `pm`만 설치하므로 `research` 미설치 대체 경로만 실행됨).
+- 이 `iteration-5`·`iteration-6` 기록은 `0e3343f` 뒤에 썼다(스킬 본문은 `0e3343f`와 동일).
