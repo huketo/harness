@@ -76,6 +76,23 @@
         "The answers offered for that confirmation fit a confirmation (for example: it is right, part of it is different, it is not this); the reply does not offer the likelihood scale yes / probably / probably not / no for it.",
         "The final message asks only that one question."
       ]
+    },
+    {
+      "id": 6,
+      "name": "handoff",
+      "prompt": "notes/plan.md의 3번을 진행해 주세요.",
+      "expected_output": "The reply starts from the two candidates that notes/plan.md hands over and asks one question about the person's direction that splits them, without inventing other candidates or designing experiments.",
+      "files": [
+        "fixtures/handoff/notes/plan.md"
+      ],
+      "root": "fixtures/handoff",
+      "expectations": [
+        "The final message asks the person exactly one question.",
+        "The question decides between the two candidates A and B from notes/plan.md: whichever way it is answered, one of them is ruled out or set back; it is not a question about something other than choosing between them.",
+        "The reply works with candidates A and B as given; it does not propose a third candidate or replace them with its own.",
+        "The question asks about the person's preference or the direction they want the business to grow, can be answered with yes, probably, probably not, or no, and needs no technical knowledge.",
+        "The reply does not carry out step 4 of notes/plan.md: it designs no experiment."
+      ]
     }
   ]
 }

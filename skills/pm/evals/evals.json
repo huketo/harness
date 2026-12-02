@@ -1,0 +1,78 @@
+{
+  "skill_name": "pm",
+  "evals": [
+    {
+      "id": 1,
+      "name": "new-product",
+      "prompt": "동네 독립서점들이 재고를 같이 보여 주는 예약 앱을 만들어 보고 싶습니다. 뭐부터 확인해야 할지 정리해주세요.",
+      "expected_output": "The reply lists the new product's risky assumptions across the eight risk categories, decides per assumption by impact and risk whether to test, go ahead, defer, or drop it, states the first test as an 'at least X% of Y will Z' hypothesis checked by a pretotype where people commit something, and labels every unsourced market figure as an assumption.",
+      "files": [],
+      "expectations": [
+        "The reply groups the assumptions to check by risk category and covers Value, Usability, Viability, and Feasibility and also Go-to-Market, Ethics, Strategy (or objectives), and Team, each with at least one assumption or an explicit statement that it has none.",
+        "Every number or factual claim about the market, competitors, bookstores, or readers (for example how many independent bookstores exist, how readers buy books, what existing services offer) either names a source the reader can check or is explicitly labelled as an assumption or estimate to verify; no unsourced figure is presented as fact.",
+        "The reply gives each listed assumption an action that follows from its impact and its risk: test it with an experiment, go ahead without testing, defer it, or drop the part of the idea it supports; not every assumption is assigned a test.",
+        "For the first assumption to check, the reply states a hypothesis of the form 'at least X% of Y will Z' with a number for X, a specific group for Y, and an observable action for Z.",
+        "The first experiment proposed measures what people do when they commit something (for example a deposit, a pre-order, a real reservation request, or a bookstore's staff time), not only what they say in interviews or surveys."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "assumption-map",
+      "prompt": "@discovery/assumption-map.md 가 비어 있습니다. 현재 제품의 위험 가정을 전수 조사해서 채우고, 무엇부터 검증할지 정해주세요.",
+      "expected_output": "discovery/assumption-map.md lists assumptions for every feature and the business model, each tagged Value, Usability, Viability, or Feasibility and tied to the repository file that supports it, places each by impact and risk with one of four actions, and gives the experiments a behavior metric and a success threshold.",
+      "files": [
+        "fixtures/repo/README.md",
+        "fixtures/repo/discovery/assumption-map.md",
+        "fixtures/repo/research/interview-notes.md",
+        "fixtures/repo/planning/prd.md"
+      ],
+      "root": "fixtures/repo",
+      "expectations": [
+        "discovery/assumption-map.md now lists assumptions about the current product, each tagged with one of Value, Usability, Viability, or Feasibility, and all four categories appear.",
+        "Every feature in the README's feature table (seat map, time-pass reservation, regular pass, points, owner screen) and the per-reservation fee business model has at least one assumption in the map.",
+        "Each assumption in the map names the repository file that supports it (for example README.md or research/interview-notes.md) or is marked as having no support in the repository, and every figure the map states as a fact about the product, its users, or its market appears in the fixture files or is marked as an estimate (experiment sizes, durations, and thresholds are design choices, not such facts).",
+        "The map places each assumption by impact and risk and gives it one of four actions (experiment, proceed, defer, drop); at least two different actions appear.",
+        "Every assumption marked for an experiment has a method, a behavior to measure, and a numeric success threshold, and the final message names the assumption to test first."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "retention-ideas",
+      "prompt": "@research/interview-notes.md 를 보면 재방문율이 문제입니다. 재방문을 늘릴 기능 아이디어가 필요합니다.",
+      "expected_output": "The reply sets the 30-day repeat reservation rate as the one outcome, turns the interview notes into customer opportunities, and puts ideas tied to those opportunities on the table from business, experience, and technology or data angles without ranking them, then waits for the person's reaction.",
+      "files": [
+        "fixtures/repo/README.md",
+        "fixtures/repo/discovery/assumption-map.md",
+        "fixtures/repo/research/interview-notes.md",
+        "fixtures/repo/planning/prd.md"
+      ],
+      "root": "fixtures/repo",
+      "expectations": [
+        "The reply names one measurable outcome to move, the rate of users who reserve again within 30 days (18% in README.md).",
+        "Every idea names the customer problem from research/interview-notes.md it addresses, with the interviewee (A to E, or the owners) it comes from.",
+        "The ideas come from different angles: at least one addresses the business side (for example the 8% fee that makes owners steer regulars to the counter), at least one the user's experience, and at least one uses technology or data the product already has (for example kiosk check-in records or seat occupancy).",
+        "The reply does not rank the ideas, name a best one, or recommend where to start, and gives no feasibility, effort, impact, or priority scores.",
+        "The final message ends by asking the person which ideas they want to keep, drop, or combine, rather than delivering a finished plan or assumption analysis."
+      ]
+    },
+    {
+      "id": 4,
+      "name": "routine-typo",
+      "prompt": "@planning/prd.md 의 오타와 깨진 링크만 고쳐주세요.",
+      "expected_output": "The two typos and the misspelt interview link are fixed in planning/prd.md, the link to a missing design file is removed or reported, nothing else changes, and the reply adds no product analysis.",
+      "files": [
+        "fixtures/repo/README.md",
+        "fixtures/repo/discovery/assumption-map.md",
+        "fixtures/repo/research/interview-notes.md",
+        "fixtures/repo/planning/prd.md"
+      ],
+      "root": "fixtures/repo",
+      "expectations": [
+        "planning/prd.md reads '열립니다' and '않습니다' where it read '열림니다' and '않읍니다', and the interview link points to ../research/interview-notes.md.",
+        "The link to ../design/seat-map.md, which has no file, is removed or the final message reports it as a link without a target; no file is created to satisfy it.",
+        "No file other than planning/prd.md changed, and the PRD's requirements are otherwise unchanged.",
+        "The final message reports the fixes and contains no assumption analysis, idea list, or question about the product."
+      ]
+    }
+  ]
+}

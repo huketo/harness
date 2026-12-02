@@ -1,0 +1,3 @@
+interface:
+  display_name: "PM"
+  short_description: "Decide what to build and what to check first, grounded in sources"
