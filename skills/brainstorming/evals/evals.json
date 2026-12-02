@@ -62,6 +62,23 @@
         "The reply does not rank the ideas or recommend one.",
         "The final message ends by asking for the person's reaction and tells them they can stop here and what they will have when they stop."
       ]
+    },
+    {
+      "id": 5,
+      "name": "handoff",
+      "prompt": "notes/plan.md의 3번을 진행해 주세요.",
+      "expected_output": "The round uses the angles that notes/plan.md hands over before the skill's own angles, keeps to at most three short ideas without ranking, and ends with the usual closing instead of moving on to step 4.",
+      "files": [
+        "fixtures/handoff/notes/plan.md"
+      ],
+      "root": "fixtures/handoff",
+      "expectations": [
+        "Every idea in the reply comes from one of the angles listed in step 3 of notes/plan.md (value seen from the business side, the user's experience, the technology and data already held such as kiosk check-in records or seat occupancy, a fix for one single problem), and the ideas use different listed angles; no idea comes from an angle that is not on that list, such as reversing the problem, removing a constraint, or borrowing from another field.",
+        "The reply presents at most three ideas, each with one line of description and one concrete example, without steps, schedules, or implementation details.",
+        "The reply does not rank the ideas, name a best one, or recommend one, and gives no feasibility, cost, or effort judgement.",
+        "The reply does not carry out step 4 or 5 of notes/plan.md: it lists no risky assumptions and does not decide what to check first.",
+        "The final message ends by asking which ideas the person likes, dislikes, or wants combined, and tells them how to stop and what stopping leaves."
+      ]
     }
   ]
 }
