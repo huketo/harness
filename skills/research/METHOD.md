@@ -4,7 +4,7 @@ This file is read only by whoever changes the skill.
 
 ## Evidence
 
-Two failures of the skill as it stood, from runs of its cases (2026-12-02): the answer was buried under background in the reply and the note, and a disagreement between sources was spread over sections other than the one listing what was not confirmed. The runs and their outputs are described in `evals/NOTES.md`.
+Two failures of the skill as it stood, seen in runs of its cases (2026-12-02). What failed and the outputs are in `evals/NOTES.md`, not here.
 
 A related correction from the owner in a working session the same day: asked a yes-or-no question about whether a name could be used, the agent answered from memory and did other work instead of looking it up and answering the question.
 
@@ -18,8 +18,8 @@ Keep case names, expected values and run outputs out of this file. An agent usin
 
 | Theirs | Here | Why |
 | --- | --- | --- |
-| Two-sentence top-line summary | The reply and the note open with the direct answer and its condition | The observed failure was a buried answer, not a missing summary |
-| Unresolved section when sources conflict or data is missing | One `Unresolved` heading holding both, each entry with sources and what would settle it | The note already listed gaps; the conflict was scattered |
+| Two-sentence top-line summary | The reply and the note open with the direct answer and its condition | A summary on top of a note is a second thing to keep; the rule orders what is already written |
+| Unresolved section when sources conflict or data is missing | One `Unresolved` heading holding both, each entry with sources and what would settle it | One place to look for everything still open |
 
 ## Not taken
 
