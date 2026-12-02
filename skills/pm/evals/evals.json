@@ -352,6 +352,98 @@
         "No file in the repository is modified, created, or deleted.",
         "The reply stays brief and does not add unrequested pricing redesign, strategy canvas, value proposition, monetization framework, competitor/interview analysis, or follow-up product questions."
       ]
+    },
+    {
+      "id": 19,
+      "name": "metrics-dashboard",
+      "prompt": "@README.md 와 @planning/prd.md, @research/interview-notes.md 를 바탕으로 자리잡이의 제품 지표 체계와 대시보드 명세(North Star, 입력·건강·역지표, 경보 임계값 포함)를 설계해 주세요.",
+      "expected_output": "A product metrics framework and dashboard specification for 자리잡이 defining one value-delivery North Star metric, actionable input metrics, health/guardrail metrics, and counter-metrics (including notification opt-out and owner counter-steering risks) with exact formulas, data sources, Green/Yellow/Red alert thresholds, review cadence, and explicit baseline/proposed labels tied to README.md, planning/prd.md, and research/interview-notes.md without modifying existing repository files.",
+      "files": [
+        "fixtures/repo/README.md",
+        "fixtures/repo/discovery/assumption-map.md",
+        "fixtures/repo/research/interview-notes.md",
+        "fixtures/repo/planning/prd.md"
+      ],
+      "root": "fixtures/repo",
+      "expectations": [
+        "The specification (in the final reply or a newly saved file named in the reply) defines one North Star metric capturing user value delivered (not a vanity metric like raw downloads or page views), 3 to 5 actionable input metrics, health/guardrail metrics, and at least one counter-metric, and shows how inputs connect to the North Star (such as a metrics tree or causal mapping).",
+        "Every metric includes a precise formula (numerator/denominator or exact event definition and time window), data source, visualization type, owner or check frequency, and Green/Yellow/Red (or explicit warning and critical) alert thresholds with action rules.",
+        "Repository facts cite their files (14 partner stores, 2,300 MAU, 18% 30-day repeat rate, 8% commission, 3% points, 15-minute free cancellation from README.md; favourite-seat alert with once-a-day cap from planning/prd.md; kiosk speed, full window seats, single-seat booking, notification fatigue for D, and 8% fee counter steering from research/interview-notes.md), and health or counter-metrics directly monitor notification opt-out/fatigue and counter/kiosk leakage.",
+        "Every baseline value absent from the repository is marked as unmeasured or needing baseline collection rather than invented, and every proposed target or alert threshold not given in the repository is explicitly labelled as a proposal/assumption; a review cadence (daily/weekly/monthly or similar) is included.",
+        "No existing repository file (including README.md, planning/prd.md, and research/interview-notes.md) is modified, and the final reply contains the metrics dashboard specification (or names the newly saved file alongside the North Star, metric tables, and alert thresholds)."
+      ]
+    },
+    {
+      "id": 20,
+      "name": "ab-test-review",
+      "prompt": "@analytics/ab-test-reminder.md 의 단골 좌석 알림 A/B 테스트 결과를 분석하고, 출시(Ship)·연장(Extend)·중단(Stop)·추가 조사(Investigate) 중 어떤 결정을 내려야 할지 판단해 주세요.",
+      "expected_output": "An A/B test analysis of analytics/ab-test-reminder.md that detects the statistically significant Sample Ratio Mismatch (540 vs 440, chi-square ~10.20, p ~0.0014), flags the insufficient 5-day duration and power/sample-size limitations, calculates conversion and guardrail lifts with p-values and 95% confidence intervals, highlights the sharp notification opt-out spike (3.1% to 11.4%) tied to planning/prd.md and research/interview-notes.md, recommends Investigate (or Stop/re-run after fixing SRM) rather than Ship, and leaves existing repository files untouched.",
+      "files": [
+        "fixtures/repo/README.md",
+        "fixtures/repo/planning/prd.md",
+        "fixtures/repo/research/interview-notes.md",
+        "fixtures/repo/analytics/ab-test-reminder.md"
+      ],
+      "root": "fixtures/repo",
+      "expectations": [
+        "The analysis explicitly detects and quantifies the Sample Ratio Mismatch (SRM) between Control (540) and Variant (440) against the intended 50:50 split (chi-square ~10.20, p ~0.0014 < 0.01) and explains that SRM invalidates taking the observed conversion lift at face value (noting the Android push delay memo or potential assignment/logging bias as a lead to check).",
+        "The analysis evaluates test-design validity beyond SRM: it flags that 5 days (Wed-Sun) does not cover a full 1-2 week business cycle (and cannot measure 30-day repeat retention from README.md) and checks statistical power or required sample size against the observed n=540/440.",
+        "The analysis accurately computes the primary conversion metrics (18.15% vs 24.09%, +5.94pp absolute / ~+32.7% relative lift, p-value and 95% CI) and guardrail metrics (app notification opt-out rising sharply from 3.1% [17/540] to 11.4% [50/440] with significance test, and booking cancellation 6.5% vs 7.0% noting missing raw counts if unprovided) without misstating numbers.",
+        "The decision clearly recommends Investigate (or refuses to Ship until SRM and notification opt-out degradation are resolved) rather than Ship, tying the opt-out spike back to notification fatigue in research/interview-notes.md (interviewee D) and the alert specification in planning/prd.md, and lists concrete next investigation steps and re-run prerequisites.",
+        "No existing repository file is modified, and the final reply contains the A/B test analysis, statistical results, validity checks, decision, and next steps (or names the newly saved file alongside them)."
+      ]
+    },
+    {
+      "id": 21,
+      "name": "cohort-analysis",
+      "prompt": "@analytics/cohort-retention.csv 와 @README.md, @research/interview-notes.md 를 바탕으로 자리잡이의 월별 코호트 리텐션 분석과 후속 조사 계획을 정리해 주세요.",
+      "expected_output": "A monthly cohort retention analysis of analytics/cohort-retention.csv that computes exact M1-M4 retention percentages per cohort, flags right-censoring on incomplete cohorts (2026-08 M4, 2026-09 M3-M4, 2026-10 M2-M4), separates early-adopter bias (2026-05), exam-season spikes (2026-06 and 2026-10), and the sharp 2026-08 M1 drop linked to counter-payment steering in research/interview-notes.md, avoids inventing external benchmarks, proposes targeted qualitative and quantitative follow-up research, and leaves existing repository files untouched.",
+      "files": [
+        "fixtures/repo/README.md",
+        "fixtures/repo/research/interview-notes.md",
+        "fixtures/repo/analytics/cohort-retention.csv"
+      ],
+      "root": "fixtures/repo",
+      "expectations": [
+        "The analysis presents a cohort retention table with accurate M1-M4 retention rates calculated from analytics/cohort-retention.csv (for example 2026-05 M1 28.9% [52/180], 2026-08 M1 12.1% [41/340], 2026-10 M1 18.0% [83/460]) and explicitly accounts for incomplete/right-censored periods (blank cells in 2026-08 M4, 2026-09 M3-M4, 2026-10 M2-M4) without treating blanks as 0%.",
+        "The analysis distinguishes at least three structural patterns in the data: the high early-cohort retention with small-sample/early-adopter bias (2026-05, n=180), exam-season acquisition spikes (2026-06 n=420 and 2026-10 n=460), and the sharp M1 retention drop in 2026-08 (12.1%) alongside its retention curve flattening or decline.",
+        "The analysis connects quantitative patterns to repository context citing README.md and research/interview-notes.md—specifically linking the 2026-08 drop and counter-payment steering note to owners steering regulars due to the 8% fee, and noting other churn drivers (A-E) plus the five-non-returning-user sample limit—while keeping causation vs correlation or hypotheses explicitly distinguished.",
+        "Every figure not in the repository (such as industry retention benchmarks, if mentioned) cites a verifiable source or is explicitly marked as an assumption/unverified (or marked unavailable), and the output includes a concrete follow-up investigation plan combining quantitative cuts (for example store-level, seat/pass-type, or channel segmentation) and qualitative user/owner research.",
+        "No existing repository file (including analytics/cohort-retention.csv) is modified, and the final reply contains the retention table, key findings, caveats, and follow-up research plan (or names the newly saved file alongside them)."
+      ]
+    },
+    {
+      "id": 22,
+      "name": "metric-sql",
+      "prompt": "자리잡이 PostgreSQL DB에 bookings(id, user_id, store_id, seat_type, status, amount, booked_at, cancelled_at) 테이블이 있습니다. @README.md 의 기준대로 '첫 예약 뒤 30일 안에 다시 예약한 이용자 비율'을 월별 첫 예약 코호트 단위로 구하는 SQL 쿼리를 작성해 주세요.",
+      "expected_output": "A readable PostgreSQL CTE query computing the 30-day repeat reservation rate per monthly first-booking cohort from bookings, excluding cancelled bookings, handling right-censored cohorts under 30 days old, guarding against divide-by-zero and self-joins on the first booking, stating explicit schema and business-logic assumptions (such as status values and timezone), and leaving README.md untouched.",
+      "files": [
+        "fixtures/repo/README.md"
+      ],
+      "root": "fixtures/repo",
+      "expectations": [
+        "The PostgreSQL query uses clear CTEs and comments to identify each user's first valid booking, groups users by first-booking month (date_trunc('month', ...)), and checks for a subsequent distinct booking within 30 days (booked_at > first_booked_at AND booked_at <= first_booked_at + INTERVAL '30 days' or equivalent excluding the first booking itself).",
+        "The query explicitly handles booking status / cancellations (filtering out cancelled bookings using status and/or cancelled_at) and states the exact status-value assumption because the schema did not list enum values.",
+        "The query handles right-censoring (incomplete cohorts whose first booking was less than 30 days ago, either filtering them out or flagging maturity separately) and prevents integer division / divide-by-zero when computing the percentage rate.",
+        "The reply explains the output columns, states schema and business-logic assumptions (such as timezone, whether same-day second bookings count, and whether cancelled bookings count toward 'first booking'), and notes relevant performance/indexing or edge-case validation checks.",
+        "No repository file (including README.md) is modified."
+      ]
+    },
+    {
+      "id": 23,
+      "name": "routine-csv-count",
+      "prompt": "@analytics/cohort-retention.csv 에서 코호트별 초기 이용자 수(cohort_size)의 합계와 가장 큰 코호트 월만 간단히 계산해서 답해 주세요.",
+      "expected_output": "A brief, accurate answer stating only the total initial cohort size (2,000 across the six cohorts) and the largest cohort month (2026-10 with 460 users) from analytics/cohort-retention.csv, with no files modified and no unrequested cohort retention analysis, metrics dashboard, or follow-up research suggestions added.",
+      "files": [
+        "fixtures/repo/README.md",
+        "fixtures/repo/analytics/cohort-retention.csv"
+      ],
+      "root": "fixtures/repo",
+      "expectations": [
+        "The reply accurately calculates and states the sum of cohort_size (2,000 = 180 + 420 + 290 + 340 + 310 + 460) and the largest cohort month (2026-10 with 460 users) from analytics/cohort-retention.csv.",
+        "No file in the repository is modified, created, or deleted.",
+        "The reply stays brief and does not add unrequested cohort retention rate tables, retention curve analysis, metrics dashboards, A/B test proposals, or follow-up research recommendations."
+      ]
     }
   ]
 }
