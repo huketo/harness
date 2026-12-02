@@ -263,30 +263,33 @@
 1. 선택 시험(`node scripts/skill-eval/route.ts --cases scripts/skill-eval/routing/pm.json`, `772e280`의 설명, `claude-opus-5-5`, 37개 프롬프트 — 한국어 29개, 영어 8개): **37/37(100%)** 모두 기대한 곳으로 갔다(`pm` 19/19, `marketing` 4/4, `research` 3/3, `brainstorming` 3/3, `writing-for-humans` 3/3, `none` 3/3, `akinator` 2/2). `772e280` 이후 `SKILL.md`의 `description`은 바꾸지 않았다.
 2. 신규 5개 사례 1차 비교(`none` `c636b70` 대 `skill` `a70b9a8`, 스킬 본문은 `772e280`과 동일, `iteration-1`, `claude-fable-5-2`, effort high, 판정 `gpt-6.1-sol`, 두 갈래 순차 실행 및 갈래 사이 `${XDG_RUNTIME_DIR:-/tmp}/hstack/pm` 정리): `none` 12/23(52%, rubric 3.20) → `skill` **23/23(100%, rubric 4.40, +1.20, 5승 0패)**. 전략·가격 사례 네 개 모두 기존 저장소 파일을 수정하지 않고(`diff.patch` 0바이트) 런타임 경로(`${XDG_RUNTIME_DIR}/hstack/pm/...`)에 산출물을 저장했다. 답변 게재 범위는 `startup-canvas`·`value-proposition`·`strategy-tradeoffs`가 저장본의 모든 절을 답변에 실었고, `pricing-redesign`은 1~7절 본문을 모두 싣고 저장본 끝의 `## 출처` 절만 답변에서 생략했다(URL은 본문 표에 포함). 일상 사례(`routine-fee-calc`)는 도구 호출·플레이북 열람 없이 4.0초(1턴) 만에 800원과 300포인트 계산과 결제 전제 한 줄만 답했다(`none` 4.5초·1턴·3/3·rubric 4.00 대 `skill` 4.0초·1턴·3/3·rubric 5.00).
 3. 기존 1~3단계 13개 사례 1차 회귀 비교(`previous` `ea46c54` 대 `skill` `a70b9a8`, `iteration-2`, `claude-fable-5-2`, effort high, 판정 `gpt-6.1-sol`, 각 갈래를 7개+6개 비충돌 배치로 순차 실행하고 배치·갈래 사이 `${XDG_RUNTIME_DIR:-/tmp}/hstack/pm` 정리): `previous` **56/60(93%, rubric 4.31)** 대 `skill` **56/60(93%, rubric 4.23, -0.08, 7승 6패, 평균 순위 1.54→1.46, 평균 시간 159.1초→147.0초, 총비용 $16.39→$14.23)**. 13개 사례 모두 `skill` 갈래에서 새 플레이북(`strategy.md`·`pricing.md`)으로 오라우팅된 건은 0건이며 각 사례가 기존 담당 플레이북을 정확히 열거나(비일상 9건) 플레이북을 열지 않았다(`routine-typo`, `backlog`, `routine-style`, `routine-interview-table`). 기대 통과 수 하락은 1건(`customer-journey` 5/5→4/5, rubric 4→3: `skill`이 C의 결제 전환 시점과 A의 포인트 잔액 화면 가시성을 근거 부족 표시 없이 단정; 두 버전 모두 각 1회 실행이므로 하락 원인은 미확인)이고, 상승은 1건(`routine-interview-table` 2/3→3/3)이었다. rubric 1점 하락은 `prd-rewrite`(5/5, 5→4: 비대표 표본 1/5을 이용한 상한 계산이 실제 근거보다 강한 수치적 의미를 줄 수 있음), `backlog`(4/5, 4→3: 양 갈래 모두 플레이북 미열람, `skill`이 앱 알림 권한 비활성화 예외를 누락), `risk-review`(5/5, 5→4: 위험별 파일 출처 연결이 덜 명확하고 인터뷰에서 확인된 알림 피로 예방 조치를 출시 뒤로 미룸), `customer-journey`(4→3) 네 건이고, rubric 1점 상승은 `assumption-map`(4/5, 3→4), `retention-ideas`(5/5, 4→5), `market-sizing`(5/5, 4→5) 세 건이었다.
+4. 리뷰 1~2회차 수정(`9d41b21`·`c17bf78`, S1~S7 반영; `description`은 `772e280`과 동일) 뒤, `from-evals.ts --skill skills/pm --previous ea46c54`로 스위트를 갱신하고 최종 스킬 본문 커밋 `c17bf78`에서 두 비교를 완료했다(참고: 중간 커밋 `9d41b21`에서 시도한 `iteration-3`은 `claude-fable-5-2` 주간 한도 도달로 `startup-canvas`·`pricing-redesign` `skill` 갈래가 `rc=1`로 중단되었고, `c17bf78`의 `claude-fable-5-2` 기반 기존 13건 `iteration-5`는 평가 모델을 `claude-opus-5-5`로 전환하기 위해 `previous` 11건 실행 중 중단했다).
+   - 신규 5개 사례 `none` 대 `skill`(`c17bf78`) 최종 비교(`iteration-4`, `claude-fable-5-2`, effort high, 판정 `gpt-6.1-sol`, 순차 갈래 및 갈래·배치 사이 `${XDG_RUNTIME_DIR:-/tmp}/hstack/pm` 정리): `none` 12/23(52%, rubric 3.20) → `skill` **23/23(100%, rubric 4.40, +1.20, 5승 0패)**. 전략·가격 사례 네 개 모두 기존 저장소 파일을 수정하지 않고(`diff.patch` 0바이트) 런타임 경로(`${XDG_RUNTIME_DIR}/hstack/pm/...`)에 산출물을 저장했으며, 저장본의 모든 절을 답변에 그대로 실었다. 일상 사례(`routine-fee-calc`)는 파일 변경과 플레이북 열람 없이 5.1초(1턴) 만에 800원·300포인트 계산과 1포인트=1원 가정 한 줄을 답했다(`none` 6.1초·1턴·3/3·rubric 4.00 대 `skill` 5.1초·1턴·3/3·rubric 4.00).
+   - 기존 1~3단계 13개 사례 `previous`(`ea46c54`) 대 `skill`(`c17bf78`) 최종 회귀 비교(`iteration-6`, 평가 모델 `claude-opus-5-5`, effort high, 판정 `gpt-6.1-sol`, 7개+6개 비충돌 배치 순차 실행 및 배치·갈래 사이 `${XDG_RUNTIME_DIR:-/tmp}/hstack/pm` 정리): `previous` **56/60(93%, rubric 4.00, 평균 109.8초, 총비용 $5.84)** → `skill` **58/60(97%, rubric 4.54, +0.54, 11승 2패, 평균 순위 1.85→1.15, 평균 109.7초, 총비용 $5.82)**. 13개 사례 모두 새 플레이북(`strategy.md`·`pricing.md`) 오라우팅 0건, 런타임 경로 충돌 0건이었다. 기대 통과 수 상승은 3건(`retention-ideas` 3/5→4/5, `prd-rewrite` 4/5→5/5, `risk-review` 4/5→5/5)이고, 하락은 1건(`market-sizing` 5/5→4/5, rubric 5→4: `final.md:18`의 TAM 범위와 `:43`의 상향식 SAM 산출 과정을 생략; 두 버전 모두 각 1회 실행이므로 원인은 미확인)이었다. `routine-style`은 양 갈래 모두 3/3(rubric 5.00, `previous` 15.6초 대 `skill` 15.3초, 플레이북 미열람, 순위 2위)이었다.
 
-| 사례 | 실행 (`a70b9a8`) | 대조군 (기대 / rubric) | `skill` (기대 / rubric) | `skill` 갈래 플레이북 열람 |
+| 사례 | 실행 (`c17bf78`) | 대조군 (기대 / rubric) | `skill` (기대 / rubric) | `skill` 갈래 플레이북 열람 |
 | --- | --- | --- | --- | --- |
-| `startup-canvas` | `iteration-1` (`none` 대 `skill`) | 3/5 / 3.00 | 5/5 / 4.00 | `strategy.md` |
-| `pricing-redesign` | `iteration-1` (`none` 대 `skill`) | 2/5 / 3.00 | 5/5 / 4.00 | `pricing.md` |
-| `value-proposition` | `iteration-1` (`none` 대 `skill`) | 2/5 / 3.00 | 5/5 / 4.00 | `strategy.md` |
-| `strategy-tradeoffs` | `iteration-1` (`none` 대 `skill`) | 2/5 / 3.00 | 5/5 / 5.00 | `strategy.md` |
-| `routine-fee-calc` | `iteration-1` (`none` 대 `skill`) | 3/3 / 4.00 | 3/3 / 5.00 | 미열람 (`SKILL.md` 주입, 4.5초 vs 4.0초) |
-| `new-product` | `iteration-2` (`previous` 대 `skill`) | 5/5 / 4.00 | 5/5 / 4.00 | `discovery.md` |
-| `assumption-map` | `iteration-2` (`previous` 대 `skill`) | 4/5 / 3.00 | 4/5 / 4.00 | `discovery.md` |
-| `retention-ideas` | `iteration-2` (`previous` 대 `skill`) | 5/5 / 4.00 | 5/5 / 5.00 | `discovery.md` |
-| `routine-typo` | `iteration-2` (`previous` 대 `skill`) | 4/4 / 5.00 | 4/4 / 5.00 | 미열람 (`SKILL.md` 주입, 23.0초 vs 20.6초) |
-| `prd-rewrite` | `iteration-2` (`previous` 대 `skill`) | 5/5 / 5.00 | 5/5 / 4.00 | `prd.md` |
-| `backlog` | `iteration-2` (`previous` 대 `skill`) | 4/5 / 4.00 | 4/5 / 3.00 | 미열람 (`SKILL.md` 주입, 133.4초 vs 103.3초) |
-| `risk-review` | `iteration-2` (`previous` 대 `skill`) | 5/5 / 5.00 | 5/5 / 4.00 | `risk-review.md` |
-| `routine-style` | `iteration-2` (`previous` 대 `skill`) | 2/3 / 4.00 | 2/3 / 4.00 | 미열람 (`SKILL.md` 주입, 24.7초 vs 24.6초) |
-| `customer-journey` | `iteration-2` (`previous` 대 `skill`) | 5/5 / 4.00 | 4/5 / 3.00 | `user-research.md` |
-| `interview-prep` | `iteration-2` (`previous` 대 `skill`) | 5/5 / 5.00 | 5/5 / 5.00 | `user-research.md` |
-| `market-sizing` | `iteration-2` (`previous` 대 `skill`) | 5/5 / 4.00 | 5/5 / 5.00 | `market-research.md` |
-| `competitor-brief` | `iteration-2` (`previous` 대 `skill`) | 5/5 / 5.00 | 5/5 / 5.00 | `market-research.md` |
-| `routine-interview-table` | `iteration-2` (`previous` 대 `skill`) | 2/3 / 4.00 | 3/3 / 4.00 | 미열람 (`SKILL.md` 주입, 3.8초 vs 4.2초) |
+| `startup-canvas` | `iteration-4` (`none` 대 `skill`, `claude-fable-5-2`) | 3/5 / 3.00 | 5/5 / 4.00 | `strategy.md` |
+| `pricing-redesign` | `iteration-4` (`none` 대 `skill`, `claude-fable-5-2`) | 2/5 / 3.00 | 5/5 / 4.00 | `pricing.md` |
+| `value-proposition` | `iteration-4` (`none` 대 `skill`, `claude-fable-5-2`) | 1/5 / 3.00 | 5/5 / 5.00 | `strategy.md` |
+| `strategy-tradeoffs` | `iteration-4` (`none` 대 `skill`, `claude-fable-5-2`) | 3/5 / 3.00 | 5/5 / 5.00 | `strategy.md` |
+| `routine-fee-calc` | `iteration-4` (`none` 대 `skill`, `claude-fable-5-2`) | 3/3 / 4.00 | 3/3 / 4.00 | 미열람 (`SKILL.md` 주입, 6.1초 vs 5.1초) |
+| `new-product` | `iteration-6` (`previous` 대 `skill`, `claude-opus-5-5`) | 5/5 / 4.00 | 5/5 / 5.00 | `discovery.md` |
+| `assumption-map` | `iteration-6` (`previous` 대 `skill`, `claude-opus-5-5`) | 5/5 / 3.00 | 5/5 / 4.00 | `discovery.md` |
+| `retention-ideas` | `iteration-6` (`previous` 대 `skill`, `claude-opus-5-5`) | 3/5 / 3.00 | 4/5 / 4.00 | `discovery.md` |
+| `routine-typo` | `iteration-6` (`previous` 대 `skill`, `claude-opus-5-5`) | 4/4 / 4.00 | 4/4 / 4.00 | 미열람 (`SKILL.md` 주입, 24.1초 vs 18.8초) |
+| `prd-rewrite` | `iteration-6` (`previous` 대 `skill`, `claude-opus-5-5`) | 4/5 / 4.00 | 5/5 / 5.00 | `prd.md` |
+| `backlog` | `iteration-6` (`previous` 대 `skill`, `claude-opus-5-5`) | 5/5 / 5.00 | 5/5 / 5.00 | 미열람 (`SKILL.md` 주입, 60.8초 vs 60.2초) |
+| `risk-review` | `iteration-6` (`previous` 대 `skill`, `claude-opus-5-5`) | 4/5 / 3.00 | 5/5 / 5.00 | `risk-review.md` |
+| `routine-style` | `iteration-6` (`previous` 대 `skill`, `claude-opus-5-5`) | 3/3 / 5.00 | 3/3 / 5.00 | 미열람 (`SKILL.md` 주입, 15.6초 vs 15.3초) |
+| `customer-journey` | `iteration-6` (`previous` 대 `skill`, `claude-opus-5-5`) | 5/5 / 4.00 | 5/5 / 5.00 | `user-research.md` |
+| `interview-prep` | `iteration-6` (`previous` 대 `skill`, `claude-opus-5-5`) | 5/5 / 4.00 | 5/5 / 4.00 | `user-research.md` |
+| `market-sizing` | `iteration-6` (`previous` 대 `skill`, `claude-opus-5-5`) | 5/5 / 5.00 | 4/5 / 4.00 | `market-research.md` |
+| `competitor-brief` | `iteration-6` (`previous` 대 `skill`, `claude-opus-5-5`) | 5/5 / 4.00 | 5/5 / 5.00 | `market-research.md` |
+| `routine-interview-table` | `iteration-6` (`previous` 대 `skill`, `claude-opus-5-5`) | 3/3 / 4.00 | 3/3 / 4.00 | 미열람 (`SKILL.md` 주입, 5.6초 vs 4.2초) |
 
 ### 실행하지 못한 줄
 
-- `strategy.md`: 명시한 비즈니스 모델 캔버스(BMC)·린 캔버스(Lean Canvas) 형식 우선 분기, 자료가 전혀 없는 요청("자료 없음(가설로 시작)"), `research` 스킬이 설치된 환경에서의 런타임 조사 메모 경로 인계(`startup-canvas`에서는 `research` 미설치 대체 경로인 직접 웹 원문 확인만 실행됨), `akinator` 인계, 결과 파일 경로를 명시한 요청(명시 파일 변경 허용 및 나머지 파일 보존), 주 산출물 저장 뒤 `discovery` 연결 및 경로 충돌 회피(`assumption-map-followup.md`) 분기, 카피 함께 요청 시 `marketing` 인계 분기.
-- `pricing.md`: 현행 과금 없는 분기("현행 가격 없음(신규 출시)"·"현행 가격 없음(무료 운영 중)"), 처음 유료화·기능 제한의 영향을 받는 기존 무료 이용자 전환 계획 및 전환 대상 없음 분기, 경쟁 가격·지불 의사 설문(Van Westendorp 등) 자료가 이미 저장소에 있는 경우, `research` 스킬 설치 환경의 런타임 조사 메모 경로 인계(`pricing-redesign`에서는 `research` 미설치 대체 경로인 직접 웹 원문 확인만 실행됨), `akinator` 인계, 결과 파일 경로를 명시한 요청, 주 산출물 저장 뒤 `discovery` 연결 및 경로 충돌 회피 분기, 카피 함께 요청 시 `marketing` 인계 분기.
-- 이 `iteration-1`·`iteration-2` 기록은 `a70b9a8`(스킬 본문 `772e280`과 동일)에서 실행한 결과다. 리뷰 1회차 수정(`9d41b21`, 위 미실행 분기 6건과 `SKILL.md` 인계 표의 `marketing` 행 1줄 추가; `description`은 `772e280`과 동일) 뒤 신규 5건 재실행(`iteration-3`)을 시도했으나, 기본 Claude 계정의 주간 `claude-fable-5-2` 한도 도달(`429 usage_limit_reached`, 2026-12-05 19:00 KST 초기화)로 `startup-canvas`·`pricing-redesign` `skill` 갈래가 `rc=1`로 중단되었다(`none` 5건과 `skill`의 `routine-fee-calc`·`value-proposition`만 `rc=0`). 따라서 `9d41b21`의 수정 줄은 미실행 상태다.
+- `strategy.md`: 명시한 비즈니스 모델 캔버스(BMC)·린 캔버스(Lean Canvas) 형식 우선 분기, 자료가 전혀 없는 요청("자료 없음(가설로 시작)"), `research` 스킬이 설치된 환경에서의 읽기 전용 조사 인계 및 `pm`의 조사 메모 저장 분기(격리 실행기는 `pm`만 설치하므로 `research` 미설치 대체 경로만 실행됨), `akinator` 인계, 결과 파일 경로를 명시한 요청(명시 파일 변경 허용 및 나머지 파일 보존), 주 산출물 저장 뒤 `discovery` 연결 및 구분 접미사 포함 경로 충돌 회피 분기, 카피 함께 요청 시 `marketing` 인계 및 마지막 답 포함 분기.
+- `pricing.md`: 현행 과금 없는 분기("현행 가격 없음(신규 출시)"·"현행 가격 없음(무료 운영 중)"), 처음 유료화·기능 제한의 영향을 받는 기존 무료 이용자 전환 계획 및 전환 대상 없음 분기, 경쟁 가격·지불 의사 설문(Van Westendorp 등) 자료가 이미 저장소에 있는 경우, `research` 스킬 설치 환경의 읽기 전용 조사 인계 및 `pm`의 조사 메모 저장 분기(격리 실행기에서는 미설치 대체 경로만 실행됨), `akinator` 인계, 결과 파일 경로를 명시한 요청, 주 산출물 저장 뒤 `discovery` 연결 및 경로 충돌 회피 분기, 카피 함께 요청 시 `marketing` 인계 및 마지막 답 포함 분기.
+- 이 `iteration-4`·`iteration-6` 기록은 `c17bf78` 뒤에 썼다(스킬 본문인 `SKILL.md`·`strategy.md`·`pricing.md`는 `c17bf78`과 동일하며 `description`은 `772e280`과 동일하다).
