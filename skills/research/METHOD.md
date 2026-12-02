@@ -6,7 +6,7 @@ This file is read only by whoever changes the skill.
 
 Two failures of the skill as it stood, seen in runs of its cases (2026-12-02). What failed and the outputs are in `evals/NOTES.md`, not here.
 
-A related correction from the owner in a working session the same day: asked a yes-or-no question about whether a name could be used, the agent answered from memory and did other work instead of looking it up and answering the question.
+The expectations those runs failed were written after reading the source below, so the cases test whether the borrowed practice is followed; they are not an independent discovery of the failure. The independent evidence is the owner's correction. In a working session the same day: asked a yes-or-no question about whether a name could be used, the agent answered from memory and did other work instead of looking it up and answering the question.
 
 Keep case names, expected values and run outputs out of this file. An agent using the skill can open it; one measured run did, and that run's score was discarded.
 

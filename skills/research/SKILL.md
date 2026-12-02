@@ -13,7 +13,7 @@ When a source is inaccessible, say so. Analyze user-supplied original text direc
 
 Open the reply and the note with what the question asked for: the answer and the condition it holds under, and, when the reading could not settle it, what remains unknown. The reply's first sentence is that answer, with no line before it about the work done. Background, and the note's date, scope and method, follow.
 
-Sources that disagree on a point that changes the answer, and facts the answer needs that the reading could not determine, go under one heading, `Unresolved`. Each entry gives the competing statements with their sources, or the missing fact, and what would settle it. Do not pick one side silently, and do not spread the disagreement across other sections. A difference between sources that leaves the answer the same is not an entry. Omit the heading when there is nothing to list.
+Sources that disagree on a point that changes the answer, and facts the answer needs that the reading could not determine, go under one heading, `Unresolved`. Each entry gives the competing statements with their sources, or the missing fact. Do not spread the disagreement across other sections. A difference between sources that leaves the answer the same is not an entry. Omit the heading when there is nothing to list.
 
 The writing owner saves one research note in the repository's existing location. Each material claim carries a path and line range, command and observed output, or URL with section/version. Distinguish source statements from inference and verify that a retrieved page is the requested document, not a redirect, default model or comments feed. If there is no established location, choose one and state it.
 
