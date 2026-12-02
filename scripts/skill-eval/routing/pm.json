@@ -28,7 +28,8 @@
 				"@analytics/cohort-retention.csv 와 @README.md, @research/interview-notes.md 를 바탕으로 자리잡이의 월별 코호트 리텐션 분석과 후속 조사 계획을 정리해 주세요.",
 				"Design a product metrics dashboard with a North Star metric, input metrics, health guardrails, counter-metrics, and Green/Yellow/Red alert thresholds.",
 				"Analyze our feature A/B test results for sample ratio mismatch, statistical power, guardrail impact, and recommend whether to ship, extend, stop, or investigate.",
-				"Analyze our monthly user cohort retention CSV, account for incomplete right-censored cohorts, and plan follow-up research."
+				"Analyze our monthly user cohort retention CSV, account for incomplete right-censored cohorts, and plan follow-up research.",
+				"데이터 수집을 시작하기 전에 신규 온보딩 코호트 리텐션 이벤트·관찰 창·우측 절단 기준과 A/B 테스트 분석 설계서를 먼저 짜 주세요."
 			],
 			"should_not_fire": [
 				{
