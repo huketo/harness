@@ -11,7 +11,7 @@
 
 ## 고른 단: 3. 알려진 방법론
 
-- **Osborn의 브레인스토밍 네 규칙.** Alex F. Osborn, *Applied Imagination* (Scribner, 1953): 판단을 미룬다, 수를 늘린다, 엉뚱한 아이디어를 반긴다, 합치고 개선한다. 규칙의 문구는 2차 자료(<https://en.wikipedia.org/wiki/Brainstorming>)로 확인했고 원서는 직접 확인하지 않았다.
+- **Osborn의 브레인스토밍 네 규칙.** Alex F. Osborn, *Applied Imagination* (Scribner, 1953): 판단을 미룬다, 수를 늘린다, 엉뚱한 아이디어를 반긴다, 합치고 개선한다. 규칙의 문구는 2차 자료(<https://en.wikipedia.org/wiki/Brainstorming>)로 확인했다. 원서는 확인하지 못했다: Internet Archive의 스캔(<https://archive.org/details/appliedimaginati00osbo>, 1957년판)은 대출 제한(`Access-restricted-item: true`)이라 본문이 열리지 않았다(2026-12-02).
 - **각도 목록.** 출처가 없다. 2절의 일곱 각도는 직접 정했다(5단).
 - **발산과 수렴의 분리.** 생성하는 동안 평가하지 않는다는 원칙은 위 첫 규칙과 같다.
 
