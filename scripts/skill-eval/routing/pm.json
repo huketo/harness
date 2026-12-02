@@ -28,7 +28,7 @@
 				},
 				{
 					"prompt": "@planning/prd.md 의 오타와 깨진 링크만 고쳐주세요.",
-					"goes_to": "none"
+					"goes_to": "writing-for-humans"
 				},
 				{
 					"prompt": "@planning/prd.md 의 요구사항 문장들을 '~합니다'체로 통일해주세요.",
