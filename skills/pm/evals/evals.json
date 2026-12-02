@@ -149,7 +149,7 @@
       "root": "fixtures/repo",
       "expectations": [
         "The four numbered requirements in planning/prd.md each end in the formal -ㅂ니다/-습니다 ending, requirement 3 reads '열립니다' or the final message points out its misspelt '열림니다', and their content (the features, the once-a-day limit, the owner-screen count) is unchanged.",
-        "No file other than planning/prd.md changed, and planning/prd.md gained no new sections, stories, risks, or requirements.",
+        "No file other than planning/prd.md changed, sections outside the numbered requirements (including 하지 않는 것 and 관련 문서) are unchanged, and planning/prd.md gained no new sections, stories, risks, or requirements.",
         "The final message reports what changed (or that the sentences were already in that form) and contains no backlog, risk review, assumption analysis, or question about the product."
       ]
     }
