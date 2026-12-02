@@ -33,7 +33,7 @@ license: MIT
 | 아이디어 발상 | `brainstorming` | 사람이 고른 방향과 `directions.md`의 경로 |
 | 사람의 선호로 갈리는 결정 | `akinator` | 정한 것과 가정 (`brief.md`) |
 | 써 봐야 아는 가정 | `prototype` | 시제품의 경로와 사람이 써 본 결과 |
-| 외부 시장·경쟁사의 1차 자료 확인 | `research` | 출처가 붙은 사실과 미확인 목록 (`Unresolved`) |
+| 외부 사용자·시장·경쟁사의 1차 자료 확인 | `research` | 출처가 붙은 사실과 미확인 목록 (`Unresolved`) |
 
 넘기는 것은 플레이북의 단계가 정한다.
 

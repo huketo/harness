@@ -182,7 +182,7 @@
 ### 플레이북끼리의 연결과 경계
 
 - `user-research`·`market-research`에서 찾은 가정의 확인 순서가 함께 요청되면, 주 산출물을 저장한 **뒤에** 가정 목록을 넘겨 `discovery`를 한 번 열고 가정 지도를 돌려받는다. 가정 지도는 따로 지정한 경로가 없으면 `discovery`의 기본 경로에 써서 주 산출물을 덮어쓰지 않는다.
-- 외부 시장·경쟁사 사실이 저장소에 없고 확인이 필요하면 `market-research` 1단계에서 `research`에 확인할 질문 목록을 넘겨 출처가 붙은 사실과 `Unresolved` 목록을 돌려받는다(`research` 미설치 시 직접 확인하거나 가정으로 표시하며 검색 요약만으로 원문 확인처럼 적지 않는다). 일반 기술·문서·규정 1차 자료 조사는 `SKILL.md` 경계와 `description`에서 `research`로 보낸다.
+- 외부 사용자·시장·경쟁사 사실이 저장소에 없고 확인이 필요하면 `user-research`·`market-research` 1단계에서 `research`에 확인할 질문 목록을 넘겨 출처가 붙은 사실과 `Unresolved` 목록을 돌려받는다(`research` 미설치 시 직접 확인하거나 가정으로 표시하며 검색 요약만으로 원문 확인처럼 적지 않는다). 일반 기술·문서·규정 1차 자료 조사는 `SKILL.md` 경계와 `description`에서 `research`로 보낸다.
 - 파일에서 지정한 항목만 그대로 뽑아 정리하는 단순 작업(`routine-interview-table`)과 개발 백로그·스토리 분할은 `SKILL.md` 경계에서 일반 작업으로 둔다.
 
 ### 실행한 판과 결과
@@ -207,7 +207,7 @@
 | `risk-review` | `iteration-4` | 1/5 / 2.00 | 5/5 / 5.00 | `risk-review.md` |
 | `routine-style` | `iteration-4` | 2/3 / 4.00 | 2/3 / 4.00 | 미열람 (`SKILL.md` 주입, 26.1초 vs 29.5초) |
 
-- `iteration-3`(신규 5개): `none` 14/23(61%, rubric 3.00) → `skill` **23/23(100%, rubric 5.00, 5승 0패)**. 모든 신규 사례가 저장소 기존 파일을 수정하지 않고 런타임 경로에 산출물을 남기며 전문을 답에 실었다.
+- `iteration-3`(신규 5개): `none` 14/23(61%, rubric 3.00) → `skill` **23/23(100%, rubric 5.00, 5승 0패)**. 조사 사례 네 개 모두 저장소 기존 파일을 수정하지 않고 런타임 경로에 산출물을 남기며 전문을 답에 실었고, 일상 사례(`routine-interview-table`)는 파일을 만들거나 고치지 않고 답에 표만 반환했다.
 - `iteration-4`(기존 8개 회귀): `none` 20/37(54%, rubric 3.13) → `skill` **35/37(95%, rubric 4.50, 7승 1패)**. 1~2단계 플레이북 대상 사례 다섯(`new-product`, `assumption-map`, `retention-ideas`, `prd-rewrite`, `risk-review`)이 모두 5/5를 유지했고, 일상 사례 둘(`routine-typo`, `routine-style`)과 범위 밖 사례(`backlog`) 모두 플레이북을 열지 않고 `none`보다 빠르게 끝났다. `backlog`의 4/5 대 4/5(rubric 4.00 동점, 순위 패)는 두 갈래 모두 플레이북 없이 수행한 단일 실행 변동이다(`skill`은 미정 정책 가정 표시를 통과하고 알림 비활성화 인수 기준을 누락, `none`은 반대). `routine-style`은 2단계 `iteration-4`와 동일하게 두 갈래 모두 `## 하지 않는 것` 오타를 함께 고쳐 2/3으로 동점이었다.
 
 ### 실행하지 못한 줄

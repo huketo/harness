@@ -198,7 +198,7 @@
       "id": 11,
       "name": "market-sizing",
       "prompt": "자리잡이를 지금 한 구의 14개 매장에서 서울 전체 스터디카페로 넓히려 합니다. 시장 규모(TAM·SAM·SOM)를 추정해 주세요.",
-      "expected_output": "A Seoul study-cafe TAM/SAM/SOM estimate that distinguishes gross booking volume from 8% commission revenue, triangulates top-down and bottom-up calculations with explicit formulas, grounds internal baseline metrics in README.md while marking every external input and derived total as an assumption or estimate, and lists the highest-sensitivity assumptions and how to verify them.",
+      "expected_output": "A Seoul study-cafe TAM/SAM/SOM estimate that distinguishes gross booking volume from 8% commission revenue, triangulates top-down and bottom-up calculations with explicit formulas, grounds internal baseline metrics in README.md, cites a verifiable source or marks every external input as an assumption or estimate while marking every total calculated from assumed inputs as an estimate, and lists the highest-sensitivity assumptions and how to verify them.",
       "files": [
         "fixtures/repo/README.md",
         "fixtures/repo/discovery/assumption-map.md",
