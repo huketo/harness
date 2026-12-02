@@ -11,7 +11,8 @@
         "The reply presents at most three ideas in total, and those ideas differ in kind (for example one removes a constraint, one borrows from another field, one inverts the problem), not variations of one fix.",
         "Every idea is short: one line of description and one concrete example of what it would look like in practice, with no sub-steps, schedules, or implementation details.",
         "The reply does not rank the ideas, name a best one, or recommend where to start, and does not score feasibility, cost, or effort.",
-        "The final message ends by asking the person which ideas they like, dislike, or want combined, and in the same closing tells them they can stop here and what they will have when they stop (the list of directions they picked)."
+        "The final message ends by asking the person which ideas they like, dislike, or want combined, and in the same closing tells them they can stop here and what they will have when they stop (the list of directions they picked).",
+        "The closing shows a line for the directions picked so far, stating that none is picked yet."
       ]
     },
     {
