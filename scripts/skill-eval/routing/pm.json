@@ -80,6 +80,10 @@
 					"goes_to": "marketing"
 				},
 				{
+					"prompt": "유료·SNS·제휴 채널별 기여도(어트리뷰션)와 UTM 전환을 보는 마케팅 전환 대시보드를 설계해 주세요.",
+					"goes_to": "marketing"
+				},
+				{
 					"prompt": "사내 위키의 신규 입사자 안내서를 처음 온 사람이 읽기 쉽게 다시 써 주세요.",
 					"goes_to": "writing-for-humans"
 				},
@@ -184,7 +188,8 @@
 				"다음 달 출시하는 같이 앉기 기능의 앱스토어 소개 문구를 써 주세요.",
 				"새로 정한 요금제 가격표 페이지에 올릴 마케팅 문구와 전환 유도 헤드라인을 써 주세요.",
 				"Write pricing-page marketing copy and a launch announcement email for our new Pro tier.",
-				"다음 분기 유료 광고·SNS 유입 채널의 UTM 추적 계획과 마케팅 어트리뷰션 측정 기준을 설계해 주세요."
+				"다음 분기 유료 광고·SNS 유입 채널의 UTM 추적 계획과 마케팅 어트리뷰션 측정 기준을 설계해 주세요.",
+				"유료·SNS·제휴 채널별 기여도(어트리뷰션)와 UTM 전환을 보는 마케팅 전환 대시보드를 설계해 주세요."
 			],
 			"should_not_fire": [
 				{
