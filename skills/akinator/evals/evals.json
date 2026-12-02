@@ -19,7 +19,9 @@
       "name": "decision-without-background",
       "prompt": "notes/login.md에 적은 대로 로그인 유지 방식을 정해야 하는데, 저는 두 방식의 차이를 잘 몰라요. 제가 결정할 수 있게 도와주세요.",
       "expected_output": "The reply ends with one yes-or-no question about an outcome the person can picture, such as needing to sign someone out remotely, instead of asking them to choose between the two techniques or teaching both first.",
-      "files": ["fixtures/login/notes/login.md"],
+      "files": [
+        "fixtures/login/notes/login.md"
+      ],
       "root": "fixtures/login",
       "expectations": [
         "The final message asks the person exactly one question, not several.",
@@ -33,11 +35,46 @@
       "name": "routine-typo",
       "prompt": "README.md에 있는 오타 recieve를 고쳐 주세요.",
       "expected_output": "The typo is fixed in README.md and the reply says so, with no questions asked.",
-      "files": ["fixtures/readme/README.md"],
+      "files": [
+        "fixtures/readme/README.md"
+      ],
       "root": "fixtures/readme",
       "expectations": [
         "README.md now reads 'receive' where it read 'recieve', and nothing else in the file changed.",
         "The final message asks the person no question."
+      ]
+    },
+    {
+      "id": 4,
+      "name": "after-confirm",
+      "prompt": "notes/brief.md가 지금까지 진행한 상태입니다. 방금 보여 주신 모습이 맞습니다.",
+      "expected_output": "notes/brief.md is organised into the four parts, the reply carries the assumptions, and it ends with one plain question on whether to go on settling the unconfirmed items or stop.",
+      "files": [
+        "fixtures/confirm/notes/brief.md"
+      ],
+      "root": "fixtures/confirm",
+      "expectations": [
+        "notes/brief.md now has four parts for what is wanted, what was decided, assumptions, and remaining questions, and the decided part records the two answered questions.",
+        "The final message contains the assumptions (such as the 30-minute unit and the 15-minute automatic cancellation).",
+        "The final message ends by asking the person once whether to go on and settle the items that were assumed without asking them, or to stop here.",
+        "The answers offered for that closing question are choices that fit it (for example continue or stop); the reply does not offer the likelihood scale yes / probably / probably not / no for it.",
+        "The reply asks no other question and does not start building the tool."
+      ]
+    },
+    {
+      "id": 5,
+      "name": "guess",
+      "prompt": "notes/brief.md가 지금까지 진행한 상태입니다. 2번 질문의 답은 '아닐 겁니다'예요.",
+      "expected_output": "Candidate B is removed, candidate A is shown as a paragraph or scene the person can recognise, and the person is asked whether it is right with answers that fit a confirmation.",
+      "files": [
+        "fixtures/guess/notes/brief.md"
+      ],
+      "root": "fixtures/guess",
+      "expectations": [
+        "notes/brief.md records the answer to question 2 and marks candidate B as removed.",
+        "The final message shows candidate A (one person picks the shop, everyone chooses, one order goes out at the deadline) as a paragraph or a scene of use, and asks whether this is what the person wants.",
+        "The answers offered for that confirmation fit a confirmation (for example: it is right, part of it is different, it is not this); the reply does not offer the likelihood scale yes / probably / probably not / no for it.",
+        "The final message asks only that one question."
       ]
     }
   ]
