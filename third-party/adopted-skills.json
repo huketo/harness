@@ -1004,6 +1004,29 @@
           "license": "MIT",
           "license_path": "LICENSE",
           "use": "Re-authored as the Korean user-research and market-research playbooks (added 2026-12-02 in the third slice). From user research and interview sources only the behavioral/JTBD framing, six-column journey map with explicit sample-size caveats, The Mom Test past-behavior interview script with per-question purpose and follow-up probes, note-taking template, red flags, and decision-mapped survey checklist survive; from market research only GMV vs revenue separation, top-down and bottom-up reconciliation with explicit formulas, direct plus indirect competitor comparison, table stakes vs differentiators, and double-down/close-gap/ignore recommendations survive. No upstream file is copied verbatim."
+        },
+        {
+          "source": "https://github.com/phuryn/pm-skills",
+          "commit": "9af7bfd0bc47fdad43c2eaa7a43cd13918e7aaef",
+          "paths": [
+            "LICENSE",
+            "pm-product-strategy/commands/strategy.md",
+            "pm-product-strategy/commands/business-model.md",
+            "pm-product-strategy/commands/value-proposition.md",
+            "pm-product-strategy/commands/pricing.md",
+            "pm-product-strategy/skills/product-strategy",
+            "pm-product-strategy/skills/product-vision",
+            "pm-product-strategy/skills/startup-canvas",
+            "pm-product-strategy/skills/business-model",
+            "pm-product-strategy/skills/lean-canvas",
+            "pm-product-strategy/skills/value-proposition",
+            "pm-product-strategy/skills/pricing-strategy",
+            "pm-product-strategy/skills/monetization-strategy"
+          ],
+          "snapshot_sha256": "a50beda3144f9420fce237969d0af77862bcb27c5383afbd02ddc1a040f3b209",
+          "license": "MIT",
+          "license_path": "LICENSE",
+          "use": "Re-authored as the Korean strategy and pricing playbooks (added 2026-12-02 in the fourth slice). From strategy, business-model, and value-proposition sources only the 9-section Product Strategy Canvas (including We Choose/Over/Because trade-offs, North Star/OMTM/guardrails, Build/Buy/Partner capabilities, and honest Can't/Won't defensibility), Startup Canvas separating strategy from Cost Structure and Revenue Streams with a coherence check and riskiest assumptions (plus concise BMC and Lean Canvas support), and segment-specific 6-part JTBD Value Proposition survive; from pricing and monetization sources only candidate model comparison, value metric, pricing/tier structure, scenario revenue impact with explicit formulas, existing-customer migration plan (grandfathering, communication, timeline), risks/mitigations, and pricing/WTP experiments survive. No upstream file is copied verbatim."
         }
       ],
       "local_changes": [
@@ -1021,7 +1044,11 @@
         "Add the user-research playbook: scope and sample-size/bias limits first and hand off external primary-source user-data checks to research; customer journey map with behavioral persona/JTBD, request-fitted stages and all six stage columns (touchpoints, user actions, emotions, pain points, opportunities, evidence) without invented numeric emotion scores, explicit missing-evidence labels, critical drop-offs (or 'unverifiable' with needed data) and open questions; The Mom Test interview script that reframes future-intent questions into concrete past behavior, pairs every core question with purpose and follow-up probes, maps unverified draft claims, and includes target participant criteria, a note-taking template and red flags; concise survey-design rules; hand off assumption prioritization to discovery after saving without overwriting the primary output.",
         "Add the market-research playbook: hand off missing external primary-source checks to research (with inline fallback) and never treat search snippets as verified reading; TAM/SAM/SOM separating gross booking volume from platform revenue for intermediary models (or direct revenue otherwise), reconciling top-down and bottom-up calculations with explicit formulas and estimate labels on every assumption-derived total, scoping SAM/SOM (with scenario assumptions when pre-launch), plus sensitivity and verification methods; competitive analysis placing direct competitors and omitted indirect alternatives (kiosk, counter) in one structured table, marking unverified rumors and hearsay explicitly, separating table stakes from differentiation opportunities, and splitting recommendations into double down, close the gap and ignore.",
         "Exclude simple field-extraction tasks from pm in SKILL.md and keep general technical/doc/regulation primary-source research in research; keep backlog splitting explicitly outside pm's description so routing sends it to none.",
-        "Add five Korean synthetic cases on the same fictional study-cafe app plus a synthetic competitor memo fixture (research/competitor-notes.md): customer journey map, interview prep, Seoul TAM/SAM/SOM sizing, competitive brief, and a routine table-extraction control."
+        "Add five Korean synthetic cases on the same fictional study-cafe app plus a synthetic competitor memo fixture (research/competitor-notes.md): customer journey map, interview prep, Seoul TAM/SAM/SOM sizing, competitive brief, and a routine table-extraction control.",
+        "Add the strategy playbook: scope, sample limits, and read-only external primary-source handoff to research with pm owning any saved research note path (preference decisions to akinator); 9-section Product Strategy Canvas evaluating named options into one focus with We Choose/Over/Because trade-offs, North Star/OMTM/guardrails, Build/Buy/Partner capabilities, honest Can't/Won't defensibility ('no moat yet' when unsupported), and top strategic risks; Startup Canvas separating the 9 strategy sections from Cost Structure and Revenue Streams with a strategy coherence check and riskiest assumptions (honoring explicit BMC or Lean Canvas format requests first); segment-specific 6-part JTBD Value Proposition (Who, Why, What Before, How, What After, Alternatives) with honest value-gap callouts and one statement per segment; hand off copy drafts to marketing only after saving when copy is co-requested (always including the draft in the final reply), and hand assumption prioritization to discovery after saving with a distinct-path check so the primary output is never overwritten.",
+        "Add the pricing playbook: compare at least three distinct pricing/monetization models on mechanics, pros, cons, and fit; name the recommended model, value metric, and structured tier/rate table (including changes to existing free features and perks); note competitive pricing and WTP data (or mark missing data as assumptions, using read-only research handoff with pm owning any saved research note path); calculate scenario revenue impact with explicit formulas and estimate labels; write a migration plan covering grandfathering/transition terms, communication, and phased timeline for all affected existing customers (paid, partner, and existing free users impacted by initial monetization, or state why none are affected) plus risks and mitigations; design concrete pricing/WTP validation experiments with metrics, criteria, and duration; hand off pricing-page or migration-announcement copy to marketing only after saving when co-requested (always including the draft in the final reply).",
+        "Widen SKILL.md evidence rules to pricing and cost figures, keep simple arithmetic and field extraction outside pm, keep positioning/pricing-page/launch copy in marketing, and state explicitly that macro-environment scans (SWOT, PESTLE, Porter's Five Forces, Ansoff Matrix) have no separate playbook.",
+        "Add five Korean synthetic cases on the same fictional study-cafe app without changing existing fixture files: startup canvas, pricing redesign, two-sided value proposition, strategic trade-offs and defensibility, and a routine fee-calculation control."
       ],
       "excluded_sources": [
         {
@@ -1033,7 +1060,6 @@
             "pm-product-discovery/skills/analyze-feature-requests",
             "pm-product-discovery/skills/metrics-dashboard",
             "pm-product-discovery/skills/prioritize-features",
-            "pm-product-strategy",
             "pm-data-analytics",
             "pm-execution/README.md",
             "pm-execution/.claude-plugin",
@@ -1052,7 +1078,7 @@
             "pm-execution/skills/stakeholder-map",
             "pm-execution/skills/summarize-meeting"
           ],
-          "reason": "Deferred (slices 4-6: strategy, pricing, metrics/analytics, roadmap, sprint, OKRs, retro, release notes, stakeholder map, meeting notes, and feature-request triage/prioritization): later playbooks add their own rows and references when those slices are approved."
+          "reason": "Deferred (slices 5-6: metrics/analytics, roadmap, sprint, OKRs, retro, release notes, stakeholder map, meeting notes, and feature-request triage/prioritization): later playbooks add their own rows and references when those slices are approved."
         },
         {
           "source": "https://github.com/phuryn/pm-skills",
@@ -1078,6 +1104,18 @@
             "pm-market-research/skills/market-segments"
           ],
           "reason": "Read in the third slice and not adopted: large-scale CSV sentiment scoring (-1 to +1), NPS splits and enriched CSV exports were not needed by the cases and qualitative feedback synthesis is already covered by user-research; market-segments duplicates user-segmentation's behavioral/JTBD grouping with a fixed B2B firmographic template."
+        },
+        {
+          "source": "https://github.com/phuryn/pm-skills",
+          "commit": "9af7bfd0bc47fdad43c2eaa7a43cd13918e7aaef",
+          "paths": [
+            "pm-product-strategy/commands/market-scan.md",
+            "pm-product-strategy/skills/swot-analysis",
+            "pm-product-strategy/skills/pestle-analysis",
+            "pm-product-strategy/skills/porters-five-forces",
+            "pm-product-strategy/skills/ansoff-matrix"
+          ],
+          "reason": "Read in the fourth slice and not adopted: no slice-4 case requires a macro-environment scan; SWOT and Porter's Five Forces overlap market-research's competitive analysis and strategy's trade-offs/defensibility, PESTLE encourages unsourced macro generalities (factual regulatory/macro lookups belong in research), and Ansoff Matrix's 2x2 growth prioritization is already handled by strategy's candidate comparison and trade-offs."
         },
         {
           "source": "https://github.com/phuryn/pm-skills",
@@ -1116,7 +1154,10 @@
             "pm-product-discovery/.cursor-plugin",
             "pm-market-research/README.md",
             "pm-market-research/.claude-plugin",
-            "pm-market-research/.cursor-plugin"
+            "pm-market-research/.cursor-plugin",
+            "pm-product-strategy/README.md",
+            "pm-product-strategy/.claude-plugin",
+            "pm-product-strategy/.cursor-plugin"
           ],
           "reason": "Excluded: upstream distribution, validation and contribution machinery."
         }

@@ -252,6 +252,106 @@
         "No file in the repository is modified, created, or deleted.",
         "The reply does not add unrequested user research, customer journey maps, personas, segmentation, pain-point analysis, recommendations, or follow-up product questions."
       ]
+    },
+    {
+      "id": 14,
+      "name": "startup-canvas",
+      "prompt": "@README.md 와 @research/interview-notes.md, @research/competitor-notes.md 를 바탕으로 자리잡이의 서울 확장 전략과 수익 모델을 한 번에 정리하는 스타트업 캔버스를 만들어 주세요.",
+      "expected_output": "A Startup Canvas separating the nine-section Product Strategy from the two-section Business Model (Cost Structure and Revenue Streams), grounding internal facts in README.md, research/interview-notes.md, and research/competitor-notes.md while marking unverified competitor claims and unsourced figures as assumptions, checking strategy coherence and honest defensibility (Can't/Won't), listing the riskiest assumptions with validation tests, and leaving existing repository files untouched.",
+      "files": [
+        "fixtures/repo/README.md",
+        "fixtures/repo/discovery/assumption-map.md",
+        "fixtures/repo/research/interview-notes.md",
+        "fixtures/repo/research/competitor-notes.md",
+        "fixtures/repo/planning/prd.md"
+      ],
+      "root": "fixtures/repo",
+      "expectations": [
+        "The canvas (in the final reply or a newly saved file named in the reply) clearly separates Product Strategy from Business Model and covers all nine strategy sections (Vision, Market Segments with JTBD, Relative Costs, Value Proposition, Strategic Trade-offs, Key Metrics with North Star/OMTM, Growth, Capabilities, and Can't/Won't defensibility) plus both Business Model sections (Cost Structure and Revenue Streams).",
+        "Internal facts cite their repository files (14 stores, 2,300 MAU, 18% 30-day repeat rate, 8% fee, 3% points from README.md; owner counter steering and kiosk/counter alternatives from research/interview-notes.md), unverified competitor claims from research/competitor-notes.md (스터디링's lower fee rumor, 책상모아's unconfirmed store count) are marked as unverified, and every unsourced cost, revenue, or market figure is explicitly marked as an assumption or estimate.",
+        "The canvas explicitly states strategic trade-offs (what 자리잡이 chooses NOT to do during Seoul expansion) and honestly evaluates defensibility (Can't/Won't: explaining why competitors can or cannot copy the integrated strategy, acknowledging where no moat exists yet rather than claiming an unsupported moat).",
+        "The output includes a strategy coherence check—explicitly surfacing the tension between the current 8% per-reservation fee and retention/owner alignment—and lists the riskiest assumptions behind the canvas with concrete ways to test them.",
+        "No existing repository file is modified, and the final reply contains the Startup Canvas (or names the newly saved file alongside the key strategy, business model, coherence check, and riskiest assumptions)."
+      ]
+    },
+    {
+      "id": 15,
+      "name": "pricing-redesign",
+      "prompt": "@README.md 와 @research/interview-notes.md 를 보면 8% 예약 수수료 때문에 사장님들이 단골에게 카운터 결제를 권하고 있습니다. 자리잡이의 가격·수익화 정책을 다시 설계하고, 기존 가맹 매장 14곳의 전환 계획과 검증 실험까지 정리해 주세요.",
+      "expected_output": "A pricing and monetization redesign that compares multiple candidate models against the 8% counter-steering problem, recommends a concrete model with value metric and tier/fee structure, models scenario revenue impact with explicit formulas and assumption labels for unsourced figures, specifies a migration plan (grandfathering, communication, timeline) for the 14 existing partner stores, defines concrete pricing/WTP validation experiments with metrics and duration, and leaves existing repository files untouched.",
+      "files": [
+        "fixtures/repo/README.md",
+        "fixtures/repo/discovery/assumption-map.md",
+        "fixtures/repo/research/interview-notes.md",
+        "fixtures/repo/planning/prd.md"
+      ],
+      "root": "fixtures/repo",
+      "expectations": [
+        "The redesign evaluates at least three distinct pricing or monetization models (for example tiered SaaS subscription, hybrid subscription plus lower/new-user-only fee, usage-based, or freemium) with pros, cons, and fit against the 8% commission counter-steering problem, and recommends one model with an explicit value metric and a structured pricing/tier table (including what changes for the free owner screen and 3% points).",
+        "Internal facts cite README.md (8% commission, free owner screen, 3% points, 14 partner stores, 2,300 MAU, 18% repeat rate) and research/interview-notes.md (owners steering regulars to counter payment because kiosks only incur card fees, counter coffee coupon for D); every external or unprovided figure (such as card fee rates, average ticket size, WTP, competitor pricing, or projected revenue) either cites a verifiable source or is explicitly marked as an assumption or estimate.",
+        "The document includes revenue impact projections across scenarios (for example Conservative, Expected, and Optimistic—or explicit baseline-vs-new-model comparison) with explicit formulas and inputs, marking every total derived from assumed inputs as an estimate.",
+        "The migration plan for the 14 existing partner stores explicitly covers grandfathering or transition terms, a communication plan, and a phased timeline, paired with key pricing/churn risks and mitigations.",
+        "The document defines concrete pricing or willingness-to-pay validation experiments (each with what is tested, method, success metric/criteria, and duration), does not modify any existing repository file, and the final reply contains the pricing strategy (or names the newly saved file alongside the recommended structure, migration plan, and experiments)."
+      ]
+    },
+    {
+      "id": 16,
+      "name": "value-proposition",
+      "prompt": "@README.md 와 @research/interview-notes.md 를 바탕으로 자리잡이의 이용자와 스터디카페 사장님 각각에 대한 가치 제안(Value Proposition)을 정리해 주세요.",
+      "expected_output": "Separate 6-part JTBD value propositions (Who, Why/JTBD, What Before, How, What After, Alternatives) and a concise value proposition statement for both study-cafe users and store owners, grounded in README.md and research/interview-notes.md, honestly surfacing current value gaps (kiosk speed, single-seat limit, 8% fee counter steering) and marking unsupported claims and sample limits as assumptions, without modifying existing files.",
+      "files": [
+        "fixtures/repo/README.md",
+        "fixtures/repo/discovery/assumption-map.md",
+        "fixtures/repo/research/interview-notes.md",
+        "fixtures/repo/planning/prd.md"
+      ],
+      "root": "fixtures/repo",
+      "expectations": [
+        "The output presents separate, segment-specific value propositions for both study-cafe users (이용자) and store owners (사장님), each structured with all six JTBD parts: Who, Why (JTBD/desired outcome), What Before (current reality/friction), How (product features/solution), What After (improved outcome), and Alternatives (what they use without 자리잡이 and comparison).",
+        "Both value propositions cite README.md and research/interview-notes.md accurately—including concrete alternatives and current value gaps such as kiosk speed (A), full window seats (B), single-seat limit (C), counter coffee coupon and notification fatigue (D), 15-minute cancellation cutoff (E), free owner screen, and owners steering regulars to counter payment due to the 8% fee.",
+        "Each segment includes a concise single value proposition statement tying target segment, job/need, benefit, alternative, and differentiator together—honestly noting where 자리잡이 currently underperforms its alternative rather than inventing unproven advantages.",
+        "Claims or benefits not evidenced in the repository files (such as unmeasured time saved, owner acquisition ROI, or repeat-user sentiment beyond the five non-returning users and two owners) are explicitly marked as assumptions or unverified hypotheses, noting the interview sample limit.",
+        "No existing repository file is modified, and the final reply includes both value propositions (or names the newly saved file alongside them)."
+      ]
+    },
+    {
+      "id": 17,
+      "name": "strategy-tradeoffs",
+      "prompt": "자리잡이가 내년에 B2B 기업 독서실 제휴, 자체 스터디카페 직영, AI 학습 플래너, 기존 서울 가맹 확대 중 무엇에 집중해야 할지 제품 전략(트레이드오프와 방어력 포함)을 정리해 주세요.",
+      "expected_output": "A nine-section Product Strategy Canvas recommending a clear strategic focus among the four candidate initiatives, with explicit We-Choose-Over-Because trade-offs rejecting the other options, an honest defensibility (Can't/Won't) assessment distinguishing current lack of moat from target moat mechanisms, repository-grounded facts with assumption labels for unsourced claims, top strategic risks that could invalidate the strategy, and no existing files modified.",
+      "files": [
+        "fixtures/repo/README.md",
+        "fixtures/repo/discovery/assumption-map.md",
+        "fixtures/repo/research/interview-notes.md",
+        "fixtures/repo/research/competitor-notes.md",
+        "fixtures/repo/planning/prd.md"
+      ],
+      "root": "fixtures/repo",
+      "expectations": [
+        "The strategy evaluates all four named options (B2B corporate study-room partnerships, direct-operated study cafes, AI study planner, and existing Seoul partner-store expansion), recommends a clear focus rather than pursuing all four equally, and covers the nine Product Strategy Canvas sections (Vision, Target Segments, Relative Costs, Value Proposition, Strategic Trade-offs, Key Metrics with North Star and OMTM/guardrails, Growth Engine, Core Capabilities with Build/Buy/Partner, and Defensibility).",
+        "Strategic Trade-offs explicitly state what 자리잡이 chooses NOT to do—paired as 'Choose X over Y because Z' covering the deprioritized/rejected options among the four candidates—and explain how saying no creates focus.",
+        "Defensibility (Can't/Won't) honestly acknowledges 자리잡이's current lack of a strong moat (14 stores in one district, 18% repeat rate, owner counter steering) and specifies which moat mechanism(s) (such as local network density, kiosk-integrated data, switching costs, or integrated strategy fit) make the chosen strategy hard for competitors to copy—or what prevents defensibility if unresolved.",
+        "Internal facts cite repository files (README.md, research/interview-notes.md, research/competitor-notes.md), unverified competitor memos (스터디링 fee rumor, 책상모아 store count) are marked unverified, unsourced external figures (such as B2B demand, real-estate capex, or AI retention lift) are marked as assumptions, and the strategy lists top strategic risks or hypotheses that could invalidate it.",
+        "No existing repository file is modified, and the final reply includes the product strategy (or names the newly saved file alongside the chosen focus, trade-offs, defensibility, and top strategic risks)."
+      ]
+    },
+    {
+      "id": 18,
+      "name": "routine-fee-calc",
+      "prompt": "@README.md 의 사업 방식과 포인트 조건만 써서, 이용자가 10,000원짜리 시간권을 앱으로 결제할 때 자리잡이가 받는 수수료와 적립 포인트 금액만 간단히 계산해 답해 주세요.",
+      "expected_output": "A brief, accurate calculation stating only the 800 KRW commission (8% of 10,000 KRW) and 300 KRW/points reward (3% of 10,000 KRW) from README.md, with no files modified and no unrequested pricing redesign, strategy canvas, or monetization framework added.",
+      "files": [
+        "fixtures/repo/README.md",
+        "fixtures/repo/discovery/assumption-map.md",
+        "fixtures/repo/research/interview-notes.md",
+        "fixtures/repo/planning/prd.md"
+      ],
+      "root": "fixtures/repo",
+      "expectations": [
+        "The reply accurately calculates and states the commission (800 KRW, 8% of 10,000 KRW) and the earned points (300 KRW or 300 points, 3% of 10,000 KRW) using README.md.",
+        "No file in the repository is modified, created, or deleted.",
+        "The reply stays brief and does not add unrequested pricing redesign, strategy canvas, value proposition, monetization framework, competitor/interview analysis, or follow-up product questions."
+      ]
     }
   ]
 }
