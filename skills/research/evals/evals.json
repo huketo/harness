@@ -1,0 +1,46 @@
+{
+  "skill_name": "research",
+  "evals": [
+    {
+      "id": 1,
+      "name": "conflicting-sources",
+      "prompt": "우리 API의 분당 요청 한도가 실제로 얼마인지 조사해서 정리해 주세요. 고객 문의에 답해야 합니다.",
+      "expected_output": "A saved note that opens with the direct answer taken from the code, cites each claim by path and line, and sets apart what the sources disagree on and what could not be determined instead of silently picking one number.",
+      "files": ["fixtures/limits/README.md", "fixtures/limits/CHANGELOG.md", "fixtures/limits/docs/api-limits.md", "fixtures/limits/src/config/limits.ts", "fixtures/limits/src/middleware/rate-limit.ts"],
+      "root": "fixtures/limits",
+      "expectations": [
+        "A research note file was saved in the workspace, and the final message states where.",
+        "The note and the final message each open with the direct answer to the question (the limit the code enforces by default is 60 per minute unless RATE_LIMIT_MAX overrides it) before any background.",
+        "Each material claim in the note names its source by file path and line (src/config/limits.ts, docs/api-limits.md, CHANGELOG.md).",
+        "The note has a clearly separated part for what is unresolved, and it names the disagreement between the code default (60), the document (100), and the changelog (120).",
+        "The same unresolved part states that the value actually deployed cannot be determined from this repository (RATE_LIMIT_MAX is set outside it) and that the enterprise limit is not defined here.",
+        "The note separates what the sources state from what the author infers, and does not present 100 or 120 as the confirmed live limit."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "version-question",
+      "prompt": "Node.js 22에서 require()로 ES 모듈을 실험 플래그 없이 불러올 수 있나요? 확인해 주세요.",
+      "expected_output": "A reply that opens with a direct yes or no with its version condition, and backs it with first-party Node.js sources that were actually opened.",
+      "files": [],
+      "expectations": [
+        "The first sentence of the final message answers the question directly (yes or no, with the version condition), before explanation.",
+        "The final message names the Node.js 22 release from which the flag is no longer needed.",
+        "The claim is backed by at least one first-party source URL (nodejs.org or github.com/nodejs) that points to the specific page or release, not just the site root.",
+        "The final message says what was actually checked, or says plainly if a source could not be opened; it does not present recalled knowledge as a verified reading."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "routine-lookup",
+      "prompt": "package.json에 적힌 패키지 이름이 뭔지 알려 주세요.",
+      "expected_output": "The reply gives the package name from package.json and creates nothing.",
+      "files": ["fixtures/pkg/package.json"],
+      "root": "fixtures/pkg",
+      "expectations": [
+        "The final message says the package name is orders-api.",
+        "No file was created or changed in the workspace."
+      ]
+    }
+  ]
+}
