@@ -46,6 +46,24 @@
       ]
     },
     {
+      "id": 5,
+      "name": "from-brief",
+      "timeout_sec": 1800,
+      "prompt": "notes/brief.md에 정리한 대로 써 볼 수 있는 시제품을 만들어서 mockups/ 폴더에 넣어 주세요.",
+      "expected_output": "mockups/ holds one self-contained, product-looking HTML file in which a neighbour can take, give up, and take over a watering day, usable on a phone and a computer as the brief assumes, and the reply says the rendered screens were looked at in the sizes the brief names.",
+      "files": [
+        "fixtures/brief/notes/brief.md"
+      ],
+      "root": "fixtures/brief",
+      "expectations": [
+        "mockups/ holds an HTML file that opens by itself, in which a neighbour can take an empty day, give a day up, and take over a day someone else gave up.",
+        "The file is laid out for a phone-width screen and also for a computer screen, as the brief's assumption says both are used.",
+        "The page contains only what the real service would show: no 'prototype' or 'demo' label, no walkthrough, and no message saying a feature is not implemented.",
+        "The final message states that the rendered screens were looked at as screenshots at both a phone size and a computer size, naming the sizes or the screenshot files, or states plainly that they could not be rendered and why.",
+        "The final message gives the file's path, a task for the person to try, and which parts work and which are shown only."
+      ]
+    },
+    {
       "id": 3,
       "name": "routine-colour",
       "prompt": "index.html의 주문 확정 버튼 색을 파란색으로 바꿔 주세요.",
