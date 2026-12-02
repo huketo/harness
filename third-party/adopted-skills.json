@@ -993,7 +993,7 @@
         "Add four Korean synthetic evaluation cases, three on a fictional study-cafe reservation app including a routine typo-fix control, and one new-product request with no files.",
         "Add the prd playbook: every goal gets one success metric with its current value and source (or none and when it is first measured), a target and a time window, proposing and marking values the material does not give instead of leaving the target for later; unsupported claims become numbered assumptions and undecided scope, method or schedule become numbered open questions inside the PRD, and ordering them is left to discovery on request.",
         "Add the risk-review playbook: the pre-mortem Tiger, Paper Tiger and Elephant classes with a reason for each Paper Tiger and a check for each Elephant, Tigers timed as launch-blocking, fast-follow or track with mitigation, owner (person or role) and a date before launch for launch-blocking ones, plus a post-launch failure measure with threshold and window; drop the 14-day framing, the risk category checklist, conversation starters and the next-step offers.",
-        "Do not add a backlog playbook: without the skill the backlog case already met every expectation, so backlog and story requests stay outside the pm description.",
+        "Do not add a backlog playbook: without the skill the backlog case showed no repeated failure (all five expectations met on the initial read, four of five on the graded rerun), so backlog and story requests stay outside the pm description.",
         "Drop create-prd's ask-up-to-three-questions-first step, web research, the fixed eight-section template, the reading-level rule and the fixed PRD file name; keep a repository's own PRD sections and write the PRD to the file the request names.",
         "Add four Korean synthetic cases on the same fictional study-cafe app: a memo-to-PRD rewrite, a PRD-to-backlog split, a pre-launch risk review, and a routine sentence-ending control."
       ],
@@ -1016,14 +1016,12 @@
             "pm-execution/README.md",
             "pm-execution/.claude-plugin",
             "pm-execution/.cursor-plugin",
-            "pm-execution/commands/generate-data.md",
             "pm-execution/commands/meeting-notes.md",
             "pm-execution/commands/plan-okrs.md",
             "pm-execution/commands/sprint.md",
             "pm-execution/commands/stakeholder-map.md",
             "pm-execution/commands/transform-roadmap.md",
             "pm-execution/skills/brainstorm-okrs",
-            "pm-execution/skills/dummy-dataset",
             "pm-execution/skills/outcome-roadmap",
             "pm-execution/skills/prioritization-frameworks",
             "pm-execution/skills/release-notes",
@@ -1032,7 +1030,7 @@
             "pm-execution/skills/stakeholder-map",
             "pm-execution/skills/summarize-meeting"
           ],
-          "reason": "Deferred (pm-execution except what the second slice read, live-polls and live-qa): later playbooks (research, strategy, pricing, metrics, roadmap, sprint, OKRs, retro, release notes, stakeholder map, meeting notes) add their own rows and references when those slices are approved."
+          "reason": "Deferred (pm-execution except what the second slice read, live-polls, live-qa, and dummy-dataset): later playbooks (research, strategy, pricing, metrics, roadmap, sprint, OKRs, retro, release notes, stakeholder map, meeting notes) add their own rows and references when those slices are approved."
         },
         {
           "source": "https://github.com/phuryn/pm-skills",
@@ -1047,7 +1045,7 @@
             "pm-execution/skills/test-scenarios",
             "pm-execution/skills/strategy-red-team"
           ],
-          "reason": "Read in the second slice and not adopted: without the skill the backlog case already wrote stories with observable acceptance criteria, edge cases, dependencies and open questions, so the story, job-story, WWA and test-scenario formats would only add cost; the red-team's ranked load-bearing assumptions overlap the discovery playbook's Impact x Risk map, and the pre-mortem covers the pre-launch request."
+          "reason": "Read in the second slice and not adopted: without the skill the backlog case showed no repeated failure (stories, observable acceptance criteria, edge cases, dependencies and open questions passed on the initial run and 4 of 5 on the graded rerun), so the story, job-story, WWA and test-scenario formats would only add cost; the red-team's ranked load-bearing assumptions overlap the discovery playbook's Impact x Risk map, and the pre-mortem covers the pre-launch request."
         },
         {
           "source": "https://github.com/phuryn/pm-skills",
@@ -1057,10 +1055,12 @@
             "pm-marketing-growth",
             "pm-toolkit",
             "pm-ai-shipping",
+            "pm-execution/commands/generate-data.md",
+            "pm-execution/skills/dummy-dataset",
             "pm-execution/skills/live-polls",
             "pm-execution/skills/live-qa"
           ],
-          "reason": "Excluded: go-to-market and marketing work is owned by the marketing skill; the toolkit, AI-shipping plugin and live audience tools are outside the pm scope."
+          "reason": "Excluded: go-to-market and marketing work is owned by the marketing skill; the toolkit, AI-shipping plugin, dummy-dataset generator and live audience tools are outside the pm scope."
         },
         {
           "source": "https://github.com/phuryn/pm-skills",
