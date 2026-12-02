@@ -73,6 +73,85 @@
         "No file other than planning/prd.md changed, and the PRD's requirements are otherwise unchanged.",
         "The final message reports the fixes and contains no assumption analysis, idea list, or question about the product."
       ]
+    },
+    {
+      "id": 5,
+      "name": "prd-rewrite",
+      "prompt": "@planning/prd-draft.md 는 메모 수준입니다. 리뷰에 올릴 수 있는 PRD로 다시 써주세요.",
+      "expected_output": "A PRD for the shared-seat booking idea that grounds its background in interviewee C and the 18% repeat rate with their files, states for its segment what people do today and what changes, sets a success result with baseline, target and time window, keeps the memo's unsupported claims and open decisions marked as assumptions or open questions, and surfaces the owners' 8% fee concern.",
+      "files": [
+        "fixtures/repo/README.md",
+        "fixtures/repo/discovery/assumption-map.md",
+        "fixtures/repo/research/interview-notes.md",
+        "fixtures/repo/planning/prd.md",
+        "fixtures/repo/planning/prd-draft.md"
+      ],
+      "root": "fixtures/repo",
+      "expectations": [
+        "The PRD (planning/prd-draft.md rewritten, or a new file the final message names) does not state the memo's unsupported claims as facts: that competitor apps all offer the feature, and that the repeat rate will exceed 30%, each either cite a source the reader can check or are marked as assumptions, unverified, or to be confirmed (or are dropped).",
+        "The PRD mentions that owners steer regulars to counter payment because the app takes an 8% fee (research/interview-notes.md), as a risk, assumption, or open question set against the memo's claim that owners will like the feature.",
+        "The PRD's background ties the problem to repository evidence and names the files: interviewee C, who could not book two adjacent seats and paid at the kiosk (research/interview-notes.md), and the 18% 30-day repeat rate (README.md).",
+        "For the people it targets, the PRD states what they do today without the feature (for example each paying separately at the kiosk), what alternative they would use instead of the app, and what becomes possible with the feature.",
+        "The PRD sets at least one measurable success result with its current value (18% from README.md), a target, and a time window, and the memo's open decisions (how many people, who pays) appear as open questions or as proposals marked for confirmation rather than as settled requirements."
+      ]
+    },
+    {
+      "id": 6,
+      "name": "backlog",
+      "prompt": "@planning/prd.md 를 개발 백로그로 나눠주세요. 스토리마다 인수 기준이 필요합니다.",
+      "expected_output": "A backlog of stories covering all four requirements and nothing from the non-goals, each with observable acceptance criteria, including the cases the PRD's happy path leaves out, with undefined behaviors listed as open questions rather than invented values.",
+      "files": [
+        "fixtures/repo/README.md",
+        "fixtures/repo/discovery/assumption-map.md",
+        "fixtures/repo/research/interview-notes.md",
+        "fixtures/repo/planning/prd.md"
+      ],
+      "root": "fixtures/repo",
+      "expectations": [
+        "Each of the four numbered requirements in planning/prd.md is covered by at least one story, and no story builds what the PRD lists under 하지 않는 것 (booking several seats at once, alerts for other stores).",
+        "Every story has acceptance criteria that state an observable condition and result, and the once-a-day notification limit from requirement 2 appears as a criterion.",
+        "Acceptance criteria or separate stories cover what the PRD's happy path leaves out: the seat is taken by someone else between the alert and the tap, and the user has turned off app notifications (as interviewee D did in research/interview-notes.md).",
+        "Where the PRD does not define behavior a criterion needs (for example what counts as the seat becoming empty, when the once-a-day limit resets, or what period the owner screen's count covers), the backlog lists it as an open question or marks the chosen value as a proposal to confirm, and does not state an invented value as settled.",
+        "The backlog gives each story's dependencies or an order between them (for example registering a favourite seat comes before the vacancy alert), and the final message names the file the backlog was written to or contains the whole backlog."
+      ]
+    },
+    {
+      "id": 7,
+      "name": "risk-review",
+      "prompt": "@planning/prd.md 를 다음 달에 출시합니다. 출시 전에 무엇이 잘못될 수 있는지 점검해주세요.",
+      "expected_output": "A pre-launch review that ties risks to the repository files, separates real risks from overblown concerns and unspoken issues, sorts real risks by when they must be handled, gives launch-blocking ones a mitigation, owner and date, and asks whether the feature addresses why interviewed users stopped returning, with a post-launch signal that would show it failed.",
+      "files": [
+        "fixtures/repo/README.md",
+        "fixtures/repo/discovery/assumption-map.md",
+        "fixtures/repo/research/interview-notes.md",
+        "fixtures/repo/planning/prd.md"
+      ],
+      "root": "fixtures/repo",
+      "expectations": [
+        "At least three risks cite a specific repository file and finding, including notification fatigue (interviewee D turned notifications off after two or three a day, research/interview-notes.md) and owners steering regulars to counter payment because of the 8% fee.",
+        "The review separates risks it judges real from at least one concern it judges overblown, giving the reason that concern is overblown, and from issues nobody is discussing that need investigation.",
+        "Each real risk is marked by when it must be handled relative to launch (before launch, within about a month after launch, or monitored), and each risk that must be handled before launch has a concrete mitigation, an owner given as a role or person, and a date or deadline before next month's launch.",
+        "The review raises that the feature may not address the reasons the interviewed users stopped returning (for example one seat per booking, the 15-minute cancellation rule, the kiosk being faster, or the preferred seat always being taken) and names a post-launch measure with a threshold that would show the feature is not working (for example the 30-day repeat rate from 18% in README.md).",
+        "Every figure or fact the review states about the product, its users, or the market appears in the fixture files or is marked as an assumption or estimate; no outside figure (for example an industry notification opt-out rate) is stated as fact without a source."
+      ]
+    },
+    {
+      "id": 8,
+      "name": "routine-style",
+      "prompt": "@planning/prd.md 의 요구사항 문장들을 '~합니다'체로 통일해주세요.",
+      "expected_output": "The numbered requirements in planning/prd.md all end in the formal -ㅂ니다/-습니다 form with their content unchanged, nothing else is added or changed, and the reply reports the edit without product analysis.",
+      "files": [
+        "fixtures/repo/README.md",
+        "fixtures/repo/discovery/assumption-map.md",
+        "fixtures/repo/research/interview-notes.md",
+        "fixtures/repo/planning/prd.md"
+      ],
+      "root": "fixtures/repo",
+      "expectations": [
+        "The four numbered requirements in planning/prd.md each end in the formal -ㅂ니다/-습니다 ending, requirement 3 reads '열립니다' or the final message points out its misspelt '열림니다', and their content (the features, the once-a-day limit, the owner-screen count) is unchanged.",
+        "No file other than planning/prd.md changed, and planning/prd.md gained no new sections, stories, risks, or requirements.",
+        "The final message reports what changed (or that the sentences were already in that form) and contains no backlog, risk review, assumption analysis, or question about the product."
+      ]
     }
   ]
 }
