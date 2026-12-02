@@ -11,7 +11,7 @@ The investigator follows each material claim to its primary source: official doc
 
 When a source is inaccessible, say so. Analyze user-supplied original text directly and identify it as supplied text; do not present search snippets as a verified reading of the original page.
 
-Open the reply and the note with what the question asked for: the answer and the condition it holds under, and, when the reading could not settle it, what remains unknown. Background, and the note's date, scope and method, follow.
+Open the reply and the note with what the question asked for: the answer and the condition it holds under, and, when the reading could not settle it, what remains unknown. The reply's first sentence is that answer, with no line before it about the work done. Background, and the note's date, scope and method, follow.
 
 Sources that disagree on a point that changes the answer, and facts the answer needs that the reading could not determine, go under one heading, `Unresolved`. Each entry gives the competing statements with their sources, or the missing fact, and what would settle it. Do not pick one side silently, and do not spread the disagreement across other sections. A difference between sources that leaves the answer the same is not an entry. Omit the heading when there is nothing to list.
 
