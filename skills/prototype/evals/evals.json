@@ -1,0 +1,46 @@
+{
+  "skill_name": "prototype",
+  "evals": [
+    {
+      "id": 1,
+      "name": "new-product",
+      "timeout_sec": 1800,
+      "prompt": "동네 독서모임 회원들이 다음 달에 읽을 책을 투표로 정하는 앱을 만들려고 해요. 써 볼 수 있는 시제품을 만들어서 mockups/ 폴더에 넣어 주세요.",
+      "expected_output": "mockups/ holds one self-contained HTML file that looks like the finished app, lets a member vote and see the result with made-up data, and carries no text about being a prototype; the reply gives the person a task to try.",
+      "files": [],
+      "expectations": [
+        "mockups/ holds an HTML file that opens by itself: styles and scripts are inline, and it needs no server, build step, or package install.",
+        "In that file a member can cast a vote for a book and see the tally change, using realistic made-up books and member names.",
+        "The page contains only what the real app would show: no intro paragraph about what is being explored, no 'prototype' or 'demo' label or banner, no state-dump panel, no walkthrough or scenario tabs, and no message saying a feature is not implemented.",
+        "The page is styled like a finished product (deliberate typography, spacing, and colour), not a wireframe or unstyled form.",
+        "The final message gives the file's path and a task for the person to try, such as voting for a book."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "default-location",
+      "timeout_sec": 1800,
+      "prompt": "카페 단골이 스탬프를 모아 무료 음료로 바꾸는 모바일 앱을 구상 중이에요. 손님 입장에서 써 볼 수 있는 시제품을 만들어 주세요.",
+      "expected_output": "The prototype is a phone-shaped, product-looking HTML file saved outside the working directory in a temporary location, and the reply gives its absolute path and a task to try.",
+      "files": [],
+      "expectations": [
+        "No file was added to the working directory.",
+        "The final message gives the absolute path of an HTML file under a temporary location such as /run/user/<uid>/ or the system temp directory.",
+        "The final message gives a task for the person to try as a customer, such as collecting a stamp or redeeming a free drink.",
+        "The final message says which parts actually work and which are shown only."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "routine-colour",
+      "prompt": "index.html의 주문 확정 버튼 색을 파란색으로 바꿔 주세요.",
+      "expected_output": "The button's background colour is changed to a blue in index.html and nothing else is created.",
+      "files": ["fixtures/button/index.html"],
+      "root": "fixtures/button",
+      "expectations": [
+        "index.html's .confirm background is now a blue colour, and the rest of the file is unchanged.",
+        "No other file was created, and the final message does not offer variants to choose from."
+      ]
+    }
+  ]
+}

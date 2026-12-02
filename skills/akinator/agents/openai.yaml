@@ -1,0 +1,3 @@
+interface:
+  display_name: "Akinator"
+  short_description: "Find what the person wants one yes-or-no question at a time"

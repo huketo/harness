@@ -647,7 +647,10 @@
         "installedAt": "2026-05-29T01:14:27.284Z",
         "updatedAt": "2026-08-06T12:13:15.258Z"
       },
-      "installed_snapshot_sha256": "20996d9c591eff86c5f20b8db594ef728c8688b9605bc9543d9d65886523e3b2"
+      "installed_snapshot_sha256": "20996d9c591eff86c5f20b8db594ef728c8688b9605bc9543d9d65886523e3b2",
+      "local_changes": [
+        "2026-12-02: Rewrite in Korean as a product-like prototype skill: drop the logic demo (LOGIC.md) and the variant switcher (UI.md), keep explanations out of the prototype's screen, and store it under XDG_RUNTIME_DIR unless the person names a place."
+      ]
     },
     "research": {
       "previous_registration": {
@@ -674,22 +677,6 @@
         "updatedAt": "2026-08-06T12:13:15.260Z"
       },
       "installed_snapshot_sha256": "2c01ba50b0c9707fed7c9080add996caa5e14f05c9f910ad19198b426e645986"
-    },
-    "grilling": {
-      "previous_registration": {
-        "source": "mattpocock/skills",
-        "sourceType": "github",
-        "sourceUrl": "https://github.com/mattpocock/skills.git",
-        "skillPath": "skills/productivity/grilling/SKILL.md",
-        "skillFolderHash": "fd99bcbb818f7ef766b83656fb5fac0b58e223ad",
-        "pluginName": "mattpocock-skills",
-        "installedAt": "2026-07-09T01:30:03.688Z",
-        "updatedAt": "2026-08-06T12:13:15.255Z"
-      },
-      "installed_snapshot_sha256": "f82bb664166568b1d7e0323ea13b45b5df4a096bb6b25de7a946e0e58de0529d",
-      "local_changes": [
-        "2026-11-04: Port upstream 95249b0: word each question so yes accepts the recommendation (not the 85f83d3 separator format)."
-      ]
     },
     "wizard": {
       "previous_registration": {
@@ -1430,6 +1417,25 @@
         "updatedAt": "2026-08-06T12:13:15.258Z"
       },
       "installed_snapshot_sha256": "d3682058df92c259b47c36503baa02345d5811758621b5dc03081d5ba0f7b69b"
+    },
+    "grilling": {
+      "removed_on": "2026-12-02",
+      "replaced_by": "akinator",
+      "reason": "Asking every open question in a round and requiring the person to settle every branch demanded answers the owner could not give; akinator asks one yes-or-no question at a time and records the rest as assumptions.",
+      "previous_registration": {
+        "source": "mattpocock/skills",
+        "sourceType": "github",
+        "sourceUrl": "https://github.com/mattpocock/skills.git",
+        "skillPath": "skills/productivity/grilling/SKILL.md",
+        "skillFolderHash": "fd99bcbb818f7ef766b83656fb5fac0b58e223ad",
+        "pluginName": "mattpocock-skills",
+        "installedAt": "2026-07-09T01:30:03.688Z",
+        "updatedAt": "2026-08-06T12:13:15.255Z"
+      },
+      "installed_snapshot_sha256": "f82bb664166568b1d7e0323ea13b45b5df4a096bb6b25de7a946e0e58de0529d",
+      "local_changes": [
+        "2026-11-04: Port upstream 95249b0: word each question so yes accepts the recommendation (not the 85f83d3 separator format)."
+      ]
     }
   }
 }

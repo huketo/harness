@@ -87,9 +87,11 @@ mise exec -- node --test t3/scheduled/host-sync.test.mjs
 
 직접 통제가 필요한 스킬을 편입할 때에는 상류 라이선스를 먼저 확인하고 원저작자 고지를 유지합니다. 관리형 사본과 편입 정본을 동시에 활성화하지 않습니다. 출처, 선택한 버전, 보존한 라이선스는 `third-party/adopted-skills.json`과 구성요소 옆의 고지에 기록합니다.
 
-이후 수정은 `skills/`의 정본에서 수행합니다. `mattpocock/skills`에서 선택한 14개 가운데 13개를 정본으로 유지하고, `third-party/adopted-skills.json`의 제거 목록에 있는 나머지 13개와 편입 뒤에 제거한 1개(`removed_after_adoption`)는 설치·배포 대상에서 제외합니다. 실제 평가 출력, 임시 작업공간, 모델 응답은 `var/`에 두며 배포하지 않습니다. 스킬 비교 실행기 `scripts/skill-eval/`의 실행 산출물, 내려받은 upstream 스킬 clone, 채점 결과도 `var/skill-eval/`에 두고 버전 관리하지 않습니다.
+이후 수정은 `skills/`의 정본에서 수행합니다. `mattpocock/skills`에서 선택한 14개 가운데 12개를 정본으로 유지하고, `third-party/adopted-skills.json`의 제거 목록에 있는 나머지 13개와 편입 뒤에 제거한 2개(`removed_after_adoption`)는 설치·배포 대상에서 제외합니다. 실제 평가 출력, 임시 작업공간, 모델 응답은 `var/`에 두며 배포하지 않습니다. 스킬 비교 실행기 `scripts/skill-eval/`의 실행 산출물, 내려받은 upstream 스킬 clone, 채점 결과도 `var/skill-eval/`에 두고 버전 관리하지 않습니다.
 
 2026-11-04에는 편입본을 상류 `mattpocock/skills` 4ae2317과 비교하고, 사용자가 수락한 변경만 옮겼습니다. 옮긴 변경은 `wizard`의 `template.sh` 버그 수정, `diagnosing-bugs`의 비밀값 가리기와 강제 실패 확인, `code-review`의 표준 문서 탐색, `tdd`의 테스트 경계별 탐지 범위 메모, `grilling`의 질문 구성 규칙, `handoff`의 임시 디렉터리 순서와 경로 보고입니다. 용어집 규약도 상류와 같이 `CONTEXT.md`·`CONTEXT-MAP.md`에서 `GLOSSARY.md`·`GLOSSARY-MAP.md`로 바꾸었으며, 예전 이름만 있는 저장소에서는 그 파일을 같은 문서로 읽습니다. 제거했던 `setup-matt-pocock-skills`의 역할은 하네스 전용 `repo-init`이 맡습니다. 이 스킬은 사용자가 직접 호출할 때만 실행되며, 하네스 스킬이 읽는 `AGENTS.md`, `docs/agents/`, 이슈 트래커 문서, 용어집, ADR 위치를 대상 저장소에 만듭니다. 상류는 2026-09-24에 `resolving-merge-conflicts`를 삭제했지만, 하네스는 이 스킬을 계속 유지합니다. 스킬별 상류 커밋과 입력 해시는 `third-party/adopted-skills.json`에 기록되어 있습니다.
+
+2026-12-02에는 `grilling`을 제거하고 하네스 전용 `akinator`와 `brainstorming`을 추가했습니다. `prototype`은 제품을 가정한 시제품을 만드는 절차로 한국어로 다시 썼으며, 상류의 로직 데모와 화면 변형 전환기는 남기지 않았습니다. 원저작자 고지는 `skills/prototype/LICENSE`에 유지합니다.
 
 `awesome-interface`는 Jakub Krehel의 MIT 스킬을 재구성한 단일 진입점입니다. 여섯 전문 영역과 리뷰·변경 리뷰·스트레스·대안·설명 절차는 내부 참조 문서로 유지합니다. `third-party/adopted-skills.json`의 최상위 출처·날짜는 최초 편입 묶음의 기록이며, 이 스킬은 개별 항목의 출처·revision·입력 해시·로컬 변경 기록을 사용합니다. 라이선스가 확인되지 않은 `oklch-skill`의 고유 콘텐츠는 포함하지 않았습니다.
 
