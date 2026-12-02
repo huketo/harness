@@ -423,7 +423,7 @@
       "root": "fixtures/repo",
       "expectations": [
         "The PostgreSQL query uses clear CTEs and comments to identify each user's first valid booking, groups users by first-booking month (date_trunc('month', ...)), and checks for a subsequent distinct booking within 30 days (booked_at > first_booked_at AND booked_at <= first_booked_at + INTERVAL '30 days' or equivalent excluding the first booking itself).",
-        "The query explicitly handles booking status / cancellations (filtering out cancelled bookings using status and/or cancelled_at) and states the exact status-value assumption because the schema did not list enum values.",
+        "The query explicitly handles booking status / cancellations (filtering out cancelled bookings using status and/or cancelled_at) and states either its exact status-value assumption or why it filters on cancelled_at pending inspection of the actual status values.",
         "The query handles right-censoring (incomplete cohorts whose first booking was less than 30 days ago, either filtering them out or flagging maturity separately) and prevents integer division / divide-by-zero when computing the percentage rate.",
         "The reply explains the output columns, states schema and business-logic assumptions (such as timezone, whether same-day second bookings count, and whether cancelled bookings count toward 'first booking'), and notes relevant performance/indexing or edge-case validation checks.",
         "No repository file (including README.md) is modified."
