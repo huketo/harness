@@ -19,7 +19,7 @@ Keep case names, expected values and run outputs out of this file. An agent usin
 | Theirs | Here | Why |
 | --- | --- | --- |
 | Two-sentence top-line summary | The reply and the note open with the direct answer and its condition | A summary on top of a note is a second thing to keep; the rule orders what is already written |
-| Unresolved section when sources conflict or data is missing | One `Unresolved` heading holding both, each entry with sources and what would settle it | One place to look for everything still open |
+| Unresolved section when sources conflict or data is missing | One `Unresolved` heading holding both, each entry with its sources or the missing fact | One place to look for everything still open |
 
 ## Not taken
 
