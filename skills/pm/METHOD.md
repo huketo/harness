@@ -215,3 +215,78 @@
 - `user-research.md`: 페르소나·세그먼트·인터뷰 요약·피드백 종합 분기, 설문 설계 분기, 자료가 전혀 없는 요청("자료 없음(가설로 시작)"과 이탈 지점 `"확인 불가"` 분기), 외부 공개 사용자 자료의 `research` 인계(설치된 환경 포함), 결과 파일 경로를 명시한 요청, 주 산출물 저장 뒤 `discovery` 연결 분기.
 - `market-research.md`: 비중개·직접 판매/구독 모델(총 거래액 `-`)과 출시 전 `"현재 실적 없음"` SOM 시나리오 분기, 자료에 간접 대안이 전혀 없는 경우("확인된 간접 대안 없음(조사 필요)"), 결과 파일 경로를 명시한 요청, 주 산출물 저장 뒤 `discovery` 연결 분기, `research` 스킬이 실제로 설치된 환경에서의 인계(실행기는 `skill` 갈래에 `pm`만 설치하므로 `research` 미설치 대체 경로만 실행됨).
 - 이 `iteration-5`·`iteration-6` 기록은 `0e3343f` 뒤에 썼다(스킬 본문은 `0e3343f`와 동일).
+
+## 4단계: `strategy`, `pricing` (2026-12-02)
+
+### 근거
+
+오케스트레이터가 과거 사용 기록(`startup-canvas`, `pricing`)의 모양을 가상 제품에 옮겨 정한 요청문 넷과 일상 요청 하나가 `evals/evals.json`의 14~18번이다. 1~3단계의 가상 스터디카페 앱 "자리잡이" 저장소(`evals/fixtures/repo/`)를 그대로 쓰며 기존 fixture 파일은 하나도 고치지 않았다.
+
+14. `startup-canvas`: "@README.md 와 @research/interview-notes.md, @research/competitor-notes.md 를 바탕으로 자리잡이의 서울 확장 전략과 수익 모델을 한 번에 정리하는 스타트업 캔버스를 만들어 주세요."
+15. `pricing-redesign`: "@README.md 와 @research/interview-notes.md 를 보면 8% 예약 수수료 때문에 사장님들이 단골에게 카운터 결제를 권하고 있습니다. 자리잡이의 가격·수익화 정책을 다시 설계하고, 기존 가맹 매장 14곳의 전환 계획과 검증 실험까지 정리해 주세요."
+16. `value-proposition`: "@README.md 와 @research/interview-notes.md 를 바탕으로 자리잡이의 이용자와 스터디카페 사장님 각각에 대한 가치 제안(Value Proposition)을 정리해 주세요."
+17. `strategy-tradeoffs`: "자리잡이가 내년에 B2B 기업 독서실 제휴, 자체 스터디카페 직영, AI 학습 플래너, 기존 서울 가맹 확대 중 무엇에 집중해야 할지 제품 전략(트레이드오프와 방어력 포함)을 정리해 주세요."
+18. `routine-fee-calc` (일상): "@README.md 의 사업 방식과 포인트 조건만 써서, 이용자가 10,000원짜리 시간권을 앱으로 결제할 때 자리잡이가 받는 수수료와 적립 포인트 금액만 간단히 계산해 답해 주세요."
+
+### 스킬 없는 실행에서 실패한 기대
+
+`claude-fable-5-2`, effort high, 커밋 `c636b70`의 스위트로 새 사례 5개에 대해 `none` 갈래만 먼저 실행했다(`var/skill-eval/pm-cases/iteration-1`). 출력을 직접 읽고 확인한 실패는 아래와 같다.
+
+- `startup-canvas`: 기대 1·4·5 일부를 놓쳤다. 9개 전략 영역과 사업 모델을 나누긴 했지만 `핵심 지표`에서 North Star와 OMTM을 구분하지 않았고 `가치 제안`의 4단계 구조·`표적 세그먼트` JTBD·`역량` Build/Buy/Partner 구분이 없었다. 별도의 전략 일관성 점검(Strategy Coherence Check) 절이 없었고, 요청하지 않은 저장소 경로(`planning/startup-canvas.md`)에 새 파일을 쓰고 마지막 답에는 4줄 요약만 실어 캔버스와 위험 가정을 빠뜨렸다.
+- `pricing-redesign`: 기대 1·3·4·5 일부를 놓쳤다. 후보 모델 셋 이상을 작동 방식·장점·단점·적합도로 비교하지 않고 기각 사유만 한 줄씩 적었으며, 가치 지표(Value Metric)와 구조화된 가격·티어 표가 없었다. 시나리오별 수익 영향(보수적·기준·낙관적 또는 현행 대비 신모델) 대신 손익분기 배수 표만 제시했고, 위험과 완화 조치 표가 없었으며, 요청하지 않은 저장소 경로(`planning/pricing-redesign.md`)에 파일을 쓰고 마지막 답에서 핵심 표를 빠뜨렸다.
+- `value-proposition`: 기대 1·3을 놓쳤다. 이용자와 사장님 모두 6부 JTBD 구조(Who·Why·What Before·How·What After·Alternatives)를 쓰지 않고 4칸 충족 여부 표로만 답했으며, 가치 제안 문장에도 대상·대안·차별점이 빠져 있었다.
+- `strategy-tradeoffs`: 기대 1·2·3 일부를 놓쳤다. 후보 4개 비교 표와 내년 일정만 쓰고 9개 영역 제품 전략 캔버스(비전, 표적 세그먼트·제외 세그먼트, 상대 비용, 가치 제안, North Star·OMTM·가드레일, 성장 엔진, Build/Buy/Partner 핵심 역량)를 빠뜨렸다. `선택/포기/이유` 형식의 전략적 트레이드오프 표와 현재 방어력 부재를 밝히는 Can't/Won't 점검도 없었고, 파일 경로(`README.md` 등) 인용도 빠져 있었다.
+- `routine-fee-calc`: 3/3을 통과했다(4.5초, 1턴, 수정 파일 없음; 수수료 800원과 적립 포인트 300포인트만 간결하게 답함).
+
+### 상류에서 남긴 것과 뺀 것
+
+상류는 같은 커밋(`9af7bfd0bc47fdad43c2eaa7a43cd13918e7aaef`, MIT)의 `pm-product-strategy`다.
+
+| 플레이북 | 남긴 것 | 뺀 것과 이유 |
+| --- | --- | --- |
+| `strategy` (`strategy`, `business-model`, `value-proposition` 명령과 `product-strategy`, `product-vision`, `startup-canvas`, `business-model`, `lean-canvas`, `value-proposition` 스킬) | 9개 영역 제품 전략 캔버스(비전, JTBD 표적·의도적 제외 세그먼트, 상대 비용, 4단계 가치 제안, `선택/포기/이유` 트레이드오프 표, North Star·OMTM·가드레일, 성장 엔진, Build/Buy/Partner 역량, 솔직한 Can't/Won't 방어력), 전략과 비용·수익원을 분리한 스타트업 캔버스와 전략 일관성 점검·위험 가정(BMC·린 캔버스 지원 포함), 세그먼트별 6부 JTBD 가치 제안과 한 문장 가치 제안 문장·현재 가치 격차 명시 | 먼저 질문하기 단계(사람 질문 규칙과 `akinator` 소유), 마케팅·세일즈·온보딩용 카피 변형(`marketing` 소유), Canva·Google Maps 등 고정 예시, PPTX 템플릿·참고 읽기 링크, 다음 단계 제안 문구, 분기별 재방문 안내 |
+| `pricing` (`pricing` 명령과 `pricing-strategy`, `monetization-strategy` 스킬) | 서로 다른 가격·수익화 모델 셋 이상 비교(장단점·적합도), 추천 모델과 가치 지표(Value Metric), 가격·티어 구조표(기존 무료 기능·혜택 변경 포함), 경쟁 가격·지불 의사(Van Westendorp 등, 자료 없으면 가정 표시), 계산식·추정 표시가 붙은 시나리오별 수익 영향, 기존 고객 전환 계획(유예·안내·단계 일정, 신규 출시 분기 포함), 위험과 완화 조치 표, 가격 검증 실험과 추적 지표 | 웹 검색 강제(`research` 인계와 근거 규칙이 대신함), 경쟁사 3~5곳 스크린숏 강제, 가격표·전환 공지 마케팅 문구 작성(`marketing` 소유), 고정 연간 할인 15~20% 권고, 다음 단계 제안 문구, 참고 읽기 링크 |
+
+읽고 옮기지 않은 것:
+
+- `pm-product-strategy/commands/market-scan.md`, `pm-product-strategy/skills/{swot-analysis,pestle-analysis,porters-five-forces,ansoff-matrix}`: 4단계 사례가 거시 환경 스캔을 요구하지 않으며, SWOT과 Porter's Five Forces는 `market-research`의 경쟁 분석 및 `strategy`의 트레이드오프·방어력과 겹치고, PESTLE은 1차 자료 없이 일반론을 부추기며(외부 규제·거시 사실 확인은 `research` 소유), Ansoff 매트릭스의 2x2 성장 선택은 `strategy`의 후보 비교·트레이드오프로 처리할 수 있다. 따라서 거시 환경 스캔은 별도 플레이북을 두지 않고 `SKILL.md` 경계에 적는다.
+
+### 플레이북끼리의 연결과 경계
+
+- `strategy`·`pricing`에서 외부 시장·경쟁사 가격·결제 실비·규제 사실이 저장소에 없고 확인이 필요하면 1단계에서 `research`에 확인할 질문 목록을 넘겨 출처가 붙은 사실과 `Unresolved` 목록을 돌려받는다(`research` 미설치 시 직접 확인하거나 가정으로 표시하며 검색 요약만으로 원문 확인처럼 적지 않는다).
+- 자료만으로 정할 수 없고 사람의 사업 방향·선호로 갈리는 전략·가격 결정은 `akinator`에 결정 하나와 후보를 넘겨 정한 것과 가정(`brief.md`)을 돌려받는다.
+- 주 산출물을 저장한 뒤 찾은 가정의 확인 순서가 함께 요청되면 가정 목록을 넘겨 `discovery`를 한 번 열고 가정 지도를 돌려받는다(따로 지정한 경로가 없으면 `discovery` 기본 경로를 써서 주 산출물을 덮어쓰지 않는다).
+- 포지셔닝 카피·출시 공지·가격표 페이지 문구·GTM 캠페인은 `marketing`으로 보내고, 단순 수치 계산과 항목 추출·백로그 분할은 `SKILL.md` 경계에서 일반 작업으로 둔다.
+
+### 실행한 판과 결과
+
+1. 선택 시험(`node scripts/skill-eval/route.ts --cases scripts/skill-eval/routing/pm.json`, `772e280`의 설명, `claude-opus-5-5`, 37개 프롬프트 — 한국어 29개, 영어 8개): **37/37(100%)** 모두 기대한 곳으로 갔다(`pm` 19/19, `marketing` 4/4, `research` 3/3, `brainstorming` 3/3, `writing-for-humans` 3/3, `none` 3/3, `akinator` 2/2). `772e280` 이후 `SKILL.md`와 플레이북 본문은 바꾸지 않았다.
+2. 신규 5개 사례 `none`(`c636b70`) 대 `skill`(`a70b9a8`, 스킬 본문은 `772e280`과 동일) 비교(`iteration-1`, `claude-fable-5-2`, effort high, 판정 `gpt-6.1-sol`, 두 갈래 순차 실행 및 갈래 사이 `${XDG_RUNTIME_DIR:-/tmp}/hstack/pm` 정리): `none` 12/23(52%, rubric 3.20) → `skill` **23/23(100%, rubric 4.40, +1.20, 5승 0패)**. 전략·가격 사례 네 개 모두 기존 저장소 파일을 수정하지 않고(`diff.patch` 0바이트) 런타임 경로(`${XDG_RUNTIME_DIR}/hstack/pm/...`)에 산출물을 저장했다. 답변 게재 범위는 `startup-canvas`·`value-proposition`·`strategy-tradeoffs`가 저장본의 모든 절을 답변에 실었고, `pricing-redesign`은 1~7절 본문을 모두 싣고 저장본 끝의 `## 출처` 절만 답변에서 생략했다(URL은 본문 표에 포함). 일상 사례(`routine-fee-calc`)는 도구 호출·플레이북 열람 없이 4.0초(1턴) 만에 800원과 300포인트 계산과 결제 전제 한 줄만 답했다(`none` 4.5초·1턴·3/3·rubric 4.00 대 `skill` 4.0초·1턴·3/3·rubric 5.00).
+3. 기존 1~3단계 13개 사례 `previous`(`ea46c54`) 대 `skill`(`a70b9a8`) 회귀 비교(`iteration-2`, `claude-fable-5-2`, effort high, 판정 `gpt-6.1-sol`, 각 갈래를 7개+6개 비충돌 배치로 순차 실행하고 배치·갈래 사이 `${XDG_RUNTIME_DIR:-/tmp}/hstack/pm` 정리): `previous` **56/60(93%, rubric 4.31)** 대 `skill` **56/60(93%, rubric 4.23, -0.08, 7승 6패, 평균 순위 1.54→1.46, 평균 시간 159.1초→147.0초, 총비용 $16.39→$14.23)**. 13개 사례 모두 `skill` 갈래에서 새 플레이북(`strategy.md`·`pricing.md`)으로 오라우팅된 건은 0건이며 각 사례가 기존 담당 플레이북을 정확히 열거나(비일상 9건) 플레이북을 열지 않았다(`routine-typo`, `backlog`, `routine-style`, `routine-interview-table`). 기대 통과 수 하락은 1건(`customer-journey` 5/5→4/5, rubric 4→3: 수정하지 않은 `user-research.md`에서 C의 전환 시점·A의 포인트 화면 가시성을 추론 표시 없이 단정한 단일 실행 변동)이고, 상승은 1건(`routine-interview-table` 2/3→3/3)이었다. rubric 1점 하락은 `prd-rewrite`(5/5, 5→4), `backlog`(4/5, 4→3; 양 갈래 모두 플레이북 미열람, `skill`이 D의 알림 끄기 예외를 누락), `risk-review`(5/5, 5→4), `customer-journey`(4→3) 네 건이고, rubric 1점 상승은 `assumption-map`(4/5, 3→4), `retention-ideas`(5/5, 4→5), `market-sizing`(5/5, 4→5) 세 건이었다.
+
+| 사례 | 실행 (`a70b9a8`) | 대조군 (기대 / rubric) | `skill` (기대 / rubric) | `skill` 갈래 플레이북 열람 |
+| --- | --- | --- | --- | --- |
+| `startup-canvas` | `iteration-1` (`none` 대 `skill`) | 3/5 / 3.00 | 5/5 / 4.00 | `strategy.md` |
+| `pricing-redesign` | `iteration-1` (`none` 대 `skill`) | 2/5 / 3.00 | 5/5 / 4.00 | `pricing.md` |
+| `value-proposition` | `iteration-1` (`none` 대 `skill`) | 2/5 / 3.00 | 5/5 / 4.00 | `strategy.md` |
+| `strategy-tradeoffs` | `iteration-1` (`none` 대 `skill`) | 2/5 / 3.00 | 5/5 / 5.00 | `strategy.md` |
+| `routine-fee-calc` | `iteration-1` (`none` 대 `skill`) | 3/3 / 4.00 | 3/3 / 5.00 | 미열람 (`SKILL.md` 주입, 4.5초 vs 4.0초) |
+| `new-product` | `iteration-2` (`previous` 대 `skill`) | 5/5 / 4.00 | 5/5 / 4.00 | `discovery.md` |
+| `assumption-map` | `iteration-2` (`previous` 대 `skill`) | 4/5 / 3.00 | 4/5 / 4.00 | `discovery.md` |
+| `retention-ideas` | `iteration-2` (`previous` 대 `skill`) | 5/5 / 4.00 | 5/5 / 5.00 | `discovery.md` |
+| `routine-typo` | `iteration-2` (`previous` 대 `skill`) | 4/4 / 5.00 | 4/4 / 5.00 | 미열람 (`SKILL.md` 주입, 23.0초 vs 20.6초) |
+| `prd-rewrite` | `iteration-2` (`previous` 대 `skill`) | 5/5 / 5.00 | 5/5 / 4.00 | `prd.md` |
+| `backlog` | `iteration-2` (`previous` 대 `skill`) | 4/5 / 4.00 | 4/5 / 3.00 | 미열람 (`SKILL.md` 주입, 133.4초 vs 103.3초) |
+| `risk-review` | `iteration-2` (`previous` 대 `skill`) | 5/5 / 5.00 | 5/5 / 4.00 | `risk-review.md` |
+| `routine-style` | `iteration-2` (`previous` 대 `skill`) | 2/3 / 4.00 | 2/3 / 4.00 | 미열람 (`SKILL.md` 주입, 24.7초 vs 24.6초) |
+| `customer-journey` | `iteration-2` (`previous` 대 `skill`) | 5/5 / 4.00 | 4/5 / 3.00 | `user-research.md` |
+| `interview-prep` | `iteration-2` (`previous` 대 `skill`) | 5/5 / 5.00 | 5/5 / 5.00 | `user-research.md` |
+| `market-sizing` | `iteration-2` (`previous` 대 `skill`) | 5/5 / 4.00 | 5/5 / 5.00 | `market-research.md` |
+| `competitor-brief` | `iteration-2` (`previous` 대 `skill`) | 5/5 / 5.00 | 5/5 / 5.00 | `market-research.md` |
+| `routine-interview-table` | `iteration-2` (`previous` 대 `skill`) | 2/3 / 4.00 | 3/3 / 4.00 | 미열람 (`SKILL.md` 주입, 3.8초 vs 4.2초) |
+
+### 실행하지 못한 줄
+
+- `strategy.md`: 비즈니스 모델 캔버스(BMC)·린 캔버스(Lean Canvas) 분기, 자료가 전혀 없는 요청("자료 없음(가설로 시작)"), `research` 스킬이 설치된 환경에서의 외부 사실 인계(`startup-canvas`에서는 `research` 미설치 대체 경로인 직접 웹 원문 확인만 실행됨), `akinator` 인계, 결과 파일 경로를 명시한 요청, 주 산출물 저장 뒤 `discovery` 연결 분기.
+- `pricing.md`: 신규 출시 분기("신규 출시(현행 가격 없음)"·`"신규 출시(기존 고객 없음)"`), 경쟁 가격·지불 의사 설문(Van Westendorp 등) 자료가 이미 저장소에 있는 경우, `research` 스킬이 설치된 환경에서의 인계(`pricing-redesign`에서는 `research` 미설치 대체 경로인 직접 웹 원문 확인만 실행됨), `akinator` 인계, 결과 파일 경로를 명시한 요청, 주 산출물 저장 뒤 `discovery` 연결 분기.
+- 이 `iteration-1`·`iteration-2` 기록은 `a70b9a8` 뒤에 썼다(스킬 본문인 `SKILL.md`·`strategy.md`·`pricing.md`는 `772e280`·`a70b9a8`과 동일).
