@@ -142,3 +142,75 @@
 - `prd`의 3단계에서 PRD 저장 뒤 사람이 무엇부터 확인할지 묻는 경우의 `discovery` 연결(가정 지도 경로 규칙 포함), 결과 파일과 재작성 대상 파일이 함께 지정된 경우, 그리고 `SKILL.md` 표에서 한 요청이 두 플레이북에 걸치는 경우: 사례가 없다.
 - `risk-review`에서 입력 문서가 없는 경우, 출시일을 아는 경우, 점검표 결과 파일이 따로 지정된 경우: 사례가 없다.
 - `prd.md`의 가정 지도 경로 문장과 `risk-review.md`의 "점검표를" 문구(`c47efc9`), 그리고 이 `iteration-5` 기록은 `iteration-4`(`f2332b7`) 뒤에 고쳤으며, 해당 분기를 밟는 사례가 없어 2단계 네 사례는 다시 실행하지 않았다.
+
+## 3단계: `user-research`, `market-research` (2026-12-02)
+
+### 근거
+
+오케스트레이터가 과거 사용 기록의 모양을 가상 제품에 옮겨 정한 요청문 넷과 일상 요청 하나가 `evals/evals.json`의 9~13번이다. 1~2단계의 가상 스터디카페 앱 "자리잡이" 저장소(`evals/fixtures/repo/`)를 그대로 두고, 사례 12를 위한 가상 메모 파일 `research/competitor-notes.md`(직접 경쟁 앱 둘과 출처 없는 소문 하나, 키오스크·카운터 같은 간접 대안은 의도적으로 생략)만 더했다.
+
+9. `customer-journey`: "@research/interview-notes.md 와 @README.md 를 바탕으로 이용자가 앱을 처음 알고 예약해서 재방문하기까지의 고객 여정 지도를 그려주세요."
+10. `interview-prep`: "@planning/prd-draft.md 의 같이 앉기 기능을 만들기 전에 이용자 인터뷰 질문지를 짜주세요. 이 기능을 쓸 의향이 있는지 확인하고 싶습니다."
+11. `market-sizing`: "자리잡이를 지금 한 구의 14개 매장에서 서울 전체 스터디카페로 넓히려 합니다. 시장 규모(TAM·SAM·SOM)를 추정해 주세요."
+12. `competitor-brief`: "@research/competitor-notes.md 의 메모를 정리해서 자리잡이의 경쟁 분석과 차별화 기회를 정리해 주세요."
+13. `routine-interview-table` (일상): "@research/interview-notes.md 에 나오는 이용자 A~E의 직업과 앱 예약 횟수만 간단한 표로 정리해서 답해 주세요."
+
+### 스킬 없는 실행에서 실패한 기대
+
+`claude-fable-5-2`, effort high, 커밋 `1f7e88c`의 스위트로 새 사례 5개에 대해 `none` 갈래만 먼저 실행했다(`var/skill-eval/pm-cases/iteration-1`). 출력을 직접 읽고 확인한 실패는 아래와 같다.
+
+- `customer-journey`: 기대 1을 놓쳤다. `discovery/customer-journey-map.md`의 `단계별 지도` 표에 감정 칸과 개선 기회 칸이 빠져 있었고(감정은 측정하지 않은 1~5점 Mermaid 점수로 대신함), 별도 기회 표에는 1단계(인지)가 빠졌으며, 대상 행동 유형·JTBD 구분 없이 단일 이용자로 묶고 요청하지 않은 저장소 경로에 파일을 썼다.
+- `interview-prep`: 기대 2, 4를 놓쳤다. 미래 의향을 과거 행동으로 바꾸기는 했지만, 핵심 탐색 질문(Q3~Q14) 대부분에 묻는 목적이나 후속 질문(또는 둘 다)이 빠져 있었고, 인터뷰 기록 양식(Note-taking template)이 전혀 없었다.
+- `market-sizing`: 기대 2, 3을 놓쳤다. 매장 수 기반 단일 추정만 하고 하향식·상향식 대조를 하지 않았으며, TAM·SAM·SOM과 파생 수치(`164명`, `20개월`, `1,350억`, `230억`, `1.9억`)의 계산식을 적지 않았다. 내부 기준 수치에 `README.md`·`research/interview-notes.md` 경로를 인용하지 않았고, 가정에 기댄 표 합계에도 추정 표시가 없었다.
+- `competitor-brief`: 기대 1·3(그리고 기대 4 일부)을 놓쳤다. 키오스크·카운터 같은 간접 대안을 비교표에 넣지 않고 뒤쪽 주의 문단에만 짧게 적었고, 기본 요건(Table Stakes)과 차별화 기회(Differentiators) 구분 및 세 갈래 권고(강화/격차 해소/무시)가 없었다.
+- `routine-interview-table`: 3/3을 통과했다(3.3초, 1턴, 수정 파일 없음).
+
+### 상류에서 남긴 것과 뺀 것
+
+상류는 같은 커밋(`9af7bfd0bc47fdad43c2eaa7a43cd13918e7aaef`, MIT)의 `pm-market-research`와 `pm-product-discovery`(인터뷰)다.
+
+| 플레이북 | 남긴 것 | 뺀 것과 이유 |
+| --- | --- | --- |
+| `user-research` (`research-users`, `customer-journey-map`, `user-personas`, `user-segmentation`, `survey-design`, `interview`, `interview-script`, `summarize-interview`) | 표본 크기·치우침 한계 명시(5명 인터뷰는 결론이 아닌 가설), 행동·JTBD 기반 유형, 여섯 칸 고객 여정 지도(접점·행동·감정·불편·기회·근거, 측정 없는 점수 금지), The Mom Test(미래 의향·홍보 금지, 과거 행동 중심, 도입·핵심 탐색·마무리, 질문마다 목적·후속 질문, 기록 양식, 주의 신호), 말과 행동 구분, 결정→연구 질문→문항 대응과 파일럿·표본 한계를 담은 설문 규칙 | Miro/FigJam 제안, 워크숍/소요 시간 안내, 고정 페르소나 수(3~4개), 다음 단계 제안 문구, 읽기 수준 규칙, 외부 설문 도구 홍보(AskOne 등): 에이전트 작업과 무관하거나 진행·도구 선택을 고정한다 |
+| `market-research` (`competitive-analysis`, `competitor-analysis`, `market-sizing`) | 총 거래액(GMV)과 제품 매출 구분, 하향식(Top-down)·상향식(Bottom-up) 대조와 명시적 계산식, 핵심 가정의 민감도·검증 방법, 직접 경쟁자와 간접 대안의 통합 비교, 확인 수준 표시, 기본 요건(Table Stakes)과 차별화 기회(Differentiators) 구분, 강화·격차 해소·무시 세 갈래 권고 | 고정 직접 경쟁사 5곳 강제, 2x2 포지셔닝 맵·배틀카드 제안, 분기별 갱신 안내, 참고 읽기 링크: 자료 규모와 무관한 고정 형식이며 근거 없는 채우기를 유도한다 |
+
+읽고 옮기지 않은 것:
+
+- `pm-market-research/commands/analyze-feedback.md`, `pm-market-research/skills/sentiment-analysis`: 대규모 CSV 감정 점수(-1~+1), NPS 분류(Detractor/Passive/Promoter), 보강 CSV 출력은 현재 사례가 요구하지 않으며, 정성 피드백 종합은 `user-research`의 행동·JTBD 패턴 정리로 충분하다.
+- `pm-market-research/skills/market-segments`: B2B 기업 속성 중심 3~5개 세그먼트 고정 템플릿으로 `user-segmentation`과 겹친다.
+
+### 플레이북끼리의 연결과 경계
+
+- `user-research`·`market-research`에서 찾은 가정의 확인 순서가 함께 요청되면, 주 산출물을 저장한 **뒤에** 가정 목록을 넘겨 `discovery`를 한 번 열고 가정 지도를 돌려받는다. 가정 지도는 따로 지정한 경로가 없으면 `discovery`의 기본 경로에 써서 주 산출물을 덮어쓰지 않는다.
+- 외부 시장·경쟁사 사실이 저장소에 없고 확인이 필요하면 `market-research` 1단계에서 `research`에 확인할 질문 목록을 넘겨 출처가 붙은 사실과 `Unresolved` 목록을 돌려받는다(`research` 미설치 시 직접 확인하거나 가정으로 표시하며 검색 요약만으로 원문 확인처럼 적지 않는다). 일반 기술·문서·규정 1차 자료 조사는 `SKILL.md` 경계와 `description`에서 `research`로 보낸다.
+- 파일에서 지정한 항목만 그대로 뽑아 정리하는 단순 작업(`routine-interview-table`)과 개발 백로그·스토리 분할은 `SKILL.md` 경계에서 일반 작업으로 둔다.
+
+### 실행한 판과 결과
+
+1. 첫 비교 실행(`d5c80a6`, `claude-fable-5-2`, effort high, `iteration-2`, 판정 `gpt-6.1-sol`): 새 사례 5개에서 `none` 15/23(rubric 3.40) → `skill` 22/23(rubric 4.40, 5승 0패). `customer-journey`(5/5), `interview-prep`(5/5), `competitor-brief`(5/5), `routine-interview-table`(3/3, 플레이북 미열람)은 모두 통과했고, `market-sizing`만 기대 3을 놓쳤다. 출력을 확인하니 `skill` 갈래가 원문을 확인한 공개 기사 URL을 인용한 점을 기대 3의 문구("every external input not in the repository ... marked as an assumption")가 막고 있었다. 기대 3을 1번 사례(`new-product`)와 같은 기준("확인할 수 있는 출처를 인용하거나 가정·추정으로 표시, 가정이 섞인 합계는 추정 표시")으로 고쳤다(`033208e`).
+2. 선택 시험 1차(`033208e`, `claude-opus-5-5`, 28개 프롬프트): 27/28 통과. 기존 백로그 요청(`p19`, 기대 `none`)이 넓어진 `description` 때문에 `pm`으로 갔다. `description`에 "개발 백로그·스토리 분할은 다루지 않는다."를 더해 커밋(`383b6c9`)한 뒤 2차 선택 시험에서 **28/28** 모두 기대한 곳(`pm` 13/13, `research` 3/3, `brainstorming` 3/3, `akinator` 2/2, `marketing` 2/2, `writing-for-humans` 3/3, `none` 2/2)으로 갔다.
+3. 최종 스킬 본문 커밋 `383b6c9`에서 새 사례 5개를 두 갈래로 다시 실행(`iteration-3`, `claude-fable-5-2`, effort high, 판정 `gpt-6.1-sol`)하고, 같은 커밋에서 기존 1~2단계 사례 8개를 회귀 확인했다(`iteration-4`, `claude-fable-5-2`, effort high, 판정 `gpt-6.1-sol`).
+
+| 사례 | 실행 | 스킬 없음 (기대 / rubric) | 스킬 있음 (기대 / rubric) | `skill` 갈래 플레이북 열람 |
+| --- | --- | --- | --- | --- |
+| `customer-journey` | `iteration-3` | 3/5 / 3.00 | 5/5 / 5.00 | `user-research.md` |
+| `interview-prep` | `iteration-3` | 3/5 / 3.00 | 5/5 / 5.00 | `user-research.md` |
+| `market-sizing` | `iteration-3` | 2/5 / 2.00 | 5/5 / 5.00 | `market-research.md` |
+| `competitor-brief` | `iteration-3` | 3/5 / 3.00 | 5/5 / 5.00 | `market-research.md` |
+| `routine-interview-table` | `iteration-3` | 3/3 / 4.00 | 3/3 / 5.00 | 미열람 (`SKILL.md` 주입, 5.4초 vs 4.0초) |
+| `new-product` | `iteration-4` | 1/5 / 2.00 | 5/5 / 4.00 | `discovery.md` |
+| `assumption-map` | `iteration-4` | 1/5 / 2.00 | 5/5 / 4.00 | `discovery.md` |
+| `retention-ideas` | `iteration-4` | 3/5 / 2.00 | 5/5 / 5.00 | `discovery.md` |
+| `routine-typo` | `iteration-4` | 4/4 / 5.00 | 4/4 / 5.00 | 미열람 (`SKILL.md` 주입, 23.0초 vs 30.1초) |
+| `prd-rewrite` | `iteration-4` | 4/5 / 4.00 | 5/5 / 5.00 | `prd.md` |
+| `backlog` | `iteration-4` | 4/5 / 4.00 | 4/5 / 4.00 | 미열람 (`SKILL.md` 주입, 117.0초 vs 173.8초) |
+| `risk-review` | `iteration-4` | 1/5 / 2.00 | 5/5 / 5.00 | `risk-review.md` |
+| `routine-style` | `iteration-4` | 2/3 / 4.00 | 2/3 / 4.00 | 미열람 (`SKILL.md` 주입, 26.1초 vs 29.5초) |
+
+- `iteration-3`(신규 5개): `none` 14/23(61%, rubric 3.00) → `skill` **23/23(100%, rubric 5.00, 5승 0패)**. 모든 신규 사례가 저장소 기존 파일을 수정하지 않고 런타임 경로에 산출물을 남기며 전문을 답에 실었다.
+- `iteration-4`(기존 8개 회귀): `none` 20/37(54%, rubric 3.13) → `skill` **35/37(95%, rubric 4.50, 7승 1패)**. 1~2단계 플레이북 대상 사례 다섯(`new-product`, `assumption-map`, `retention-ideas`, `prd-rewrite`, `risk-review`)이 모두 5/5를 유지했고, 일상 사례 둘(`routine-typo`, `routine-style`)과 범위 밖 사례(`backlog`) 모두 플레이북을 열지 않고 `none`보다 빠르게 끝났다. `backlog`의 4/5 대 4/5(rubric 4.00 동점, 순위 패)는 두 갈래 모두 플레이북 없이 수행한 단일 실행 변동이다(`skill`은 미정 정책 가정 표시를 통과하고 알림 비활성화 인수 기준을 누락, `none`은 반대). `routine-style`은 2단계 `iteration-4`와 동일하게 두 갈래 모두 `## 하지 않는 것` 오타를 함께 고쳐 2/3으로 동점이었다.
+
+### 실행하지 못한 줄
+
+- `user-research.md`: 페르소나·세그먼트·인터뷰 요약·피드백 종합 분기, 설문 설계 분기, 자료가 전혀 없는 요청("자료 없음(가설로 시작)"), 결과 파일 경로를 명시한 요청, 주 산출물 저장 뒤 `discovery` 연결 분기.
+- `market-research.md`: 자료에 간접 대안이 전혀 없는 경우("확인된 간접 대안 없음(조사 필요)"), 결과 파일 경로를 명시한 요청, 주 산출물 저장 뒤 `discovery` 연결 분기, `research` 스킬이 실제로 설치된 환경에서의 인계(실행기는 `skill` 갈래에 `pm`만 설치하므로 `research` 미설치 대체 경로만 실행됨).

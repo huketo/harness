@@ -982,6 +982,28 @@
           "license": "MIT",
           "license_path": "LICENSE",
           "use": "Re-authored as the Korean prd and risk-review playbooks (added 2026-12-02 in the second slice). From create-prd and write-prd only the measurable success result with baseline, target and time window and the separate assumptions and open questions survive; from pre-mortem only the Tiger, Paper Tiger and Elephant classes, the launch-blocking, fast-follow and track timing, and the mitigation, owner and date for launch-blocking Tigers. No upstream file is copied verbatim."
+        },
+        {
+          "source": "https://github.com/phuryn/pm-skills",
+          "commit": "9af7bfd0bc47fdad43c2eaa7a43cd13918e7aaef",
+          "paths": [
+            "LICENSE",
+            "pm-market-research/commands/research-users.md",
+            "pm-market-research/commands/competitive-analysis.md",
+            "pm-market-research/skills/customer-journey-map",
+            "pm-market-research/skills/user-personas",
+            "pm-market-research/skills/user-segmentation",
+            "pm-market-research/skills/survey-design",
+            "pm-market-research/skills/market-sizing",
+            "pm-market-research/skills/competitor-analysis",
+            "pm-product-discovery/commands/interview.md",
+            "pm-product-discovery/skills/interview-script",
+            "pm-product-discovery/skills/summarize-interview"
+          ],
+          "snapshot_sha256": "f26f0fc7bb61c4d7e242559513cc8b19dee42a768ea68566486c680c00c8842e",
+          "license": "MIT",
+          "license_path": "LICENSE",
+          "use": "Re-authored as the Korean user-research and market-research playbooks (added 2026-12-02 in the third slice). From user research and interview sources only the behavioral/JTBD framing, six-column journey map with explicit sample-size caveats, The Mom Test past-behavior interview script with per-question purpose and follow-up probes, note-taking template, red flags, and decision-mapped survey checklist survive; from market research only GMV vs revenue separation, top-down and bottom-up reconciliation with explicit formulas, direct plus indirect competitor comparison, table stakes vs differentiators, and double-down/close-gap/ignore recommendations survive. No upstream file is copied verbatim."
         }
       ],
       "local_changes": [
@@ -995,23 +1017,23 @@
         "Add the risk-review playbook: the pre-mortem Tiger, Paper Tiger and Elephant classes with a reason for each Paper Tiger and a check for each Elephant, Tigers timed as launch-blocking, fast-follow or track with mitigation, owner (person or role) and a date before launch for launch-blocking ones, plus a post-launch failure measure with threshold and window; drop the 14-day framing, the risk category checklist, conversation starters and the next-step offers.",
         "Do not add a backlog playbook: in all three none-arm runs the backlog case covered requirements, observable acceptance criteria, edge cases and dependencies (5/5 on the initial read and 4/5 on two graded runs where one or two extra edge-case policies lacked an assumption tag, which the upstream story formats do not target), so backlog and story requests stay outside pm.",
         "Drop create-prd's ask-up-to-three-questions-first step, web research, the fixed eight-section template, the reading-level rule and the fixed PRD file name; keep a repository's own PRD sections and write the PRD to the file the request names.",
-        "Add four Korean synthetic cases on the same fictional study-cafe app: a memo-to-PRD rewrite, a PRD-to-backlog split, a pre-launch risk review, and a routine sentence-ending control."
+        "Add four Korean synthetic cases on the same fictional study-cafe app: a memo-to-PRD rewrite, a PRD-to-backlog split, a pre-launch risk review, and a routine sentence-ending control.",
+        "Add the user-research playbook: scope and sample-size/bias limits first; customer journey map with behavioral persona/JTBD, all six stage columns (touchpoints, user actions, emotions, pain points, opportunities, evidence) without invented numeric emotion scores, explicit missing-evidence labels, critical drop-offs and open questions; The Mom Test interview script that reframes future-intent questions into concrete past behavior, pairs every core question with purpose and follow-up probes, maps unverified draft claims, and includes target participant criteria, a note-taking template and red flags; concise survey-design rules; hand off assumption prioritization to discovery after saving without overwriting the primary output.",
+        "Add the market-research playbook: hand off missing external primary-source checks to research (with inline fallback) and never treat search snippets as verified reading; TAM/SAM/SOM separating gross booking volume from platform revenue, reconciling top-down and bottom-up calculations with explicit formulas and estimate labels on every assumption-derived total, plus sensitivity and verification methods; competitive analysis placing direct competitors and omitted indirect alternatives (kiosk, counter) in one structured table, marking unverified rumors and hearsay explicitly, separating table stakes from differentiation opportunities, and splitting recommendations into double down, close the gap and ignore.",
+        "Exclude simple field-extraction tasks from pm in SKILL.md and keep general technical/doc/regulation primary-source research in research; keep backlog splitting explicitly outside pm's description so routing sends it to none.",
+        "Add five Korean synthetic cases on the same fictional study-cafe app plus a synthetic competitor memo fixture (research/competitor-notes.md): customer journey map, interview prep, Seoul TAM/SAM/SOM sizing, competitive brief, and a routine table-extraction control."
       ],
       "excluded_sources": [
         {
           "source": "https://github.com/phuryn/pm-skills",
           "commit": "9af7bfd0bc47fdad43c2eaa7a43cd13918e7aaef",
           "paths": [
-            "pm-product-discovery/commands/interview.md",
             "pm-product-discovery/commands/setup-metrics.md",
             "pm-product-discovery/commands/triage-requests.md",
             "pm-product-discovery/skills/analyze-feature-requests",
-            "pm-product-discovery/skills/interview-script",
             "pm-product-discovery/skills/metrics-dashboard",
             "pm-product-discovery/skills/prioritize-features",
-            "pm-product-discovery/skills/summarize-interview",
             "pm-product-strategy",
-            "pm-market-research",
             "pm-data-analytics",
             "pm-execution/README.md",
             "pm-execution/.claude-plugin",
@@ -1030,7 +1052,7 @@
             "pm-execution/skills/stakeholder-map",
             "pm-execution/skills/summarize-meeting"
           ],
-          "reason": "Deferred (pm-execution except what the second slice read, live-polls, live-qa, and dummy-dataset): later playbooks (research, strategy, pricing, metrics, roadmap, sprint, OKRs, retro, release notes, stakeholder map, meeting notes) add their own rows and references when those slices are approved."
+          "reason": "Deferred (slices 4-6: strategy, pricing, metrics/analytics, roadmap, sprint, OKRs, retro, release notes, stakeholder map, meeting notes, and feature-request triage/prioritization): later playbooks add their own rows and references when those slices are approved."
         },
         {
           "source": "https://github.com/phuryn/pm-skills",
@@ -1046,6 +1068,16 @@
             "pm-execution/skills/strategy-red-team"
           ],
           "reason": "Read in the second slice and not adopted: in all three none-arm runs the backlog case already wrote stories with observable acceptance criteria, edge cases and dependencies (5/5 on the initial read and 4/5 on two graded runs on extra-policy assumption tags that the upstream story formats do not address), so the story, job-story, WWA and test-scenario formats would only add cost; the red-team's ranked load-bearing assumptions overlap the discovery playbook's Impact x Risk map, and the pre-mortem covers the pre-launch request."
+        },
+        {
+          "source": "https://github.com/phuryn/pm-skills",
+          "commit": "9af7bfd0bc47fdad43c2eaa7a43cd13918e7aaef",
+          "paths": [
+            "pm-market-research/commands/analyze-feedback.md",
+            "pm-market-research/skills/sentiment-analysis",
+            "pm-market-research/skills/market-segments"
+          ],
+          "reason": "Read in the third slice and not adopted: large-scale CSV sentiment scoring (-1 to +1), NPS splits and enriched CSV exports were not needed by the cases and qualitative feedback synthesis is already covered by user-research; market-segments duplicates user-segmentation's behavioral/JTBD grouping with a fixed B2B firmographic template."
         },
         {
           "source": "https://github.com/phuryn/pm-skills",
@@ -1081,7 +1113,10 @@
             ".gitignore",
             "pm-product-discovery/README.md",
             "pm-product-discovery/.claude-plugin",
-            "pm-product-discovery/.cursor-plugin"
+            "pm-product-discovery/.cursor-plugin",
+            "pm-market-research/README.md",
+            "pm-market-research/.claude-plugin",
+            "pm-market-research/.cursor-plugin"
           ],
           "reason": "Excluded: upstream distribution, validation and contribution machinery."
         }

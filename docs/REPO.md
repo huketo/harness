@@ -129,6 +129,8 @@ mise exec -- node --test t3/scheduled/host-sync.test.mjs
 
 같은 날 두 번째 단계로 같은 상류의 `pm-execution`에서 `create-prd`·`pre-mortem` 스킬과 `write-prd`·`pre-mortem` 명령을 `pm`의 플레이북 `playbooks/prd.md`와 `playbooks/risk-review.md`로 다시 썼습니다. `prd`에서는 현재 값·목표 값·기간이 붙은 성공 기준과, 근거 없는 주장을 가정으로, 정하지 않은 결정을 열린 질문으로 나누는 규칙만 남겼습니다. `risk-review`에서는 Tiger·Paper Tiger·Elephant의 세 갈래, 출시 전·출시 뒤 30일 안·지켜봄의 시점, 출시 전 위험의 완화 조치·담당·기한만 남기고 출시 뒤의 실패 판정 기준을 더했습니다. 백로그를 다루는 `user-stories`·`job-stories`·`wwas`·`test-scenarios`는 `pm` 없이도 백로그 사례가 요구사항·인수 기준·예외·의존성을 모든 실행에서 충족했고 일부 추가 정책의 가정 표시 누락도 상류 형식이 다루는 문제가 아니어서 편입하지 않았으며, 따라서 `backlog` 플레이북도 만들지 않았습니다. `strategy-red-team`은 가정의 순위를 `discovery`의 가정 지도가 이미 다루므로 편입하지 않았습니다.
 
+같은 날 세 번째 단계로 같은 상류의 `pm-market-research`(`research-users`·`competitive-analysis` 명령과 `customer-journey-map`·`user-personas`·`user-segmentation`·`survey-design`·`market-sizing`·`competitor-analysis` 스킬)와 `pm-product-discovery`(`interview` 명령과 `interview-script`·`summarize-interview` 스킬)를 `playbooks/user-research.md`와 `playbooks/market-research.md`로 다시 썼습니다. `user-research`는 표본 크기·치우침 한계, 행동·JTBD 기반 유형, 여섯 칸 고객 여정 지도(근거 없는 감정 점수 금지), The Mom Test 기반 과거 행동 인터뷰 질문지(질문마다 목적·후속 질문, 기록 양식, 주의 신호), 결정에 묶인 설문 규칙을 담습니다. `market-research`는 외부 1차 자료 확인을 `research`에 인계하며, 총 거래액과 제품 매출 구분, 하향식·상향식 대조와 명시적 계산식, 직접 경쟁과 간접 대안의 통합 비교, 기본 요건과 차별화 기회 구분, 세 갈래 권고와 확인 목록을 담습니다. 대규모 CSV 감정 점수 분석(`analyze-feedback`, `sentiment-analysis`)과 B2B 고정 템플릿(`market-segments`)은 사례가 요구하지 않거나 `user-segmentation`과 겹쳐 편입하지 않았습니다. 일반 기술·문서·규정 1차 자료 조사는 `research`로, 파일에서 지정 항목만 뽑는 단순 작업과 백로그 분할은 일반 작업으로 둡니다.
+
 ## 서드파티 스킬
 
 설치 관리자가 내려받은 스킬과 플러그인 checkout은 이 레포가 소유하지 않습니다. 관리형 디렉터리를 복사하면 상류 업데이트와 로컬 사본이 갈라지므로, 공개 핀과 필요한 패치만 보존합니다.
