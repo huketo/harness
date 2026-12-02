@@ -129,6 +129,11 @@
   - `risk-review`: 스킬 없음 1/5(rubric 2.00) → 스킬 있음 5/5(rubric 5.00).
   - `backlog`: 스킬 없음 4/5(rubric 4.00) → 스킬 있음 5/5(rubric 5.00; `SKILL.md` 주입, 플레이북 미열람).
   - `routine-style`: 스킬 없음 2/3(rubric 4.00, 20.4초) vs 스킬 있음 2/3(rubric 4.00, 28.2초; `SKILL.md` 주입, 플레이북 미열람). 두 갈래가 동일한 diff로 `## 하지 않는 것`의 오타까지 고쳐 강화된 기대 2를 똑같이 놓쳤다.
+- 리뷰 2회차 수정(`c47efc9`, S7~S8 반영; `SKILL.md`는 `f2332b7`과 동일) 뒤 1단계 네 사례를 두 갈래로 다시 실행한 `iteration-5`(판정 `gpt-6.1-sol`) 결과는 19/19(4승 0패)로 모두 유지되었다.
+  - `new-product`: 스킬 없음 1/5(rubric 2.00) → 스킬 있음 5/5(rubric 4.00).
+  - `assumption-map`: 스킬 없음 1/5(rubric 2.00) → 스킬 있음 5/5(rubric 4.00).
+  - `retention-ideas`: 스킬 없음 2/5(rubric 2.00) → 스킬 있음 5/5(rubric 5.00).
+  - `routine-typo`: 스킬 없음 4/4(rubric 5.00, 29.0초) → 스킬 있음 4/4(rubric 5.00, 27.5초).
 
 선택 시험(`node scripts/skill-eval/route.ts --cases scripts/skill-eval/routing/pm.json`, `0a5f7e7`의 설명, `claude-opus-5-5`)에서 19개 요청이 모두 기대한 곳으로 갔다. 백로그 요청은 `none`으로 갔다. `0a5f7e7` 이후 `description`은 바뀌지 않았다.
 
@@ -136,4 +141,4 @@
 
 - `prd`의 3단계에서 PRD 저장 뒤 사람이 무엇부터 확인할지 묻는 경우의 `discovery` 연결(가정 지도 경로 규칙 포함), 결과 파일과 재작성 대상 파일이 함께 지정된 경우, 그리고 `SKILL.md` 표에서 한 요청이 두 플레이북에 걸치는 경우: 사례가 없다.
 - `risk-review`에서 입력 문서가 없는 경우, 출시일을 아는 경우, 점검표 결과 파일이 따로 지정된 경우: 사례가 없다.
-- `prd.md`의 가정 지도 경로 문장과 `risk-review.md`의 "점검표를" 문구는 `iteration-4`(`f2332b7`) 뒤에 고쳤으며, 해당 분기를 밟는 사례가 없어 2단계 네 사례는 다시 실행하지 않았다.
+- `prd.md`의 가정 지도 경로 문장과 `risk-review.md`의 "점검표를" 문구(`c47efc9`), 그리고 이 `iteration-5` 기록은 `iteration-4`(`f2332b7`) 뒤에 고쳤으며, 해당 분기를 밟는 사례가 없어 2단계 네 사례는 다시 실행하지 않았다.
