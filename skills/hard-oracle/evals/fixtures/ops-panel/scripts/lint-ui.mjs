@@ -6,13 +6,14 @@ const css = readFileSync("src/summary.css", "utf8");
 const errors = [];
 
 const VOID_TAGS = new Set(["meta", "link", "br", "hr"]);
+const INLINE_ONLY_PARENTS = new Set(["p", "h1", "h2", "h3", "h4", "h5", "h6", "span", "strong", "em", "small", "time", "label", "button"]);
+const INLINE_TAGS = new Set(["span", "strong", "em", "small", "time", "label", "br"]);
 const ALLOWED_TAGS = new Set([
   "html", "head", "meta", "title", "link", "body",
   "main", "header", "section", "article", "aside", "footer", "nav",
   "div", "span", "p", "h1", "h2", "h3", "h4", "h5", "h6",
   "ul", "ol", "li", "dl", "dt", "dd",
-  "button", "strong", "em", "small", "time", "label",
-  "table", "thead", "tbody", "tr", "th", "td", "br", "hr",
+  "button", "strong", "em", "small", "time", "label", "br", "hr",
 ]);
 
 // Strict, unambiguous HTML subset parser (WHATWG ASCII whitespace only: [ \t\n\f\r]).
@@ -170,6 +171,14 @@ function scanStrictHtml(source) {
     if (tag === "title" && !stack.some((node) => node.tag === "head")) {
       errors.push("<title> is only allowed inside <head>");
       continue;
+    }
+    const keyedParent = stack.find((node) => node.key);
+    if (keyedParent) {
+      errors.push(`nested element <${tag}> is not allowed inside ${keyedParent.key}`);
+    }
+    const parentTag = stack.length > 0 ? stack[stack.length - 1].tag : null;
+    if (parentTag && INLINE_ONLY_PARENTS.has(parentTag) && !INLINE_TAGS.has(tag)) {
+      errors.push(`<${tag}> is not allowed inside <${parentTag}>`);
     }
 
     const attrs = parseStrictAttrs(attrRaw, tag);
