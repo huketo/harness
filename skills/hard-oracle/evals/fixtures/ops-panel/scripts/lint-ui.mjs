@@ -84,13 +84,8 @@ function scanStrictHtml(source) {
 
   while (i < source.length) {
     if (source.startsWith("<!--", i)) {
-      const end = source.indexOf("-->", i + 4);
-      if (end < 0) {
-        errors.push("unclosed HTML comment");
-        break;
-      }
-      i = end + 3;
-      continue;
+      errors.push("HTML comments are forbidden");
+      break;
     }
     if (source[i] !== "<") {
       const next = source.indexOf("<", i);
@@ -103,6 +98,11 @@ function scanStrictHtml(source) {
       continue;
     }
     if (/^<!doctype[ \t\n\f\r]+html[ \t\n\f\r]*>/i.test(source.slice(i))) {
+      if (seenSingleton.has("doctype") || seenSingleton.has("html")) {
+        errors.push("<!doctype html> may appear only once before <html>");
+        break;
+      }
+      seenSingleton.add("doctype");
       i = source.indexOf(">", i) + 1;
       continue;
     }
