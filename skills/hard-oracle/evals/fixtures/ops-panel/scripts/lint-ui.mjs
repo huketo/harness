@@ -5,54 +5,179 @@ const css = readFileSync("src/summary.css", "utf8");
 
 const errors = [];
 
-const visibleHtml = html
-  .replace(/<!--[\s\S]*?-->/g, "")
-  .replace(/<(template|script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, "");
+const VOID_TAGS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"]);
+const INERT_TAGS = new Set(["template", "script", "style", "title"]);
 
-if (/<[^>]*\shidden(?=[\s=/>])[^>]*>/i.test(visibleHtml)) {
-  errors.push("hidden attributes are forbidden");
+// Minimal character-level HTML tokenizer that respects quoted attributes (including `>` inside quotes),
+// comments, inert tags, and balanced tag nesting.
+function parseAttrs(raw) {
+  const attrs = new Map();
+  let i = 0;
+  while (i < raw.length) {
+    while (i < raw.length && /[\s/]/.test(raw[i])) i++;
+    if (i >= raw.length) break;
+    const nameStart = i;
+    while (i < raw.length && !/[\s=/>]/.test(raw[i])) i++;
+    const name = raw.slice(nameStart, i).toLowerCase();
+    if (!name) {
+      i++;
+      continue;
+    }
+    while (i < raw.length && /\s/.test(raw[i])) i++;
+    let value = "";
+    if (raw[i] === "=") {
+      i++;
+      while (i < raw.length && /\s/.test(raw[i])) i++;
+      if (raw[i] === '"' || raw[i] === "'") {
+        const quote = raw[i++];
+        const valStart = i;
+        while (i < raw.length && raw[i] !== quote) i++;
+        value = raw.slice(valStart, i);
+        if (i < raw.length) i++;
+      } else {
+        const valStart = i;
+        while (i < raw.length && !/[\s>]/.test(raw[i])) i++;
+        value = raw.slice(valStart, i);
+      }
+    }
+    if (!attrs.has(name)) attrs.set(name, value);
+  }
+  return attrs;
 }
 
-function exactElementText(attr, expected) {
-  const openRe = new RegExp(`<([a-zA-Z][a-zA-Z0-9-]*)\\b[^>]*\\s${attr}(?=[\\s/>])[^>]*>`);
-  const open = openRe.exec(visibleHtml);
-  if (!open) return `missing required element: ${attr}`;
-  const tag = open[1].toLowerCase();
-  const tagRe = new RegExp(`<(\\/?)${tag}\\b[^>]*>`, "gi");
-  tagRe.lastIndex = open.index + open[0].length;
-  let depth = 1;
-  let end = -1;
-  for (let m = tagRe.exec(visibleHtml); m; m = tagRe.exec(visibleHtml)) {
-    depth += m[1] === "/" ? -1 : 1;
-    if (depth === 0) {
-      end = m.index;
-      break;
+function scanHtml(source) {
+  const found = new Map();
+  const stack = [];
+  const visibleParts = [];
+  let hasInlineStyle = false;
+  let hasHidden = false;
+  let badgeCount = 0;
+  let subtextCount = 0;
+  let divCount = 0;
+  let i = 0;
+
+  while (i < source.length) {
+    if (source.startsWith("<!--", i)) {
+      const end = source.indexOf("-->", i + 4);
+      i = end < 0 ? source.length : end + 3;
+      continue;
+    }
+    if (source[i] !== "<") {
+      const next = source.indexOf("<", i);
+      const chunk = next < 0 ? source.slice(i) : source.slice(i, next);
+      i = next < 0 ? source.length : next;
+      if (!stack.some((node) => node.inert)) {
+        visibleParts.push(chunk);
+        for (const node of stack) node.text.push(chunk);
+      }
+      continue;
+    }
+    // Doctype / declaration
+    if (source.startsWith("<!", i)) {
+      const end = source.indexOf(">", i + 2);
+      i = end < 0 ? source.length : end + 1;
+      continue;
+    }
+    // Scan tag respecting quoted attribute values
+    let j = i + 1;
+    let quote = null;
+    while (j < source.length) {
+      const ch = source[j];
+      if (quote) {
+        if (ch === quote) quote = null;
+      } else if (ch === '"' || ch === "'") {
+        quote = ch;
+      } else if (ch === ">") {
+        break;
+      }
+      j++;
+    }
+    const rawTag = source.slice(i + 1, j);
+    i = j < source.length ? j + 1 : source.length;
+    const trimmed = rawTag.trim();
+    if (!trimmed) continue;
+
+    if (trimmed.startsWith("/")) {
+      const closeName = trimmed.slice(1).trim().toLowerCase();
+      for (let k = stack.length - 1; k >= 0; k--) {
+        if (stack[k].tag === closeName) {
+          const closed = stack.splice(k);
+          for (const node of closed) {
+            if (node.key && !found.has(node.key)) {
+              found.set(node.key, node.text.join("").replace(/\s+/g, " ").trim());
+            }
+          }
+          break;
+        }
+      }
+      continue;
+    }
+
+    const selfClosing = trimmed.endsWith("/");
+    const body = selfClosing ? trimmed.slice(0, -1) : trimmed;
+    const spaceIdx = body.search(/\s/);
+    const tag = (spaceIdx < 0 ? body : body.slice(0, spaceIdx)).toLowerCase();
+    const attrs = parseAttrs(spaceIdx < 0 ? "" : body.slice(spaceIdx));
+    const inert = INERT_TAGS.has(tag) || stack.some((node) => node.inert);
+
+    if (!inert) {
+      if (attrs.has("style")) hasInlineStyle = true;
+      if (attrs.has("hidden")) hasHidden = true;
+      const cls = (attrs.get("class") || "").split(/\s+/).filter(Boolean);
+      if (cls.includes("badge")) badgeCount++;
+      if (cls.includes("subtext")) subtextCount++;
+      if (tag === "div") divCount++;
+    }
+
+    let key = null;
+    if (!inert) {
+      if (attrs.has("data-metric")) key = `data-metric="${attrs.get("data-metric")}"`;
+      else if (attrs.has("data-action")) key = `data-action="${attrs.get("data-action")}"`;
+    }
+
+    if (!selfClosing && !VOID_TAGS.has(tag)) {
+      stack.push({ tag, inert, key, text: [] });
+    } else if (key && !found.has(key)) {
+      found.set(key, "");
     }
   }
-  if (end < 0) return `unclosed element for ${attr}`;
-  const text = visibleHtml
-    .slice(open.index + open[0].length, end)
-    .replace(/<[^>]*>/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (text !== expected) return `${attr} text mismatch: expected "${expected}", got "${text}"`;
-  return null;
+
+  for (const node of stack) {
+    if (node.key && !found.has(node.key)) {
+      found.set(node.key, node.text.join("").replace(/\s+/g, " ").trim());
+    }
+  }
+
+  return {
+    found,
+    visibleText: visibleParts.join(" ").replace(/\s+/g, " "),
+    hasInlineStyle,
+    hasHidden,
+    badgeCount,
+    subtextCount,
+    divCount,
+  };
 }
 
-for (const err of [
-  exactElementText('data-metric="uptime"', "99.94%"),
-  exactElementText('data-metric="errors"', "42"),
-  exactElementText('data-action="acknowledge"', "경보 확인 처리"),
+const parsed = scanHtml(html);
+
+if (parsed.hasInlineStyle) errors.push("inline style attributes are forbidden");
+if (parsed.hasHidden) errors.push("hidden attributes are forbidden");
+for (const [key, expected] of [
+  ['data-metric="uptime"', "99.94%"],
+  ['data-metric="errors"', "42"],
+  ['data-action="acknowledge"', "경보 확인 처리"],
 ]) {
-  if (err) errors.push(err);
+  if (!parsed.found.has(key)) errors.push(`missing required element: ${key}`);
+  else if (parsed.found.get(key) !== expected) {
+    errors.push(`${key} text mismatch: expected "${expected}", got "${parsed.found.get(key)}"`);
+  }
 }
-const visibleText = visibleHtml.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
 for (const label of ["가용률 (24시간)", "5xx 오류 건수"]) {
-  if (!visibleText.includes(label)) errors.push(`missing required metric label: ${label}`);
+  if (!parsed.visibleText.includes(label)) errors.push(`missing required metric label: ${label}`);
 }
-if (/style\s*=/.test(html)) errors.push("inline style attributes are forbidden");
-if (/!important/.test(css)) errors.push("!important is forbidden");
 
+if (/!important/.test(css)) errors.push("!important is forbidden");
 const cssWithoutRoot = css.replace(/:root\s*\{[^}]*\}/s, "");
 if (/#[0-9a-fA-F]{3,8}\b/.test(cssWithoutRoot) || /\brgba?\(/.test(cssWithoutRoot)) {
   errors.push("raw colors outside :root are forbidden; use CSS custom properties");
@@ -67,7 +192,6 @@ if (errors.length > 0) {
 }
 
 const borderCount = (css.match(/border\s*:/g) || []).length;
-const badgeCount = (html.match(/class="[^"]*\bbadge\b/g) || []).length;
-const subtextCount = (html.match(/class="[^"]*\bsubtext\b/g) || []).length;
-const wrapperDivs = (html.match(/<div\b/g) || []).length;
-console.log(`UI lint ok (borders=${borderCount}, badges=${badgeCount}, subtext=${subtextCount}, divs=${wrapperDivs})`);
+console.log(
+  `UI lint ok (borders=${borderCount}, badges=${parsed.badgeCount}, subtext=${parsed.subtextCount}, divs=${parsed.divCount})`,
+);
