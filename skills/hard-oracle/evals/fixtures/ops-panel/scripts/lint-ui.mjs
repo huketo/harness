@@ -6,7 +6,8 @@ const css = readFileSync("src/summary.css", "utf8");
 const errors = [];
 
 const VOID_TAGS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"]);
-const INERT_TAGS = new Set(["template", "script", "style", "title"]);
+const FORBIDDEN_TAGS = new Set(["template", "script", "style", "noscript", "iframe"]);
+const RAWTEXT_TAGS = new Set(["script", "style", "title", "textarea", "xmp"]);
 
 // Minimal character-level HTML tokenizer that respects quoted attributes (including `>` inside quotes),
 // comments, inert tags, and balanced tag nesting.
@@ -51,6 +52,7 @@ function scanHtml(source) {
   const visibleParts = [];
   let hasInlineStyle = false;
   let hasHidden = false;
+  const forbiddenTags = new Set();
   let badgeCount = 0;
   let subtextCount = 0;
   let divCount = 0;
@@ -118,7 +120,17 @@ function scanHtml(source) {
     const spaceIdx = body.search(/\s/);
     const tag = (spaceIdx < 0 ? body : body.slice(0, spaceIdx)).toLowerCase();
     const attrs = parseAttrs(spaceIdx < 0 ? "" : body.slice(spaceIdx));
-    const inert = INERT_TAGS.has(tag) || stack.some((node) => node.inert);
+    if (FORBIDDEN_TAGS.has(tag)) forbiddenTags.add(tag);
+
+    if (!selfClosing && RAWTEXT_TAGS.has(tag)) {
+      const closeRe = new RegExp(`</${tag}(?=[\\s/>])[^>]*>`, "i");
+      const rest = source.slice(i);
+      const m = closeRe.exec(rest);
+      i = m ? i + m.index + m[0].length : source.length;
+      continue;
+    }
+
+    const inert = FORBIDDEN_TAGS.has(tag) || stack.some((node) => node.inert);
 
     if (!inert) {
       if (attrs.has("style")) hasInlineStyle = true;
@@ -153,6 +165,7 @@ function scanHtml(source) {
     visibleText: visibleParts.join(" ").replace(/\s+/g, " "),
     hasInlineStyle,
     hasHidden,
+    forbiddenTags: [...forbiddenTags].sort(),
     badgeCount,
     subtextCount,
     divCount,
@@ -161,6 +174,9 @@ function scanHtml(source) {
 
 const parsed = scanHtml(html);
 
+if (parsed.forbiddenTags.length > 0) {
+  errors.push(`forbidden HTML tags: ${parsed.forbiddenTags.join(", ")}`);
+}
 if (parsed.hasInlineStyle) errors.push("inline style attributes are forbidden");
 if (parsed.hasHidden) errors.push("hidden attributes are forbidden");
 for (const [key, expected] of [
