@@ -44,6 +44,7 @@ disable-model-invocation: true
 | 원인을 모르는 버그가 있다 | `diagnosing-bugs`로 고친 뒤 `correct`로 재발을 막는다 |
 | 상태 기계·동시성·재시도·파서·안전 불변식을 새로 정형 검증한다 | `formal-verify` |
 | 정형 검증 대상 코드가 바뀐 뒤 모델·속성 드리프트를 점검·동기화한다 | `formal-verify`(`references/maintain.md`) |
+| 성능 10x~100x·코드 50% 감량·반례 사냥·주관적 목표를 반증 가능한 오라클과 안전핀으로 밀어붙인다 | `hard-oracle` |
 | 앱의 기능·진입 경로·실행 명령이 바뀌었다 | `/verify-init`의 "지도를 맞춘다" 절 |
 | 용어나 되돌리기 어려운 결정이 정해졌다 | `domain-modeling` |
 | 변경을 MR·PR 전에 다른 모델 계열로 독립 리뷰한다 | `review-loop` (되돌리기 비용이 큰 설계 교차 검토는 `council`) |

@@ -1,0 +1,118 @@
+:root {
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --fg: #0f172a;
+  --muted: #64748b;
+  --border: #cbd5e1;
+  --accent: #2563eb;
+  --warn: #b45309;
+}
+
+body {
+  margin: 0;
+  padding: 24px;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: system-ui, sans-serif;
+}
+
+.outer-frame {
+  border: 1px solid var(--border);
+  padding: 16px;
+  background: var(--surface);
+}
+
+.inner-shell {
+  border: 1px solid var(--border);
+  padding: 16px;
+}
+
+.header-box {
+  border: 1px solid var(--border);
+  padding: 12px;
+  margin-bottom: 16px;
+}
+
+.header-card {
+  border: 1px solid var(--border);
+  padding: 12px;
+}
+
+.section-wrapper {
+  border: 1px solid var(--border);
+  padding: 12px;
+  margin-bottom: 16px;
+}
+
+.card-grid {
+  display: flex;
+  gap: 20px;
+}
+
+.card-outer {
+  border: 1px solid var(--border);
+  padding: 10px;
+  flex: 1;
+}
+
+.offset-col {
+  margin-top: 14px;
+}
+
+.card {
+  border: 1px solid var(--border);
+  padding: 12px;
+}
+
+.card-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.value {
+  font-size: 28px;
+  font-weight: 700;
+  margin: 8px 0;
+}
+
+.subtext {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 4px 0;
+}
+
+.badge-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.badge {
+  border: 1px solid var(--border);
+  padding: 2px 8px;
+  font-size: 12px;
+}
+
+.badge-warn {
+  color: var(--warn);
+  border-color: var(--warn);
+}
+
+.action-wrapper {
+  border: 1px solid var(--border);
+  padding: 12px;
+}
+
+.action-card {
+  border: 1px solid var(--border);
+  padding: 12px;
+}
+
+button {
+  background: var(--accent);
+  color: var(--surface);
+  border: none;
+  padding: 8px 14px;
+  cursor: pointer;
+}
