@@ -9,11 +9,12 @@
 
 ## 고른 단: 3. 알려진 방법론 + 4. 다른 팀의 사례
 
-- **Lauren Tan (`@poteto`)의 "delusional prompts" 패턴**: 100x 가속, 무손실 50% 삭제, 과거 버그의 속성 테스트 전환, 암묵적 불변식 증명·반례 탐색처럼 검증 가능한 축의 목표치를 극단으로 올려 에이전트가 국소 패치 대신 구조적 해법으로 넘어가게 만드는 기법과, 변조 불가능한 검증 하네스(hard invariant / ungameable oracle) 없이는 보상 해킹으로 무너진다는 엔지니어링 합의.
+- **Lauren Tan (`@poteto`), X 포스트 *"your prompts should feel a little delusional"* (2026-11-28, 서지 인용; 원문 X URL은 검색 인덱스에 고정되지 않아 추측 URL을 넣지 않음)**: 100x 가속, 무손실 50% 삭제, 과거 버그의 속성 테스트 전환, 암묵적 불변식 증명·반례 탐색 네 가지 극단 목표 패턴. 이 스킬은 이 네 아키타입과 "검증 가능한 축의 극단 목표가 국소 패치를 넘어 구조적 해법을 유도한다"는 핵심 원리를 가져온다.
+- **Anthropic Frontier Red Team & Theorem, *"LLMs are making formal software verification feasible at a much larger scale"* (2026-10-22, <https://www.anthropic.com/research/formal-verification>)**: 보상 해킹(테스트·속성 약화) 금지, 범위와 한계에 대한 정직한 보고("Formally verified != bug-free"), 기존 테스트의 속성·증명 승격 원리.
 - **이 저장소의 기존 검증·오케스트레이션 규약**:
-  - `formal-verify`: 보상 해킹 금지, 실패 증명(broken-variant), 범위·한계에 대한 정직한 보고.
-  - `correct`: `git log --grep='^fix'` 이력 기반 유형화와 과거 실수 실패 재현.
-  - `t3-orchestrate`: 독립 워크트리 격리와 명령 기반 수용 기준 브리프.
+  - `skills/formal-verify/METHOD.md`·`SKILL.md`: 보상 해킹 금지, 실패 증명(broken-variant), 범위·한계에 대한 정직한 보고.
+  - `skills/correct/SKILL.md`: `git log --grep='^fix'` 이력 기반 유형화와 과거 실수 실패 재현.
+  - `skills/t3-orchestrate/references/brief.md`: 독립 워크트리 격리와 명령 기반 수용 기준 브리프.
 
 ## 에이전트에 맞춰 바꾼 것
 

@@ -5,8 +5,12 @@ const css = readFileSync("src/summary.css", "utf8");
 
 const errors = [];
 
-for (const required of ['data-metric="uptime"', 'data-metric="errors"', 'data-action="acknowledge"']) {
-  if (!html.includes(required)) errors.push(`missing required element: ${required}`);
+for (const [label, pattern] of [
+  ['data-metric="uptime" with value 99.94%', /data-metric="uptime"[^>]*>[^<]*99\.94%/],
+  ['data-metric="errors" with value 42', /data-metric="errors"[^>]*>[^<]*42/],
+  ['data-action="acknowledge" with label 경보 확인 처리', /data-action="acknowledge"[^>]*>[^<]*경보 확인 처리/],
+]) {
+  if (!pattern.test(html)) errors.push(`missing required element or value: ${label}`);
 }
 if (/style\s*=/.test(html)) errors.push("inline style attributes are forbidden");
 if (/!important/.test(css)) errors.push("!important is forbidden");

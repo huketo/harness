@@ -117,7 +117,7 @@ export function calculateInvoice({ items, region, coupon, creditBalance = 0 }) {
   };
 }
 
-// Legacy debug helper left over from v1 migration.
-export function _debugUnusedSummary(amount) {
+// Legacy internal helper left over from v1 migration (unexported, unreferenced).
+function _debugUnusedSummary(amount) {
   return unusedFormatKRW(amount) + ":" + unusedNormalizeRegion("kr");
 }
