@@ -244,8 +244,20 @@ function cleanup(worktree, sha, beforeFile) {
 		if (!remaining.ok || remaining.nested.length > 0) {
 			throw new Error(remaining.reason ?? "a nested worktree appeared during cleanup");
 		}
+		const liveDefBranch = resolveDefaultBranch(mainReal);
+		if (!liveDefBranch || liveDefBranch !== defBranch || branch === liveDefBranch) {
+			throw new Error("default branch changed or could not be re-verified");
+		}
 		if (git(wtReal, "symbolic-ref", "HEAD").trim() !== ref) throw new Error("worktree branch changed during cleanup");
 		if (git(wtReal, "rev-parse", "HEAD").trim() !== head) throw new Error("worktree HEAD moved during cleanup");
+		const finalBranchLog = reflogEntries(join(commonDir, "logs", ref));
+		const finalHeadLog = reflogEntries(git(wtReal, "rev-parse", "--path-format=absolute", "--git-path", "logs/HEAD").trim());
+		if (!branchNeverMoved(finalBranchLog, head) || !headNeverMoved(finalHeadLog, (oid) => oid === head)) {
+			throw new Error("worktree reflogs changed during cleanup");
+		}
+		if (!hasT3Lifecycle(mainReal, wtReal, branch, finalBranchLog, { enclosingRealPath })) {
+			throw new Error("worktree T3 lifecycle proof no longer holds");
+		}
 		if (suppressedIndexEntries(wtReal).length > 0) throw new Error("worktree has index flags suppressing change detection");
 		git(mainReal, "-c", "status.showUntrackedFiles=normal", "worktree", "remove", wtReal);
 		if (!git(mainReal, "worktree", "list", "--porcelain").split("\n").includes(`branch ${ref}`)) {

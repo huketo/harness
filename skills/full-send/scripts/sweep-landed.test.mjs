@@ -274,7 +274,7 @@ test("T3-owned unmoved reviewer worktree on an unmerged/pre-squash commit is swe
 	assert.equal(branches().includes("unfinished"), true, "real unmerged work must stay");
 });
 
-test("nested child worktrees are scanned recursively in postorder, require T3 proof/clean index, and block when dirty or deep repo appears", () => {
+test("nested child worktrees are scanned recursively in postorder, require T3 proof/clean index, and block when dirty or deep repo appears", async () => {
 	const childOrigin = join(root, "child-origin.git");
 	const childRepo = join(root, "child-repo");
 	const grandOrigin = join(root, "grand-origin.git");
@@ -323,7 +323,8 @@ test("nested child worktrees are scanned recursively in postorder, require T3 pr
 	assert.match(blockedDeep.stdout, /contains a nested git repository \(deps\/cache\/child\)/);
 	rmSync(join(parentDir, "deps"), { recursive: true, force: true });
 
-	// S2: ignored bare repository under deps/cache/bare.git blocks parent deletion and preserves its commits.
+	// S2: ignored bare repository under deps/cache/bare.git (and one with symlinked objects/) blocks parent deletion.
+	const { renameSync, symlinkSync } = await import("node:fs");
 	const deepBare = join(parentDir, "deps", "cache", "bare.git");
 	mkdirSync(deepBare, { recursive: true });
 	git(deepBare, "init", "-q", "--bare");
@@ -333,7 +334,16 @@ test("nested child worktrees are scanned recursively in postorder, require T3 pr
 	assert.equal(branches().includes("nested-parent"), true);
 	assert.equal(existsSync(deepBare), true);
 	assert.match(blockedBare.stdout, /contains a nested bare git repository \(deps\/cache\/bare\.git\)/);
+	const extObjects = join(root, "ext-objects");
+	renameSync(join(deepBare, "objects"), extObjects);
+	symlinkSync(extObjects, join(deepBare, "objects"));
+	const blockedBareLink = sweep(clone, "--apply");
+	assert.equal(blockedBareLink.status, 0, blockedBareLink.stdout + blockedBareLink.stderr);
+	assert.equal(branches().includes("nested-parent"), true);
+	assert.equal(existsSync(deepBare), true);
+	assert.match(blockedBareLink.stdout, /contains a nested bare git repository \(deps\/cache\/bare\.git\)/);
 	rmSync(join(parentDir, "deps"), { recursive: true, force: true });
+	rmSync(extObjects, { recursive: true, force: true });
 
 	// S8: freshly created (<24h) nested T3 worktree blocks sweeping an otherwise idle parent.
 	const freshNested = join(parentDir, "deps", "fresh-child");
@@ -504,6 +514,14 @@ test("direct child-repo sweep verifies enclosing T3 worktree, same-repo parent-f
 	execFileSync("git", ["branch", "-m", "55667788", "child-bogus-t3"], { cwd: childRepo, env: oldEnv });
 	execFileSync("git", ["config", "--local", "branch.child-bogus-t3.t3-merge-base", "child-unmerged"], { cwd: childRepo, env: oldEnv });
 
+	// S5: registered linked worktree named <8hex>-<16hex> WITHOUT its own T3 branch/config cannot lend its prefix!
+	const nonT3Enc = join(root, "wt", "99aabbcc-1122334455667788");
+	execFileSync("git", ["worktree", "add", "-q", "-b", "manual-enclosing", nonT3Enc, "main"], { cwd: clone, env: oldEnv });
+	const nestedInNonT3Enc = join(nonT3Enc, "sub-child");
+	execFileSync("git", ["worktree", "add", "-q", "-b", "99aabbcc", nestedInNonT3Enc, "child-unmerged"], { cwd: childRepo, env: oldEnv });
+	execFileSync("git", ["branch", "-m", "99aabbcc", "child-unverified-enc"], { cwd: childRepo, env: oldEnv });
+	execFileSync("git", ["config", "--local", "branch.child-unverified-enc.t3-merge-base", "child-unmerged"], { cwd: childRepo, env: oldEnv });
+
 	writeFileSync(join(root, "bin", "gh"), `#!/bin/sh\necho '[]'\n`);
 	const childSweep = sweep(childRepo, "--apply");
 	assert.equal(childSweep.status, 0, childSweep.stdout + childSweep.stderr);
@@ -511,6 +529,16 @@ test("direct child-repo sweep verifies enclosing T3 worktree, same-repo parent-f
 	assert.equal(existsSync(nestedInRegistered), false);
 	assert.equal(git(childRepo, "for-each-ref", "--format=%(refname:short)", "refs/heads/child-bogus-t3"), "child-bogus-t3");
 	assert.equal(existsSync(nestedInBogus), true);
+	assert.equal(git(childRepo, "for-each-ref", "--format=%(refname:short)", "refs/heads/child-unverified-enc"), "child-unverified-enc");
+	assert.equal(existsSync(nestedInNonT3Enc), true);
+	// Also verify parent sweep refuses to sweep `manual-enclosing` because its own enclosing T3 lifecycle is missing.
+	const parentBlocked = sweep(clone);
+	assert.equal(parentBlocked.status, 0, parentBlocked.stdout + parentBlocked.stderr);
+	assert.match(parentBlocked.stdout, /nested worktree \(sub-child\) lacks T3 lifecycle proof/);
+	git(childRepo, "worktree", "remove", nestedInNonT3Enc);
+	git(childRepo, "branch", "-D", "child-unverified-enc");
+	git(clone, "worktree", "remove", nonT3Enc);
+	git(clone, "branch", "-D", "manual-enclosing");
 
 	// S7: child subtree revalidation immediately before child removal blocks deleting a newly created ignored repo inside the child.
 	git(childRepo, "remote", "set-url", "origin", childOrigin);
@@ -589,5 +617,42 @@ test("SHA-256 GitLab repositories reject abbreviated 41-63 hex OIDs and accept e
 		assert.equal(execFileSync("git", ["branch", "--list", "feat/open-256"], { cwd: repo, encoding: "utf8", env: sEnv }).trim(), "");
 	} finally {
 		rmSync(s256Root, { recursive: true, force: true });
+	}
+});
+
+test("switching origin default branch during gh/glab query aborts --apply and preserves the new default branch", () => {
+	const swRoot = mkdtempSync(join(tmpdir(), "sweep-switch-default-"));
+	try {
+		const bin = join(swRoot, "bin");
+		mkdirSync(bin);
+		const sEnv = { ...env, PATH: `${bin}:${process.env.PATH}` };
+		const url = "https://github.com/example-owner/switch-default";
+		const bare = join(swRoot, "origin.git");
+		const repo = join(swRoot, "clone");
+		execFileSync("git", ["init", "-q", "--bare", "-b", "main", bare], { cwd: swRoot, env: sEnv });
+		execFileSync("git", ["config", "--global", `url.${bare}.insteadOf`, url], { cwd: swRoot, env: sEnv });
+		execFileSync("git", ["init", "-q", "-b", "main", repo], { cwd: swRoot, env: sEnv });
+		execFileSync("git", ["remote", "add", "origin", url], { cwd: repo, env: sEnv });
+		writeFileSync(join(repo, "base"), "base");
+		execFileSync("git", ["add", "-A"], { cwd: repo, env: sEnv });
+		execFileSync("git", ["commit", "-q", "-m", "base"], { cwd: repo, env: sEnv });
+		execFileSync("git", ["push", "-q", "-u", "origin", "main"], { cwd: repo, env: sEnv });
+
+		// Create a candidate `trunk` branch with a 2-day-old idle worktree that would otherwise be swept when default is `main`.
+		const twoDaysAgo = `@${Math.floor(Date.now() / 1000) - 2 * 86400} +0000`;
+		const trunkWt = join(swRoot, "wt-trunk");
+		execFileSync("git", ["worktree", "add", "-q", "-b", "trunk", trunkWt, "main"], { cwd: repo, env: { ...sEnv, GIT_COMMITTER_DATE: twoDaysAgo } });
+		execFileSync("git", ["push", "-q", "origin", "trunk"], { cwd: repo, env: sEnv });
+
+		// During `gh`, origin switches its default branch from `main` to `trunk`.
+		writeFileSync(join(bin, "gh"), `#!/bin/sh\ngit -C "${bare}" symbolic-ref HEAD refs/heads/trunk\necho '[]'\n`);
+		chmodSync(join(bin, "gh"), 0o755);
+		const res = spawnSync(process.execPath, [SCRIPT, "--apply"], { cwd: repo, encoding: "utf8", env: sEnv });
+		assert.equal(res.status, 1, res.stdout + res.stderr);
+		assert.match(res.stderr, /default branch changed or could not be re-verified/);
+		assert.equal(existsSync(trunkWt), true);
+		assert.equal(execFileSync("git", ["for-each-ref", "--format=%(refname:short)", "refs/heads/trunk"], { cwd: repo, encoding: "utf8", env: sEnv }).trim(), "trunk");
+	} finally {
+		rmSync(swRoot, { recursive: true, force: true });
 	}
 });

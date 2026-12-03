@@ -274,7 +274,7 @@ test("cleanup verifies unchanged, resolves relative paths canonically, and remov
 	}
 });
 
-test("cleanup removes nested T3 child worktrees in postorder and refuses when nested child is dirty, deep repo, or non-T3", () => {
+test("cleanup removes nested T3 child worktrees in postorder and refuses when nested child is dirty, deep repo, or non-T3", async () => {
 	const fx = makeCleanupFixture();
 	const childFx = makeCleanupFixture();
 	try {
@@ -305,7 +305,8 @@ test("cleanup removes nested T3 child worktrees in postorder and refuses when ne
 		assert.match(refusedDeep.stdout, /REFUSED cleanup: contains a nested git repository \(deps\/cache\/child\)/);
 		rmSync(join(parentWt, "deps"), { recursive: true, force: true });
 
-		// S2: ignored bare repository under deps/cache/bare.git blocks cleanup.
+		// S2: ignored bare repository under deps/cache/bare.git (including symlinked objects/) blocks cleanup.
+		const { renameSync } = await import("node:fs");
 		const deepBare = join(parentWt, "deps", "cache", "bare.git");
 		mkdirSync(deepBare, { recursive: true });
 		git(deepBare, "init", "-q", "--bare");
@@ -313,7 +314,15 @@ test("cleanup removes nested T3 child worktrees in postorder and refuses when ne
 		assert.equal(refusedBare.status, 1, refusedBare.stdout);
 		assert.match(refusedBare.stdout, /REFUSED cleanup: contains a nested bare git repository \(deps\/cache\/bare\.git\)/);
 		assert.equal(existsSync(deepBare), true);
+		const extObj = join(fx.dir, "ext-bare-objects");
+		renameSync(join(deepBare, "objects"), extObj);
+		symlinkSync(extObj, join(deepBare, "objects"));
+		const refusedBareLink = run("cleanup", parentWt, fx.head, snap);
+		assert.equal(refusedBareLink.status, 1, refusedBareLink.stdout);
+		assert.match(refusedBareLink.stdout, /REFUSED cleanup: contains a nested bare git repository \(deps\/cache\/bare\.git\)/);
+		assert.equal(existsSync(deepBare), true);
 		rmSync(join(parentWt, "deps"), { recursive: true, force: true });
+		rmSync(extObj, { recursive: true, force: true });
 
 		// Clean nested T3 child: cleanup removes child first, then parent, leaving zero prunable entries.
 		const cleaned = run("cleanup", parentWt, fx.head, snap);

@@ -104,41 +104,53 @@ export function suppressedIndexEntries(dir) {
 }
 
 /**
+ * Verify that `candidateDir` is itself a registered non-main linked T3 worktree whose own branch reflog and local
+ * git config satisfy `hasT3Lifecycle`. Returns the canonical path of `candidateDir`, or null.
+ */
+function verifyEnclosingT3Worktree(candidateDir) {
+	if (!T3_WORKTREE_DIR_RE.test(basename(candidateDir))) return null;
+	const dotGit = join(candidateDir, ".git");
+	const dotGitStat = lstatSync(dotGit, { throwIfNoEntry: false });
+	if (!dotGitStat?.isFile()) return null;
+	try {
+		const line = readFileSync(dotGit, "utf8").trim();
+		if (!line.startsWith("gitdir:")) return null;
+		const resolvedGitDir = realpathSync(resolve(candidateDir, line.slice(7).trim()));
+		const encReal = realpathSync(candidateDir);
+		const encGitDir = realpathSync(safeGit(encReal, ["rev-parse", "--path-format=absolute", "--git-dir"]));
+		const encCommonDir = realpathSync(safeGit(encReal, ["rev-parse", "--path-format=absolute", "--git-common-dir"]));
+		if (encGitDir === encCommonDir || dirname(encGitDir) !== join(encCommonDir, "worktrees") || resolvedGitDir !== encGitDir) {
+			return null;
+		}
+		const list = parseWorktrees(safeGit(encReal, ["worktree", "list", "--porcelain"]));
+		const mainEntry = list.find((e) => e.main);
+		const match = list.find((e) => {
+			try {
+				return e.path && !e.main && realpathSync(e.path) === encReal;
+			} catch {
+				return false;
+			}
+		});
+		if (!mainEntry?.path || !match?.branch) return null;
+		const encMainReal = realpathSync(mainEntry.path);
+		const encBranchLog = reflogEntries(join(encCommonDir, "logs", "refs/heads", match.branch));
+		if (!hasT3Lifecycle(encMainReal, encReal, match.branch, encBranchLog)) return null;
+		return encReal;
+	} catch {
+		return null;
+	}
+}
+
+/**
  * Find and verify an enclosing registered linked T3 worktree directory (`<8hex>-<16hex>`) above `worktreeRealPath`.
- * Returns the canonical enclosing path only when that directory is itself a valid registered non-main linked worktree.
+ * Returns the canonical enclosing path only when that directory is itself a valid registered non-main linked T3 worktree.
  */
 export function findEnclosingT3Worktree(worktreeRealPath) {
 	let current = dirname(worktreeRealPath);
 	while (true) {
+		const verified = verifyEnclosingT3Worktree(current);
+		if (verified) return verified;
 		const parent = dirname(current);
-		if (T3_WORKTREE_DIR_RE.test(basename(current))) {
-			const dotGit = join(current, ".git");
-			const dotGitStat = lstatSync(dotGit, { throwIfNoEntry: false });
-			if (dotGitStat?.isFile()) {
-				try {
-					const line = readFileSync(dotGit, "utf8").trim();
-					if (line.startsWith("gitdir:")) {
-						const resolvedGitDir = realpathSync(resolve(current, line.slice(7).trim()));
-						const encReal = realpathSync(current);
-						const encGitDir = realpathSync(safeGit(encReal, ["rev-parse", "--path-format=absolute", "--git-dir"]));
-						const encCommonDir = realpathSync(safeGit(encReal, ["rev-parse", "--path-format=absolute", "--git-common-dir"]));
-						if (encGitDir !== encCommonDir && dirname(encGitDir) === join(encCommonDir, "worktrees") && resolvedGitDir === encGitDir) {
-							const list = parseWorktrees(safeGit(encReal, ["worktree", "list", "--porcelain"]));
-							const match = list.find((e) => {
-								try {
-									return e.path && !e.main && realpathSync(e.path) === encReal;
-								} catch {
-									return false;
-								}
-							});
-							if (match) return encReal;
-						}
-					}
-				} catch {
-					// Fail closed: do not trust an unverified enclosing directory.
-				}
-			}
-		}
 		if (parent === current) return null;
 		current = parent;
 	}
@@ -203,14 +215,19 @@ export function resolveDefaultBranch(repoDir, cache = null) {
 	return remember(null);
 }
 
-/** Whether `dir` looks like a bare Git repository (no `.git` child, but holds `HEAD`, `objects/`, and `refs/` or `reftable/`). */
+/** Whether `dir` looks like a bare Git repository (no `.git` child, but holds `HEAD`, `objects`, and `refs` or `reftable`, including symlinked layout markers). */
 function isBareGitDir(dir) {
 	const headStat = lstatSync(join(dir, "HEAD"), { throwIfNoEntry: false });
 	if (!headStat || (!headStat.isFile() && !headStat.isSymbolicLink())) return false;
-	const hasObjects = lstatSync(join(dir, "objects"), { throwIfNoEntry: false })?.isDirectory() ?? false;
-	const hasRefs = lstatSync(join(dir, "refs"), { throwIfNoEntry: false })?.isDirectory() ?? false;
-	const hasReftable = lstatSync(join(dir, "reftable"), { throwIfNoEntry: false })?.isDirectory() ?? false;
-	if (!hasObjects || (!hasRefs && !hasReftable)) return false;
+	const objectsStat = lstatSync(join(dir, "objects"), { throwIfNoEntry: false });
+	const refsStat = lstatSync(join(dir, "refs"), { throwIfNoEntry: false });
+	const reftableStat = lstatSync(join(dir, "reftable"), { throwIfNoEntry: false });
+	const isDirOrLink = (stat) => Boolean(stat && (stat.isDirectory() || stat.isSymbolicLink()));
+	if (!isDirOrLink(objectsStat) || (!isDirOrLink(refsStat) && !isDirOrLink(reftableStat))) return false;
+	// Preserve without traversing when any Git layout marker is a symlink.
+	if (headStat.isSymbolicLink() || objectsStat.isSymbolicLink() || refsStat?.isSymbolicLink() || reftableStat?.isSymbolicLink()) {
+		return true;
+	}
 	try {
 		return safeGit(dir, ["rev-parse", "--is-bare-repository"]) === "true" || safeGit(dir, ["rev-parse", "--is-git-dir"]) === "true";
 	} catch {
@@ -250,7 +267,7 @@ export function inspectNestedWorktrees(parentPath, hereReal, { defaultBranchCach
 	} catch {
 		return { ok: false, reason: "its worktree directory could not be resolved", nested: [] };
 	}
-	const enclosing = enclosingRealPath ?? parentReal;
+	const enclosing = enclosingRealPath ?? verifyEnclosingT3Worktree(parentReal);
 	const cache = defaultBranchCache ?? new Map();
 	const nested = [];
 
@@ -374,7 +391,7 @@ export function inspectNestedWorktrees(parentPath, hereReal, { defaultBranchCach
 			// Recurse into this verified child worktree first so grandchildren are removed before their parent (postorder).
 			const sub = walk(childReal, rel);
 			if (!sub.ok) return sub;
-			nested.push({ name: rel, path: childReal, mainPath: mainReal, commonDir: childCommonDir, enclosingPath: enclosing, branch: entry.branch, ref, tip });
+			nested.push({ name: rel, path: childReal, mainPath: mainReal, commonDir: childCommonDir, defaultBranch: childDefault, enclosingPath: enclosing, branch: entry.branch, ref, tip });
 		}
 		return { ok: true, reason: null, nested };
 	}
@@ -384,12 +401,24 @@ export function inspectNestedWorktrees(parentPath, hereReal, { defaultBranchCach
 
 /**
  * Remove validated nested child worktrees and their unmoved branches in postorder before removing their parent.
- * Immediately before removing each child, revalidates its subtree, reflogs, and index flags so a concurrent change
- * while sibling children were checked or removed cannot be lost.
+ * Immediately before removing each child, revalidates its subtree, authoritative remote default branch, HEAD,
+ * reflogs, and index flags so a concurrent change (including commit+reset) cannot be lost.
  */
 export function removeNestedWorktrees(nested, hereReal, { defaultBranchCache = null, maxReflogTime = null } = {}) {
 	const removed = [];
 	for (const child of nested) {
+		const subCheck = inspectNestedWorktrees(child.path, hereReal, {
+			defaultBranchCache,
+			enclosingRealPath: child.enclosingPath,
+			maxReflogTime,
+		});
+		if (!subCheck.ok || subCheck.nested.length > 0) {
+			throw new Error(subCheck.reason ?? `nested repository appeared inside ${child.name} during removal`);
+		}
+		const liveChildDefault = resolveDefaultBranch(child.mainPath);
+		if (!liveChildDefault || (child.defaultBranch && liveChildDefault !== child.defaultBranch) || child.branch === liveChildDefault) {
+			throw new Error(`nested worktree ${child.name} default branch changed or could not be re-verified`);
+		}
 		if (safeGit(child.path, ["symbolic-ref", "HEAD"]) !== child.ref || safeGit(child.path, ["rev-parse", "HEAD"]) !== child.tip) {
 			throw new Error(`nested worktree ${child.name} moved since it was checked`);
 		}
@@ -400,14 +429,6 @@ export function removeNestedWorktrees(nested, hereReal, { defaultBranchCache = n
 		}
 		if (maxReflogTime !== null && (!branchLog.every((e) => e.time <= maxReflogTime) || !headLog.every((e) => e.time <= maxReflogTime))) {
 			throw new Error(`nested worktree ${child.name} is no longer idle for 24 hours`);
-		}
-		const subCheck = inspectNestedWorktrees(child.path, hereReal, {
-			defaultBranchCache,
-			enclosingRealPath: child.enclosingPath,
-			maxReflogTime,
-		});
-		if (!subCheck.ok || subCheck.nested.length > 0) {
-			throw new Error(subCheck.reason ?? `nested repository appeared inside ${child.name} during removal`);
 		}
 		if (suppressedIndexEntries(child.path).length > 0) {
 			throw new Error(`nested worktree ${child.name} has suppressed index flags`);
@@ -648,11 +669,12 @@ function main() {
 			}
 		};
 		const nestedUnsafe = worktree?.nestedCheck && !worktree.nestedCheck.ok ? worktree.nestedCheck.reason : null;
+		const unmoved = landed && moves <= 1;
 		const verdict = decide({
 			branch,
 			defaultBranch,
 			landed,
-			unmoved: landed && moves <= 1,
+			unmoved,
 			idle,
 			unmovedT3Idle,
 			nestedUnsafe,
@@ -666,6 +688,11 @@ function main() {
 		const nestedNote = plannedNested.length > 0 ? ` (+${plannedNested.length} nested)` : "";
 		const where = worktree ? ` and worktree ${worktree.realPath ?? worktree.path}${nestedNote}` : "";
 		if (apply) {
+			const liveDefault = resolveDefaultBranch(cwd);
+			if (!liveDefault || liveDefault !== defaultBranch) {
+				process.stderr.write("sweep-landed: origin's default branch changed or could not be re-verified; aborting deletion\n");
+				process.exit(1);
+			}
 			try {
 				if (worktree) {
 					const wtPath = worktree.realPath ?? realpathSync(worktree.path);
@@ -683,7 +710,14 @@ function main() {
 					if (!remainingNested.ok || remainingNested.nested.length > 0) {
 						throw new Error(remainingNested.reason ?? "a nested worktree appeared during removal");
 					}
+					const postDefault = resolveDefaultBranch(cwd);
+					if (!postDefault || postDefault !== defaultBranch) {
+						process.stderr.write("sweep-landed: origin's default branch changed or could not be re-verified; aborting deletion\n");
+						process.exit(1);
+					}
 					if (git(["symbolic-ref", "HEAD"], wtPath) !== ref || git(["rev-parse", "HEAD"], wtPath) !== tip) throw new Error("its worktree moved during nested cleanup");
+					if (!landed && !unmovedT3Idle()) throw new Error("its T3 reflogs or idle proof changed during cleanup");
+					if (landed && unmoved && !idle()) throw new Error("its reflogs or idle proof changed during cleanup");
 					if (suppressedIndexEntries(wtPath).length > 0) throw new Error("its worktree has index flags suppressing change detection");
 					git(["-c", "status.showUntrackedFiles=normal", "worktree", "remove", wtPath]);
 				}
