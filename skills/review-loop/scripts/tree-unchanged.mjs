@@ -24,6 +24,7 @@ import { lstatSync, readdirSync, readFileSync, readlinkSync, realpathSync } from
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+	assertNoNestedGitDirs,
 	branchNeverMoved,
 	findEnclosingT3Worktree,
 	hasT3Lifecycle,
@@ -239,15 +240,12 @@ function cleanup(worktree, sha, beforeFile) {
 	if (git(wtReal, "rev-parse", "HEAD").trim() !== head) refuse("worktree HEAD moved during cleanup");
 
 	try {
-		if (nestedCheck.nested.length > 0) removeNestedWorktrees(nestedCheck.nested, here, { defaultBranchCache });
-		const remaining = inspectNestedWorktrees(wtReal, here, { defaultBranchCache });
-		if (!remaining.ok || remaining.nested.length > 0) {
-			throw new Error(remaining.reason ?? "a nested worktree appeared during cleanup");
-		}
+		if (nestedCheck.nested.length > 0) removeNestedWorktrees(nestedCheck.nested, here);
 		const liveDefBranch = resolveDefaultBranch(mainReal);
 		if (!liveDefBranch || liveDefBranch !== defBranch || branch === liveDefBranch) {
 			throw new Error("default branch changed or could not be re-verified");
 		}
+		assertNoNestedGitDirs(wtReal);
 		if (git(wtReal, "symbolic-ref", "HEAD").trim() !== ref) throw new Error("worktree branch changed during cleanup");
 		if (git(wtReal, "rev-parse", "HEAD").trim() !== head) throw new Error("worktree HEAD moved during cleanup");
 		const finalBranchLog = reflogEntries(join(commonDir, "logs", ref));
@@ -255,11 +253,16 @@ function cleanup(worktree, sha, beforeFile) {
 		if (!branchNeverMoved(finalBranchLog, head) || !headNeverMoved(finalHeadLog, (oid) => oid === head)) {
 			throw new Error("worktree reflogs changed during cleanup");
 		}
-		if (!hasT3Lifecycle(mainReal, wtReal, branch, finalBranchLog, { enclosingRealPath })) {
+		const liveEnclosing = findEnclosingT3Worktree(wtReal);
+		if (!hasT3Lifecycle(mainReal, wtReal, branch, finalBranchLog, { enclosingRealPath: liveEnclosing })) {
 			throw new Error("worktree T3 lifecycle proof no longer holds");
 		}
 		if (suppressedIndexEntries(wtReal).length > 0) throw new Error("worktree has index flags suppressing change detection");
 		git(mainReal, "-c", "status.showUntrackedFiles=normal", "worktree", "remove", wtReal);
+		const postRemoveDef = resolveDefaultBranch(mainReal);
+		if (!postRemoveDef || postRemoveDef !== defBranch || branch === postRemoveDef) {
+			throw new Error("default branch changed or could not be re-verified before ref deletion");
+		}
 		if (!git(mainReal, "worktree", "list", "--porcelain").split("\n").includes(`branch ${ref}`)) {
 			git(mainReal, "update-ref", "--no-deref", "-d", ref, head);
 		}

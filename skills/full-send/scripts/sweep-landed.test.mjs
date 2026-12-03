@@ -380,6 +380,24 @@ test("nested child worktrees are scanned recursively in postorder, require T3 pr
 	rmSync(join(parentDir, "deps"), { recursive: true, force: true });
 	writeFileSync(join(root, "bin", "gh"), `#!/bin/sh\necho '[]'\n`);
 
+	// S13: direct sweep from the middle child repo (`sub-child`) falls back to the verified T3 ancestor (`parentDir`)
+	// and sweeps both `sub-child` and its valid T3 `grand-child` cleanly in postorder.
+	const directChildRes = sweep(childRepo, "--apply");
+	assert.equal(directChildRes.status, 0, directChildRes.stdout + directChildRes.stderr);
+	assert.equal(git(childRepo, "branch", "--list", "nested-parent"), "", directChildRes.stdout);
+	assert.equal(git(grandRepo, "branch", "--list", "nested-parent"), "", directChildRes.stdout);
+	assert.equal(existsSync(nestedChildDir), false);
+	assert.doesNotMatch(git(childRepo, "worktree", "list", "--porcelain"), /prunable/);
+	assert.doesNotMatch(git(grandRepo, "worktree", "list", "--porcelain"), /prunable/);
+
+	// Re-create nested child & grandchild so parent sweep also proves 3-level postorder removal from the root.
+	execFileSync("git", ["worktree", "add", "-q", "-b", id8, nestedChildDir, "main"], { cwd: childRepo, env: oldEnv });
+	execFileSync("git", ["branch", "-m", id8, "nested-parent"], { cwd: childRepo, env: oldEnv });
+	execFileSync("git", ["config", "--local", "branch.nested-parent.t3-merge-base", "main"], { cwd: childRepo, env: oldEnv });
+	execFileSync("git", ["worktree", "add", "-q", "-b", id8, nestedGrandDir, "main"], { cwd: grandRepo, env: oldEnv });
+	execFileSync("git", ["branch", "-m", id8, "nested-parent"], { cwd: grandRepo, env: oldEnv });
+	execFileSync("git", ["config", "--local", "branch.nested-parent.t3-merge-base", "main"], { cwd: grandRepo, env: oldEnv });
+
 	// Once clean, sweeping parent removes grandchild -> child -> parent in postorder with zero prunable entries.
 	const swept = sweep(clone, "--apply");
 	assert.equal(swept.status, 0, swept.stdout + swept.stderr);
@@ -553,9 +571,14 @@ test("direct child-repo sweep verifies enclosing T3 worktree, same-repo parent-f
 	const lateInsideChild = join(s7Child, "late-nested");
 	mkdirSync(lateInsideChild, { recursive: true });
 	git(lateInsideChild, "init", "-q");
-	assert.throws(() => removeNestedWorktrees(plan.nested, clone), /contains a nested git repository \(late-nested\)/);
+	assert.throws(() => removeNestedWorktrees(plan.nested, clone), /contains a nested git repository or worktree \(late-nested\)/);
 	assert.equal(existsSync(lateInsideChild), true);
 	rmSync(lateInsideChild, { recursive: true, force: true });
+	// S5: losing the child's T3 config marker after planning blocks removeNestedWorktrees.
+	git(childRepo, "config", "--local", "--unset", "branch.child-s7.t3-merge-base");
+	assert.throws(() => removeNestedWorktrees(plan.nested, clone), /lacks T3 lifecycle proof/);
+	assert.equal(existsSync(s7Child), true);
+	git(childRepo, "config", "--local", "branch.child-s7.t3-merge-base", "main");
 	removeNestedWorktrees(plan.nested, clone);
 	assert.equal(existsSync(s7Child), false);
 
@@ -654,5 +677,125 @@ test("switching origin default branch during gh/glab query aborts --apply and pr
 		assert.equal(execFileSync("git", ["for-each-ref", "--format=%(refname:short)", "refs/heads/trunk"], { cwd: repo, encoding: "utf8", env: sEnv }).trim(), "trunk");
 	} finally {
 		rmSync(swRoot, { recursive: true, force: true });
+	}
+});
+
+test("final remote refresh races: late ignored repo, commit+reset on a landed branch, and post-remove default switch all preserve work", () => {
+	const rRoot = mkdtempSync(join(tmpdir(), "sweep-refresh-races-"));
+	try {
+		const bin = join(rRoot, "bin");
+		mkdirSync(bin);
+		const sEnv = { ...env, PATH: `${bin}:${process.env.PATH}` };
+		const url = "https://github.com/example-owner/refresh-races";
+		const bare = join(rRoot, "origin.git");
+		const repo = join(rRoot, "clone");
+		execFileSync("git", ["init", "-q", "--bare", "-b", "main", bare], { cwd: rRoot, env: sEnv });
+		execFileSync("git", ["config", "--global", `url.${bare}.insteadOf`, url], { cwd: rRoot, env: sEnv });
+		execFileSync("git", ["init", "-q", "-b", "main", repo], { cwd: rRoot, env: sEnv });
+		execFileSync("git", ["remote", "add", "origin", url], { cwd: repo, env: sEnv });
+		writeFileSync(join(repo, "base"), "base");
+		writeFileSync(join(repo, ".gitignore"), "deps/\n");
+		execFileSync("git", ["add", "-A"], { cwd: repo, env: sEnv });
+		execFileSync("git", ["commit", "-q", "-m", "base"], { cwd: repo, env: sEnv });
+		execFileSync("git", ["push", "-q", "-u", "origin", "main"], { cwd: repo, env: sEnv });
+		writeFileSync(join(bin, "gh"), "#!/bin/sh\necho '[]'\n");
+		chmodSync(join(bin, "gh"), 0o755);
+
+		// Helper: create a landed, previously moved branch+worktree.
+		const makeLanded = (name) => {
+			const wtDir = join(rRoot, `wt-${name}`);
+			execFileSync("git", ["worktree", "add", "-q", "-b", name, wtDir, "main"], { cwd: repo, env: sEnv });
+			writeFileSync(join(wtDir, `${name}.txt`), name);
+			execFileSync("git", ["add", "-A"], { cwd: wtDir, env: sEnv });
+			execFileSync("git", ["commit", "-q", "-m", name], { cwd: wtDir, env: sEnv });
+			const tip = execFileSync("git", ["rev-parse", "HEAD"], { cwd: wtDir, encoding: "utf8", env: sEnv }).trim();
+			execFileSync("git", ["merge", "-q", "--no-ff", "-m", `merge ${name}`, tip], { cwd: repo, env: sEnv });
+			execFileSync("git", ["push", "-q", "origin", "main"], { cwd: repo, env: sEnv });
+			return { wtDir, tip };
+		};
+
+		// S7: ignored nested repo created DURING the final apply-time ls-remote refresh is caught and preserved.
+		const s7 = makeLanded("race-s7");
+		const lateRepo = join(s7.wtDir, "deps", "late-during-refresh");
+		const s7Count = join(rRoot, "s7-count");
+		const s7Pack = join(rRoot, "s7-uploadpack.sh");
+		// Call 1: startup ls-remote; Call 2: fetch; Call 3: apply pre-check ls-remote; Call 4: post-nested ls-remote (right before local-only subtree check).
+		writeFileSync(
+			s7Pack,
+			`#!/bin/sh
+n=$(cat "${s7Count}" 2>/dev/null || echo 0)
+n=$((n + 1))
+echo "$n" > "${s7Count}"
+if [ "$n" = "4" ]; then
+  mkdir -p "${lateRepo}" && git -C "${lateRepo}" init -q
+fi
+exec git-upload-pack "$@"
+`,
+		);
+		chmodSync(s7Pack, 0o755);
+		execFileSync("git", ["config", "remote.origin.uploadpack", s7Pack], { cwd: repo, env: sEnv });
+		const s7Res = spawnSync(process.execPath, [SCRIPT, "--apply"], { cwd: repo, encoding: "utf8", env: sEnv });
+		assert.equal(s7Res.status, 1, s7Res.stdout + s7Res.stderr);
+		assert.match(s7Res.stdout, /failed {2}race-s7.*contains a nested git repository or worktree \(deps\/late-during-refresh\)/);
+		assert.equal(existsSync(lateRepo), true);
+		rmSync(join(s7.wtDir, "deps"), { recursive: true, force: true });
+		execFileSync("git", ["config", "--unset", "remote.origin.uploadpack"], { cwd: repo, env: sEnv });
+		execFileSync("git", ["worktree", "remove", s7.wtDir], { cwd: repo, env: sEnv });
+		execFileSync("git", ["branch", "-D", "race-s7"], { cwd: repo, env: sEnv });
+
+		// S12: commit + reset --hard <tip> on a landed, previously moved branch during the final ls-remote refresh is caught.
+		const s12 = makeLanded("race-s12");
+		const s12Count = join(rRoot, "s12-count");
+		const s12Pack = join(rRoot, "s12-uploadpack.sh");
+		writeFileSync(
+			s12Pack,
+			`#!/bin/sh
+n=$(cat "${s12Count}" 2>/dev/null || echo 0)
+n=$((n + 1))
+echo "$n" > "${s12Count}"
+if [ "$n" = "4" ]; then
+  git -C "${s12.wtDir}" commit -q --allow-empty -m "lost-if-deleted"
+  git -C "${s12.wtDir}" reset -q --hard "${s12.tip}"
+fi
+exec git-upload-pack "$@"
+`,
+		);
+		chmodSync(s12Pack, 0o755);
+		execFileSync("git", ["config", "remote.origin.uploadpack", s12Pack], { cwd: repo, env: sEnv });
+		const s12Res = spawnSync(process.execPath, [SCRIPT, "--apply"], { cwd: repo, encoding: "utf8", env: sEnv });
+		assert.equal(s12Res.status, 1, s12Res.stdout + s12Res.stderr);
+		assert.match(s12Res.stdout, /failed {2}race-s12.*reflogs changed during cleanup/);
+		assert.equal(existsSync(s12.wtDir), true);
+		assert.match(execFileSync("git", ["reflog", "show", "race-s12"], { cwd: repo, encoding: "utf8", env: sEnv }), /lost-if-deleted/);
+		execFileSync("git", ["config", "--unset", "remote.origin.uploadpack"], { cwd: repo, env: sEnv });
+		execFileSync("git", ["worktree", "remove", s12.wtDir], { cwd: repo, env: sEnv });
+		execFileSync("git", ["branch", "-D", "race-s12"], { cwd: repo, env: sEnv });
+
+		// S6: switching origin default to the candidate right AFTER git worktree remove preserves the local branch ref.
+		const s6 = makeLanded("trunk");
+		execFileSync("git", ["push", "-q", "origin", "trunk"], { cwd: repo, env: sEnv });
+		const s6Count = join(rRoot, "s6-count");
+		const s6Pack = join(rRoot, "s6-uploadpack.sh");
+		// Call 5 is the post-worktree-remove ls-remote immediately before update-ref -d.
+		writeFileSync(
+			s6Pack,
+			`#!/bin/sh
+n=$(cat "${s6Count}" 2>/dev/null || echo 0)
+n=$((n + 1))
+echo "$n" > "${s6Count}"
+if [ "$n" = "5" ]; then
+  git -C "${bare}" symbolic-ref HEAD refs/heads/trunk
+fi
+exec git-upload-pack "$@"
+`,
+		);
+		chmodSync(s6Pack, 0o755);
+		execFileSync("git", ["config", "remote.origin.uploadpack", s6Pack], { cwd: repo, env: sEnv });
+		const s6Res = spawnSync(process.execPath, [SCRIPT, "--apply"], { cwd: repo, encoding: "utf8", env: sEnv });
+		assert.equal(s6Res.status, 1, s6Res.stdout + s6Res.stderr);
+		assert.match(s6Res.stderr, /preserving ref and aborting deletion/);
+		assert.equal(execFileSync("git", ["for-each-ref", "--format=%(refname:short)", "refs/heads/trunk"], { cwd: repo, encoding: "utf8", env: sEnv }).trim(), "trunk");
+	} finally {
+		rmSync(rRoot, { recursive: true, force: true });
 	}
 });
