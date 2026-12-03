@@ -267,10 +267,10 @@ function cleanup(worktree, sha, beforeFile) {
 		if (!postRemoveDef || postRemoveDef !== defBranch || branch === postRemoveDef) {
 			throw new Error("default branch changed or could not be re-verified before ref deletion");
 		}
-		if (!reflogBuffersEqual(readReflogBuffer(branchLogFile), branchLogBuf)) {
-			throw new Error("branch reflog changed before ref deletion");
-		}
 		if (!git(mainReal, "worktree", "list", "--porcelain").split("\n").includes(`branch ${ref}`)) {
+			if (!reflogBuffersEqual(readReflogBuffer(branchLogFile), branchLogBuf)) {
+				throw new Error("branch reflog changed before ref deletion");
+			}
 			git(mainReal, "update-ref", "--no-deref", "-d", ref, head);
 		}
 	} catch (error) {

@@ -858,6 +858,49 @@ exec git-upload-pack "$@"
 		assert.match(s14NoWtRes.stdout, /failed {2}race-s14-nowt.*branch reflog changed before ref deletion/);
 		assert.equal(execFileSync("git", ["for-each-ref", "--format=%(refname:short)", "refs/heads/race-s14-nowt"], { cwd: repo, encoding: "utf8", env: sEnv }).trim(), "race-s14-nowt");
 		assert.match(execFileSync("git", ["reflog", "show", "race-s14-nowt"], { cwd: repo, encoding: "utf8", env: sEnv }), /nowt-advance/);
+		execFileSync("git", ["config", "--unset", "remote.origin.uploadpack"], { cwd: repo, env: sEnv });
+		execFileSync("git", ["branch", "-D", "race-s14-nowt"], { cwd: repo, env: sEnv });
+
+		// S14 (registration-check race): branch advanced and restored DURING `git worktree list --porcelain` before `update-ref` is caught and preserved.
+		execFileSync("git", ["branch", "race-s14-reg", s14Wt.tip], { cwd: repo, env: sEnv });
+		const realGit = execFileSync("which", ["git"], { encoding: "utf8" }).trim();
+		const regCount = join(rRoot, "s14-reg-count");
+		const wrapBin = join(rRoot, "wrap-bin");
+		mkdirSync(wrapBin);
+		writeFileSync(join(wrapBin, "gh"), "#!/bin/sh\necho '[]'\n");
+		chmodSync(join(wrapBin, "gh"), 0o755);
+		// The 3rd `worktree list --porcelain` call is the registration check immediately before `update-ref`.
+		writeFileSync(
+			join(wrapBin, "git"),
+			`#!/bin/sh
+case "$*" in
+  *"worktree list --porcelain"*)
+    n=$(cat "${regCount}" 2>/dev/null || echo 0)
+    n=$((n + 1))
+    echo "$n" > "${regCount}"
+    if [ "$n" = "3" ]; then
+      "${realGit}" -C "${repo}" update-ref -m "reg-advance" refs/heads/race-s14-reg "${mainHead}"
+      "${realGit}" -C "${repo}" update-ref -m "reg-restore" refs/heads/race-s14-reg "${s14Wt.tip}"
+    fi
+    ;;
+esac
+exec "${realGit}" "$@"
+`,
+		);
+		chmodSync(join(wrapBin, "git"), 0o755);
+		const regRes = spawnSync(process.execPath, [SCRIPT, "--apply"], { cwd: repo, encoding: "utf8", env: { ...sEnv, PATH: `${wrapBin}:${process.env.PATH}` } });
+		assert.equal(regRes.status, 1, regRes.stdout + regRes.stderr);
+		assert.match(regRes.stdout, /failed {2}race-s14-reg.*branch reflog changed before ref deletion/);
+		assert.equal(execFileSync("git", ["for-each-ref", "--format=%(refname:short)", "refs/heads/race-s14-reg"], { cwd: repo, encoding: "utf8", env: sEnv }).trim(), "race-s14-reg");
+		assert.match(execFileSync("git", ["reflog", "show", "race-s14-reg"], { cwd: repo, encoding: "utf8", env: sEnv }), /reg-advance/);
+		execFileSync("git", ["branch", "-D", "race-s14-reg"], { cwd: repo, env: sEnv });
+
+		// S17: worktree-less branch created with core.logAllRefUpdates=false (no branch reflog) is kept without deletion.
+		execFileSync("git", ["-c", "core.logAllRefUpdates=false", "branch", "no-reflog-branch", s14Wt.tip], { cwd: repo, env: sEnv });
+		const noLogRes = spawnSync(process.execPath, [SCRIPT, "--apply"], { cwd: repo, encoding: "utf8", env: sEnv });
+		assert.equal(noLogRes.status, 0, noLogRes.stdout + noLogRes.stderr);
+		assert.match(noLogRes.stdout, /kept \(its branch reflog is missing\): no-reflog-branch/);
+		assert.equal(execFileSync("git", ["for-each-ref", "--format=%(refname:short)", "refs/heads/no-reflog-branch"], { cwd: repo, encoding: "utf8", env: sEnv }).trim(), "no-reflog-branch");
 	} finally {
 		rmSync(rRoot, { recursive: true, force: true });
 	}

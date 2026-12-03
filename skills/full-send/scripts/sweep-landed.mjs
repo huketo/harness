@@ -277,11 +277,9 @@ export function readReflogBuffer(file) {
 	}
 }
 
-/** Byte-for-byte equality for nullable reflog `Buffer` snapshots. */
+/** Byte-for-byte equality for two readable reflog `Buffer` snapshots (missing reflogs never compare equal). */
 export function reflogBuffersEqual(a, b) {
-	if (a === null && b === null) return true;
-	if (a === null || b === null) return false;
-	return a.equals(b);
+	return Buffer.isBuffer(a) && Buffer.isBuffer(b) && a.equals(b);
 }
 
 /** Capture raw bytes of a branch reflog and its worktree HEAD reflog to detect commit+reset races. */
@@ -494,10 +492,10 @@ export function removeNestedWorktrees(nested, { maxReflogTime = null } = {}) {
 		if (!postRemoveChildDefault || (child.defaultBranch && postRemoveChildDefault !== child.defaultBranch) || child.branch === postRemoveChildDefault) {
 			throw new Error(`nested worktree ${child.name} default branch changed before ref deletion`);
 		}
-		if (!reflogBuffersEqual(readReflogBuffer(branchLogFile), branchLogBuf)) {
-			throw new Error(`nested worktree ${child.name} branch reflog changed before ref deletion`);
-		}
 		if (!safeGit(child.mainPath, ["worktree", "list", "--porcelain"]).split("\n").includes(`branch ${child.ref}`)) {
+			if (!reflogBuffersEqual(readReflogBuffer(branchLogFile), branchLogBuf)) {
+				throw new Error(`nested worktree ${child.name} branch reflog changed before ref deletion`);
+			}
 			safeGit(child.mainPath, ["update-ref", "--no-deref", "-d", child.ref, child.tip]);
 		}
 		removed.push(child);
@@ -514,9 +512,10 @@ export function removeNestedWorktrees(nested, { maxReflogTime = null } = {}) {
  * rebase/squash; `nestedUnsafe` names a nested worktree blocker if any; `worktree` is the branch's worktree entry
  * with `current` and `dirty` added, or null.
  */
-export function decide({ branch, defaultBranch, landed, unmoved, idle, unmovedT3Idle = () => false, nestedUnsafe = null, worktree }) {
+export function decide({ branch, defaultBranch, landed, unmoved, idle, unmovedT3Idle = () => false, nestedUnsafe = null, missingReflog = false, worktree }) {
 	const keep = (reason) => ({ remove: false, reason });
 	if (branch === defaultBranch) return keep("the default branch");
+	if (missingReflog) return keep("its branch reflog is missing");
 	if (worktree) {
 		if (worktree.prunable) return keep("its worktree directory is missing (git worktree prune or repair)");
 		if (worktree.main) return keep("checked out in the main worktree");
@@ -733,6 +732,8 @@ function main() {
 			}
 		};
 		const nestedUnsafe = worktree?.nestedCheck && !worktree.nestedCheck.ok ? worktree.nestedCheck.reason : null;
+		const branchLogFile = join(commonDir, "logs", ref);
+		const initialBranchLogBuf = worktree?.reflogSnap ? worktree.reflogSnap.branchBuf : readReflogBuffer(branchLogFile);
 		const unmoved = landed && moves <= 1;
 		const verdict = decide({
 			branch,
@@ -742,6 +743,7 @@ function main() {
 			idle,
 			unmovedT3Idle,
 			nestedUnsafe,
+			missingReflog: !Buffer.isBuffer(initialBranchLogBuf),
 			worktree,
 		});
 		if (!verdict.remove) {
@@ -752,14 +754,14 @@ function main() {
 		const nestedNote = plannedNested.length > 0 ? ` (+${plannedNested.length} nested)` : "";
 		const where = worktree ? ` and worktree ${worktree.realPath ?? worktree.path}${nestedNote}` : "";
 		if (apply) {
-			const branchLogFile = join(commonDir, "logs", ref);
-			let expectedBranchLogBuf = worktree?.reflogSnap ? worktree.reflogSnap.branchBuf : readReflogBuffer(branchLogFile);
+			let expectedBranchLogBuf = initialBranchLogBuf;
 			const liveDefault = resolveDefaultBranch(cwd);
 			if (!liveDefault || liveDefault !== defaultBranch) {
 				process.stderr.write("sweep-landed: origin's default branch changed or could not be re-verified; aborting deletion\n");
 				process.exit(1);
 			}
 			try {
+				if (!Buffer.isBuffer(expectedBranchLogBuf)) throw new Error("its branch reflog is missing");
 				if (worktree) {
 					const wtPath = worktree.realPath ?? realpathSync(worktree.path);
 					const applyCutoff = Date.now() / 1000 - IDLE_SECONDS;
@@ -796,10 +798,10 @@ function main() {
 					process.stderr.write("sweep-landed: origin's default branch changed or could not be re-verified; preserving ref and aborting deletion\n");
 					process.exit(1);
 				}
+				if (git(["worktree", "list", "--porcelain"]).split("\n").includes(`branch ${ref}`)) throw new Error("checked out in a worktree");
 				if (!reflogBuffersEqual(readReflogBuffer(branchLogFile), expectedBranchLogBuf)) {
 					throw new Error("its branch reflog changed before ref deletion");
 				}
-				if (git(["worktree", "list", "--porcelain"]).split("\n").includes(`branch ${ref}`)) throw new Error("checked out in a worktree");
 				git(["update-ref", "--no-deref", "-d", ref, tip]);
 			} catch (error) {
 				process.stdout.write(`failed  ${branch}${where}: ${String(error.stderr || error.message).trim().split("\n")[0]}\n`);
