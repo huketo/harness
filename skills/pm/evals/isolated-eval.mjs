@@ -113,15 +113,6 @@ export function parseCli(argv) {
 	};
 }
 
-export function iterationNumbers(suiteDir) {
-	if (!existsSync(suiteDir)) return [];
-	return readdirSync(suiteDir)
-		.map((n) => /^iteration-([1-9][0-9]*)$/.exec(n)?.[1])
-		.filter(Boolean)
-		.map(Number)
-		.sort((a, b) => a - b);
-}
-
 export function sortArms(arms) {
 	return [...arms].sort((a, b) => {
 		const pa = Object.hasOwn(ARM_PRIORITY, a) ? ARM_PRIORITY[a] : 3;
@@ -281,7 +272,8 @@ export async function runIsolated(opts, deps = {}) {
 
 	const outRoot = opts.outRoot ? resolve(cwd, opts.outRoot) : join(repoRoot, "var", "skill-eval");
 	const suiteDir = join(outRoot, suite.suite);
-	const iteration = opts.iteration ?? (iterationNumbers(suiteDir).at(-1) ?? 0) + 1;
+	if (!opts.iteration) throw new Error("--iteration is required (resume reuses that iteration's runs)");
+	const iteration = opts.iteration;
 	const iterDir = join(suiteDir, `iteration-${iteration}`);
 
 	const baseArgs = (selection) => {

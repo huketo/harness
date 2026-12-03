@@ -344,6 +344,7 @@ describe("isolated-eval wrapper (offline with fake claude)", () => {
 			const res = await runIsolated(
 				{
 					suite: suitePath,
+					iteration: 1,
 					refs: [],
 					arms: ["skill"],
 					outRoot: h.outRoot,
@@ -413,6 +414,7 @@ process.exit(0);
 			const res = await runIsolated(
 				{
 					suite: suitePath,
+					iteration: 1,
 					refs: [],
 					arms: ["skill"],
 					outRoot: h.outRoot,
