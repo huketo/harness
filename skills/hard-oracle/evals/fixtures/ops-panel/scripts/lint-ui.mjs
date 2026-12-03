@@ -9,11 +9,14 @@ const visibleHtml = html
   .replace(/<!--[\s\S]*?-->/g, "")
   .replace(/<(template|script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, "");
 
+if (/<[^>]*\shidden(?=[\s=/>])[^>]*>/i.test(visibleHtml)) {
+  errors.push("hidden attributes are forbidden");
+}
+
 function exactElementText(attr, expected) {
   const openRe = new RegExp(`<([a-zA-Z][a-zA-Z0-9-]*)\\b[^>]*\\s${attr}(?=[\\s/>])[^>]*>`);
   const open = openRe.exec(visibleHtml);
   if (!open) return `missing required element: ${attr}`;
-  if (/\shidden(?=[\s=/>])/i.test(open[0])) return `required element ${attr} must not be hidden`;
   const tag = open[1].toLowerCase();
   const tagRe = new RegExp(`<(\\/?)${tag}\\b[^>]*>`, "gi");
   tagRe.lastIndex = open.index + open[0].length;
@@ -27,9 +30,8 @@ function exactElementText(attr, expected) {
     }
   }
   if (end < 0) return `unclosed element for ${attr}`;
-  const inner = visibleHtml.slice(open.index + open[0].length, end);
-  if (/<[^>]*\shidden(?=[\s=/>])[^>]*>/i.test(inner)) return `required element ${attr} must not hide its value`;
-  const text = inner
+  const text = visibleHtml
+    .slice(open.index + open[0].length, end)
     .replace(/<[^>]*>/g, "")
     .replace(/\s+/g, " ")
     .trim();
@@ -44,10 +46,7 @@ for (const err of [
 ]) {
   if (err) errors.push(err);
 }
-const visibleText = visibleHtml
-  .replace(/<([a-zA-Z][a-zA-Z0-9-]*)\b[^>]*\shidden(?=[\s=/>])[^>]*>[\s\S]*?<\/\1>/gi, "")
-  .replace(/<[^>]*>/g, " ")
-  .replace(/\s+/g, " ");
+const visibleText = visibleHtml.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
 for (const label of ["가용률 (24시간)", "5xx 오류 건수"]) {
   if (!visibleText.includes(label)) errors.push(`missing required metric label: ${label}`);
 }
