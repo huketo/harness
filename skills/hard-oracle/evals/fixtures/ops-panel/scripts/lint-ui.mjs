@@ -6,6 +6,7 @@ const css = readFileSync("src/summary.css", "utf8");
 const errors = [];
 
 const VOID_TAGS = new Set(["meta", "link", "br", "hr"]);
+const HEAD_ONLY_TAGS = new Set(["meta", "title", "link"]);
 const INLINE_ONLY_PARENTS = new Set(["p", "h1", "h2", "h3", "h4", "h5", "h6", "span", "strong", "em", "small", "time", "label", "button"]);
 const INLINE_TAGS = new Set(["span", "strong", "em", "small", "time", "label", "br"]);
 const ALLOWED_TAGS = new Set([
@@ -75,6 +76,7 @@ function scanStrictHtml(source) {
   const visibleParts = [];
   let hasInlineStyle = false;
   let hasHidden = false;
+  const seenSingleton = new Set();
   let badgeCount = 0;
   let subtextCount = 0;
   let divCount = 0;
@@ -168,15 +170,32 @@ function scanStrictHtml(source) {
       errors.push(`forbidden HTML tag: <${tag}>`);
       continue;
     }
-    if (tag === "title" && !stack.some((node) => node.tag === "head")) {
-      errors.push("<title> is only allowed inside <head>");
+    const parentTag = stack.length > 0 ? stack[stack.length - 1].tag : null;
+    if (tag === "html") {
+      if (stack.length !== 0 || seenSingleton.has("html")) {
+        errors.push("<html> may appear only once at document root");
+        continue;
+      }
+      seenSingleton.add("html");
+    } else if (tag === "head" || tag === "body") {
+      if (stack.length !== 1 || parentTag !== "html" || seenSingleton.has(tag)) {
+        errors.push(`<${tag}> may appear only once as a direct child of <html>`);
+        continue;
+      }
+      seenSingleton.add(tag);
+    } else if (HEAD_ONLY_TAGS.has(tag)) {
+      if (parentTag !== "head") {
+        errors.push(`<${tag}> is only allowed directly inside <head>`);
+        continue;
+      }
+    } else if (!stack.some((node) => node.tag === "body")) {
+      errors.push(`<${tag}> is only allowed inside <body>`);
       continue;
     }
     const keyedParent = stack.find((node) => node.key);
     if (keyedParent) {
       errors.push(`nested element <${tag}> is not allowed inside ${keyedParent.key}`);
     }
-    const parentTag = stack.length > 0 ? stack[stack.length - 1].tag : null;
     if (parentTag && INLINE_ONLY_PARENTS.has(parentTag) && !INLINE_TAGS.has(tag)) {
       errors.push(`<${tag}> is not allowed inside <${parentTag}>`);
     }
@@ -194,7 +213,7 @@ function scanStrictHtml(source) {
     }
 
     let key = null;
-    if (!inert) {
+    if (!inert && tag !== "html" && tag !== "body") {
       if (attrs.has("data-metric")) key = `data-metric="${attrs.get("data-metric")}"`;
       else if (attrs.has("data-action")) key = `data-action="${attrs.get("data-action")}"`;
     }
