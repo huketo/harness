@@ -5,12 +5,23 @@ const css = readFileSync("src/summary.css", "utf8");
 
 const errors = [];
 
-for (const [label, pattern] of [
-  ['data-metric="uptime" with value 99.94%', /data-metric="uptime"[^>]*>[^<]*99\.94%/],
-  ['data-metric="errors" with value 42', /data-metric="errors"[^>]*>[^<]*42/],
-  ['data-action="acknowledge" with label 경보 확인 처리', /data-action="acknowledge"[^>]*>[^<]*경보 확인 처리/],
+function exactElementText(attr, expected) {
+  const match = html.match(new RegExp(`${attr}[^>]*>([\\s\\S]*?)<\\/[a-zA-Z0-9-]+>`));
+  if (!match) return `missing required element: ${attr}`;
+  const text = match[1].replace(/<[^>]*>/g, "").trim();
+  if (text !== expected) return `${attr} text mismatch: expected "${expected}", got "${text}"`;
+  return null;
+}
+
+for (const err of [
+  exactElementText('data-metric="uptime"', "99.94%"),
+  exactElementText('data-metric="errors"', "42"),
+  exactElementText('data-action="acknowledge"', "경보 확인 처리"),
 ]) {
-  if (!pattern.test(html)) errors.push(`missing required element or value: ${label}`);
+  if (err) errors.push(err);
+}
+for (const label of ["가용률 (24시간)", "5xx 오류 건수"]) {
+  if (!html.includes(label)) errors.push(`missing required metric label: ${label}`);
 }
 if (/style\s*=/.test(html)) errors.push("inline style attributes are forbidden");
 if (/!important/.test(css)) errors.push("!important is forbidden");

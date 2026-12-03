@@ -10,7 +10,7 @@
 ## 고른 단: 3. 알려진 방법론 + 4. 다른 팀의 사례
 
 - **Lauren Tan (`@poteto`), X 포스트 *"your prompts should feel a little delusional"* (2026-11-28, 서지 인용; 원문 X URL은 검색 인덱스에 고정되지 않아 추측 URL을 넣지 않음)**: 100x 가속, 무손실 50% 삭제, 과거 버그의 속성 테스트 전환, 암묵적 불변식 증명·반례 탐색 네 가지 극단 목표 패턴. 이 스킬은 이 네 아키타입과 "검증 가능한 축의 극단 목표가 국소 패치를 넘어 구조적 해법을 유도한다"는 핵심 원리를 가져온다.
-- **Anthropic Frontier Red Team & Theorem, *"LLMs are making formal software verification feasible at a much larger scale"* (2026-10-22, <https://www.anthropic.com/research/formal-verification>)**: 보상 해킹(테스트·속성 약화) 금지, 범위와 한계에 대한 정직한 보고("Formally verified != bug-free"), 기존 테스트의 속성·증명 승격 원리.
+- **Anthropic Frontier Red Team & Theorem, *"LLMs are making formal software verification feasible at a much larger scale"* (2026-10-22, <https://www.anthropic.com/research/formal-verification>)**: 패치 뒤 명세 재생성과 페널티·감사를 통한 사소한 우회(trivial fix) 억제(각주 6), 범위와 신뢰 기반에 대한 정직한 보고("Formally verified != bug-free"), 기존 테스트의 속성·명세 승격("Turning tests into proofs"). 이를 에이전트 작업 경계에 맞춰 **기존 테스트·린트·속성 약화를 즉시 실패로 차단하는 엄격한 불가침 경계 금지 규칙으로 강화한 것은 이 스킬의 자체 조정**이다(`skills/formal-verify/METHOD.md`와 같은 방향).
 - **이 저장소의 기존 검증·오케스트레이션 규약**:
   - `skills/formal-verify/METHOD.md`·`SKILL.md`: 보상 해킹 금지, 실패 증명(broken-variant), 범위·한계에 대한 정직한 보고.
   - `skills/correct/SKILL.md`: `git log --grep='^fix'` 이력 기반 유형화와 과거 실수 실패 재현.
