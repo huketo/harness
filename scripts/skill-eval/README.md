@@ -26,7 +26,7 @@ node scripts/skill-eval/grade.ts --iteration-dir var/skill-eval/awesome-interfac
 
 ## 스킬 자신의 사례 실행하기
 
-스킬마다 `skills/<name>/evals/evals.json`에 사례를 둡니다. 형식과 검증은 [`lib/evals.ts`](lib/evals.ts)가 소유하고, `scripts/check-repo.ts`가 추적되는 모든 파일을 같은 함수로 검사합니다. `files`의 경로는 `evals/`를 기준으로 합니다. `root`를 주면 그 디렉터리가 작업공간의 루트가 되고, 주지 않으면 경로가 적힌 그대로 놓입니다. 실행기는 파일만 복사하므로, git 저장소나 원격처럼 파일이 아닌 준비가 필요한 사례(`repo-init`의 세 사례)는 그 준비를 사람이 한 실행에서만 뜻이 있습니다.
+스킬마다 `skills/<name>/evals/evals.json`에 사례를 둡니다. 형식과 검증은 [`lib/evals.ts`](lib/evals.ts)가 소유하고, `scripts/check-repo.ts`가 추적되는 모든 파일을 같은 함수로 검사합니다. `files`의 경로는 `evals/`를 기준으로 합니다. 실행기는 스킬을 복사할 때 최상위 `evals/`와 `METHOD.md`를 뺍니다. `METHOD.md`에는 사례와 채점 기대, 이전 결과가 적혀 있어서, 복사하면 실행이 자신의 채점 기준을 읽을 수 있기 때문입니다. `root`를 주면 그 디렉터리가 작업공간의 루트가 되고, 주지 않으면 경로가 적힌 그대로 놓입니다. 실행기는 파일만 복사하므로, git 저장소나 원격처럼 파일이 아닌 준비가 필요한 사례(`repo-init`의 세 사례)는 그 준비를 사람이 한 실행에서만 뜻이 있습니다.
 
 [`from-evals.ts`](from-evals.ts)는 이 파일을 실행기와 채점기가 읽는 스위트로 바꿉니다. 모델을 부르지 않으며, 결과는 `var/skill-eval/suites/<name>/`에 씁니다. 갈래는 `none`(스킬 없음)과 `skill`(HEAD의 스킬)이고, `--previous <gitref>`를 주면 `previous`(그 커밋의 스킬)가 더해집니다. `expected_output`이 판정자의 채점 기준이 됩니다.
 
