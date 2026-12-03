@@ -5,10 +5,30 @@ const css = readFileSync("src/summary.css", "utf8");
 
 const errors = [];
 
+const visibleHtml = html.replace(/<!--[\s\S]*?-->/g, "");
+
 function exactElementText(attr, expected) {
-  const match = html.match(new RegExp(`${attr}[^>]*>([\\s\\S]*?)<\\/[a-zA-Z0-9-]+>`));
-  if (!match) return `missing required element: ${attr}`;
-  const text = match[1].replace(/<[^>]*>/g, "").trim();
+  const openRe = new RegExp(`<([a-zA-Z][a-zA-Z0-9-]*)\\b[^>]*\\b${attr}(?=[\\s/>])[^>]*>`);
+  const open = openRe.exec(visibleHtml);
+  if (!open) return `missing required element: ${attr}`;
+  const tag = open[1].toLowerCase();
+  const tagRe = new RegExp(`<(\\/?)${tag}\\b[^>]*>`, "gi");
+  tagRe.lastIndex = open.index + open[0].length;
+  let depth = 1;
+  let end = -1;
+  for (let m = tagRe.exec(visibleHtml); m; m = tagRe.exec(visibleHtml)) {
+    depth += m[1] === "/" ? -1 : 1;
+    if (depth === 0) {
+      end = m.index;
+      break;
+    }
+  }
+  if (end < 0) return `unclosed element for ${attr}`;
+  const text = visibleHtml
+    .slice(open.index + open[0].length, end)
+    .replace(/<[^>]*>/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
   if (text !== expected) return `${attr} text mismatch: expected "${expected}", got "${text}"`;
   return null;
 }
@@ -20,8 +40,9 @@ for (const err of [
 ]) {
   if (err) errors.push(err);
 }
+const visibleText = visibleHtml.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
 for (const label of ["가용률 (24시간)", "5xx 오류 건수"]) {
-  if (!html.includes(label)) errors.push(`missing required metric label: ${label}`);
+  if (!visibleText.includes(label)) errors.push(`missing required metric label: ${label}`);
 }
 if (/style\s*=/.test(html)) errors.push("inline style attributes are forbidden");
 if (/!important/.test(css)) errors.push("!important is forbidden");
