@@ -218,65 +218,145 @@ test("any argument other than --apply is refused", () => {
 	assert.equal(sweep(clone, "--apply", "--apply").status, 2);
 });
 
-test("T3-renamed unmoved reviewer branch cut from an unmerged/pre-squash commit is swept after 24h idle while non-T3 branches stay", () => {
+test("T3-owned unmoved reviewer worktree on an unmerged/pre-squash commit is swept after 24h idle while non-T3, orphan, fresh, and worktree-less branches stay", () => {
 	const twoDaysAgo = `@${Math.floor(Date.now() / 1000) - 2 * 86400} +0000`;
 	const oldEnv = { ...env, GIT_COMMITTER_DATE: twoDaysAgo };
-	// Cut from `unfinished` (not on main, not in merged PRs), renamed from an 8-hex T3 temp branch.
-	const t3Dir = join(root, "wt", "review-pre-squash");
-	execFileSync("git", ["worktree", "add", "-q", "-b", "t3/a1b2c3d4", t3Dir, "unfinished"], { cwd: clone, env: oldEnv });
-	execFileSync("git", ["branch", "-m", "t3/a1b2c3d4", "review-pre-squash"], { cwd: clone, env: oldEnv });
-	// Also a fresh (<24h) T3-renamed branch on `unfinished` must be kept.
-	const freshT3Dir = join(root, "wt", "review-fresh-t3");
-	git(clone, "worktree", "add", "-q", "-b", "t3/deadbeef", freshT3Dir, "unfinished");
-	git(clone, "branch", "-m", "t3/deadbeef", "review-fresh-t3");
+	const makeT3 = (id8, branch, start, useOldEnv) => {
+		const dir = join(root, "wt", `${id8}-0123456789abcdef`);
+		const runEnv = useOldEnv ? oldEnv : env;
+		execFileSync("git", ["worktree", "add", "-q", "-b", id8, dir, start], { cwd: clone, env: runEnv });
+		execFileSync("git", ["branch", "-m", id8, branch], { cwd: clone, env: runEnv });
+		execFileSync("git", ["config", "--local", `branch.${branch}.t3-merge-base`, start], { cwd: clone, env: runEnv });
+		return dir;
+	};
+	// Real 24h+ idle T3 worktree cut from unmerged `unfinished` -> swept.
+	const t3Dir = makeT3("a1b2c3d4", "review-pre-squash", "unfinished", true);
+	// Fresh (<24h) T3 worktree on `unfinished` -> kept.
+	makeT3("b2c3d4e5", "review-fresh-t3", "unfinished", false);
+	// S5: manual rename from 8-hex `deadbeef` -> `manual-rename` without T3 directory/config -> kept.
+	const manualDir = join(root, "wt", "manual-rename");
+	execFileSync("git", ["worktree", "add", "-q", "-b", "deadbeef", manualDir, "unfinished"], { cwd: clone, env: oldEnv });
+	execFileSync("git", ["branch", "-m", "deadbeef", "manual-rename"], { cwd: clone, env: oldEnv });
+	// S8: unlanded T3-renamed branch with NO registered worktree (no HEAD reflog) -> kept.
+	execFileSync("git", ["branch", "t3/c3d4e5f6", "unfinished"], { cwd: clone, env: oldEnv });
+	execFileSync("git", ["branch", "-m", "t3/c3d4e5f6", "review-no-wt"], { cwd: clone, env: oldEnv });
+	execFileSync("git", ["config", "--local", "branch.review-no-wt.t3-merge-base", "unfinished"], { cwd: clone, env: oldEnv });
+	// S8: fresh (<24h) T3 reviewer cut from a squash-merged PR head (`landed === true`) -> kept until 24h idle.
+	const sqSrc = join(root, "wt", "sq-src");
+	git(clone, "worktree", "add", "-q", "-b", "sq-src", sqSrc, "main");
+	const sqCommit = commit(sqSrc, "sq-s8");
+	git(clone, "merge", "-q", "--squash", sqCommit);
+	git(clone, "commit", "-q", "-m", "squash s8");
+	git(clone, "push", "-q", "origin", "main");
+	const freshSqDir = makeT3("d4e5f601", "review-fresh-squashed", sqCommit, false);
+	// S4: orphan branch whose first reflog entry is `commit (initial)` -> kept.
+	const orphanDir = join(root, "wt", "e5f60102-0123456789abcdef");
+	execFileSync("git", ["worktree", "add", "-q", "--orphan", "-b", "e5f60102", orphanDir], { cwd: clone, env: oldEnv });
+	writeFileSync(join(orphanDir, "orphan.txt"), "only-commit");
+	execFileSync("git", ["add", "-A"], { cwd: orphanDir, env: oldEnv });
+	execFileSync("git", ["commit", "-q", "-m", "orphan initial"], { cwd: orphanDir, env: oldEnv });
+	execFileSync("git", ["branch", "-m", "e5f60102", "review-orphan"], { cwd: clone, env: oldEnv });
+	execFileSync("git", ["config", "--local", "branch.review-orphan.t3-merge-base", "main"], { cwd: clone, env: oldEnv });
 
-	writeFileSync(join(root, "bin", "gh"), `#!/bin/sh\necho '[]'\n`);
+	writeFileSync(join(root, "bin", "gh"), `#!/bin/sh\necho '${JSON.stringify([{ number: 99, headRefOid: sqCommit, baseRefName: "main" }])}'\n`);
 	const res = sweep(clone, "--apply");
 	assert.equal(res.status, 0, res.stdout + res.stderr);
 	assert.equal(branches().includes("review-pre-squash"), false, res.stdout);
 	assert.equal(existsSync(t3Dir), false);
+	assert.equal(branches().includes("sq-src"), false, "squashed source branch with commits is swept");
 	assert.equal(branches().includes("review-fresh-t3"), true, res.stdout);
+	assert.equal(branches().includes("manual-rename"), true, "manual rename from 8-hex must stay");
+	assert.equal(branches().includes("review-no-wt"), true, "unlanded branch without worktree/HEAD reflog must stay");
+	assert.equal(branches().includes("review-fresh-squashed"), true, "fresh T3 reviewer on squash-merged PR head must wait 24h");
+	assert.equal(existsSync(freshSqDir), true);
+	assert.equal(branches().includes("review-orphan"), true, "orphan branch with initial commit must stay");
 	assert.equal(branches().includes("on-release"), true, "non-T3 manual branch must stay");
 	assert.equal(branches().includes("unfinished"), true, "real unmerged work must stay");
 });
 
-test("nested child worktrees inside a parent worktree are removed inside-out when clean and block removal when dirty", () => {
+test("nested child worktrees are scanned recursively in postorder, require T3 proof/clean index, and block when dirty or deep repo appears", () => {
 	const childOrigin = join(root, "child-origin.git");
 	const childRepo = join(root, "child-repo");
-	git(root, "init", "-q", "--bare", "-b", "main", childOrigin);
-	git(root, "init", "-q", childRepo);
-	git(childRepo, "remote", "add", "origin", childOrigin);
-	commit(childRepo, "child-base");
-	git(childRepo, "push", "-q", "-u", "origin", "main");
+	const grandOrigin = join(root, "grand-origin.git");
+	const grandRepo = join(root, "grand-repo");
+	for (const [bare, repoDir, file] of [
+		[childOrigin, childRepo, "child-base"],
+		[grandOrigin, grandRepo, "grand-base"],
+	]) {
+		git(root, "init", "-q", "--bare", "-b", "main", bare);
+		git(root, "init", "-q", repoDir);
+		git(repoDir, "remote", "add", "origin", bare);
+		commit(repoDir, file);
+		git(repoDir, "push", "-q", "-u", "origin", "main");
+	}
 
 	const twoDaysAgo = `@${Math.floor(Date.now() / 1000) - 2 * 86400} +0000`;
 	const oldEnv = { ...env, GIT_COMMITTER_DATE: twoDaysAgo };
-	// Parent ignores sub-child/ just like a mani multi-repo workspace ignores its child repos.
-	writeFileSync(join(clone, ".git/info/exclude"), "sub-child/\n");
-	const parentDir = join(root, "wt", "nested-parent");
-	execFileSync("git", ["worktree", "add", "-q", "-b", "nested-parent", parentDir, "main"], { cwd: clone, env: oldEnv });
+	const id8 = "f1e2d3c4";
+	// Parent ignores sub-child/ and deps/ just like a mani workspace ignores child repos and caches.
+	writeFileSync(join(clone, ".git/info/exclude"), "sub-child/\ndeps/\n");
+	writeFileSync(join(childRepo, ".git/info/exclude"), "grand-child/\n");
+	const parentDir = join(root, "wt", `${id8}-fedcba9876543210`);
+	execFileSync("git", ["worktree", "add", "-q", "-b", id8, parentDir, "main"], { cwd: clone, env: oldEnv });
+	execFileSync("git", ["branch", "-m", id8, "nested-parent"], { cwd: clone, env: oldEnv });
+	execFileSync("git", ["config", "--local", "branch.nested-parent.t3-merge-base", "main"], { cwd: clone, env: oldEnv });
+
+	// Nested child and grandchild T3 worktrees.
 	const nestedChildDir = join(parentDir, "sub-child");
-	execFileSync("git", ["worktree", "add", "-q", "-b", "nested-parent", nestedChildDir, "main"], { cwd: childRepo, env: oldEnv });
+	execFileSync("git", ["worktree", "add", "-q", "-b", id8, nestedChildDir, "main"], { cwd: childRepo, env: oldEnv });
+	execFileSync("git", ["branch", "-m", id8, "nested-parent"], { cwd: childRepo, env: oldEnv });
+	execFileSync("git", ["config", "--local", "branch.nested-parent.t3-merge-base", "main"], { cwd: childRepo, env: oldEnv });
+	const nestedGrandDir = join(nestedChildDir, "grand-child");
+	execFileSync("git", ["worktree", "add", "-q", "-b", id8, nestedGrandDir, "main"], { cwd: grandRepo, env: oldEnv });
+	execFileSync("git", ["branch", "-m", id8, "nested-parent"], { cwd: grandRepo, env: oldEnv });
+	execFileSync("git", ["config", "--local", "branch.nested-parent.t3-merge-base", "main"], { cwd: grandRepo, env: oldEnv });
 
-	// Dirty nested child blocks parent deletion.
-	writeFileSync(join(nestedChildDir, "wip.txt"), "unsaved");
-	const blocked = sweep(clone, "--apply");
-	assert.equal(blocked.status, 0, blocked.stdout + blocked.stderr);
+	writeFileSync(join(root, "bin", "gh"), `#!/bin/sh\necho '[]'\n`);
+
+	// S2: deep ignored independent repo under deps/cache/child blocks parent deletion.
+	const deepRepo = join(parentDir, "deps", "cache", "child");
+	mkdirSync(deepRepo, { recursive: true });
+	git(deepRepo, "init", "-q");
+	const blockedDeep = sweep(clone, "--apply");
+	assert.equal(blockedDeep.status, 0, blockedDeep.stdout + blockedDeep.stderr);
 	assert.equal(branches().includes("nested-parent"), true);
-	assert.match(blocked.stdout, /nested worktree \(sub-child\) has modified or untracked files/);
+	assert.match(blockedDeep.stdout, /contains a nested git repository \(deps\/cache\/child\)/);
+	rmSync(join(parentDir, "deps"), { recursive: true, force: true });
 
-	// Once clean, sweeping parent removes nested child inside-out with zero prunable entries.
-	rmSync(join(nestedChildDir, "wip.txt"));
+	// S10: assume-unchanged modified file in nested child blocks parent deletion.
+	git(nestedChildDir, "update-index", "--assume-unchanged", "child-base");
+	writeFileSync(join(nestedChildDir, "child-base"), "hidden-edit");
+	const blockedFlag = sweep(clone, "--apply");
+	assert.equal(blockedFlag.status, 0, blockedFlag.stdout + blockedFlag.stderr);
+	assert.equal(branches().includes("nested-parent"), true);
+	assert.match(blockedFlag.stdout, /index flags suppressing change detection/);
+	git(nestedChildDir, "update-index", "--no-assume-unchanged", "child-base");
+	git(nestedChildDir, "checkout", "--", "child-base");
+
+	// S7: ignored nested repo created DURING remote I/O (`gh`) blocks parent deletion.
+	const lateRepo = join(parentDir, "deps", "late-repo");
+	writeFileSync(join(root, "bin", "gh"), `#!/bin/sh\nmkdir -p "${lateRepo}" && git -C "${lateRepo}" init -q\necho '[]'\n`);
+	const blockedLate = sweep(clone, "--apply");
+	assert.equal(blockedLate.status, 0, blockedLate.stdout + blockedLate.stderr);
+	assert.equal(branches().includes("nested-parent"), true);
+	assert.equal(existsSync(lateRepo), true);
+	assert.match(blockedLate.stdout, /contains a nested git repository \(deps\/late-repo\)/);
+	rmSync(join(parentDir, "deps"), { recursive: true, force: true });
+	writeFileSync(join(root, "bin", "gh"), `#!/bin/sh\necho '[]'\n`);
+
+	// Once clean, sweeping parent removes grandchild -> child -> parent in postorder with zero prunable entries.
 	const swept = sweep(clone, "--apply");
 	assert.equal(swept.status, 0, swept.stdout + swept.stderr);
 	assert.equal(branches().includes("nested-parent"), false, swept.stdout);
 	assert.equal(existsSync(parentDir), false);
 	assert.equal(git(childRepo, "branch", "--list", "nested-parent"), "");
+	assert.equal(git(grandRepo, "branch", "--list", "nested-parent"), "");
 	assert.doesNotMatch(git(childRepo, "worktree", "list", "--porcelain"), /prunable/);
+	assert.doesNotMatch(git(grandRepo, "worktree", "list", "--porcelain"), /prunable/);
 	writeFileSync(join(clone, ".git/info/exclude"), "");
 });
 
-test("GitLab repositories query glab for squash-merged MRs and fail closed when glab fails", () => {
+test("GitLab repositories query glab with strict merged-state validation and fail closed on malformed or failed responses", () => {
 	const glRoot = mkdtempSync(join(tmpdir(), "sweep-gitlab-"));
 	try {
 		const glBin = join(glRoot, "bin");
@@ -304,6 +384,14 @@ test("GitLab repositories query glab for squash-merged MRs and fail closed when 
 		execFileSync("git", ["commit", "-q", "-m", "squash gl feat"], { cwd: glClone, env: glEnv });
 		execFileSync("git", ["push", "-q", "origin", "main"], { cwd: glClone, env: glEnv });
 
+		// Unmerged open MR branch that must never be deleted by an opened/malformed glab response.
+		const openWt = join(glRoot, "wt-open");
+		execFileSync("git", ["worktree", "add", "-q", "-b", "feat/gl-open", openWt, "main"], { cwd: glClone, env: glEnv });
+		writeFileSync(join(openWt, "o"), "o");
+		execFileSync("git", ["add", "-A"], { cwd: openWt, env: glEnv });
+		execFileSync("git", ["commit", "-q", "-m", "gl open"], { cwd: openWt, env: glEnv });
+		const openHead = execFileSync("git", ["rev-parse", "HEAD"], { cwd: openWt, encoding: "utf8", env: glEnv }).trim();
+
 		// When glab fails, squashed branch stays (fail-closed).
 		writeFileSync(join(glBin, "glab"), "#!/bin/sh\nexit 1\n");
 		chmodSync(join(glBin, "glab"), 0o755);
@@ -312,12 +400,40 @@ test("GitLab repositories query glab for squash-merged MRs and fail closed when 
 		assert.match(failRes.stdout, /could not be read from GitLab/);
 		assert.equal(execFileSync("git", ["branch", "--list", "feat/gl-squash"], { cwd: glClone, encoding: "utf8", env: glEnv }).trim() !== "", true);
 
-		// When glab returns merged MR list, squashed branch and its worktree are deleted.
-		writeFileSync(join(glBin, "glab"), `#!/bin/sh\necho '${JSON.stringify([{ iid: 42, sha: mrHead, target_branch: "main" }])}'\n`);
+		// S9: open MR, missing state, invalid iid, or invalid sha must NOT be accepted as merge evidence.
+		writeFileSync(
+			join(glBin, "glab"),
+			`#!/bin/sh\necho '${JSON.stringify([
+				{ iid: 43, state: "opened", sha: openHead, target_branch: "main" },
+				{ iid: 44, sha: openHead, target_branch: "main" },
+				{ iid: -1, state: "merged", sha: openHead, target_branch: "main" },
+				{ iid: 45, state: "merged", sha: "not-a-sha", target_branch: "main" },
+			])}'\n`,
+		);
+		const badRes = spawnSync(process.execPath, [SCRIPT, "--apply"], { cwd: glClone, encoding: "utf8", env: glEnv });
+		assert.equal(badRes.status, 0, badRes.stderr);
+		assert.equal(execFileSync("git", ["branch", "--list", "feat/gl-open"], { cwd: glClone, encoding: "utf8", env: glEnv }).trim() !== "", true);
+		assert.equal(existsSync(openWt), true);
+
+		// S9: non-object entry fails closed as unreadable.
+		writeFileSync(join(glBin, "glab"), `#!/bin/sh\necho '[null]'\n`);
+		const nullRes = spawnSync(process.execPath, [SCRIPT, "--apply"], { cwd: glClone, encoding: "utf8", env: glEnv });
+		assert.equal(nullRes.status, 0, nullRes.stderr);
+		assert.match(nullRes.stdout, /could not be read from GitLab/);
+
+		// Valid merged MR entry deletes only the squash-merged branch while open MR stays.
+		writeFileSync(
+			join(glBin, "glab"),
+			`#!/bin/sh\necho '${JSON.stringify([
+				{ iid: 42, state: "merged", sha: mrHead, target_branch: "main" },
+				{ iid: 43, state: "opened", sha: openHead, target_branch: "main" },
+			])}'\n`,
+		);
 		const okRes = spawnSync(process.execPath, [SCRIPT, "--apply"], { cwd: glClone, encoding: "utf8", env: glEnv });
 		assert.equal(okRes.status, 0, okRes.stderr);
 		assert.equal(execFileSync("git", ["branch", "--list", "feat/gl-squash"], { cwd: glClone, encoding: "utf8", env: glEnv }).trim(), "");
 		assert.equal(existsSync(mrWt), false);
+		assert.equal(execFileSync("git", ["branch", "--list", "feat/gl-open"], { cwd: glClone, encoding: "utf8", env: glEnv }).trim() !== "", true);
 	} finally {
 		rmSync(glRoot, { recursive: true, force: true });
 	}
