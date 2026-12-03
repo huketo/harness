@@ -129,7 +129,8 @@ function scanHtml(source) {
     const attrs = parseAttrs(sepIdx < 0 ? "" : body.slice(sepIdx));
     if (!ALLOWED_TAGS.has(tag)) forbiddenTags.add(tag);
 
-    if (!selfClosing && RAWTEXT_TAGS.has(tag)) {
+    // HTML5 rawtext/rcdata elements never self-close on `/>`; scan to matching `</tag>`.
+    if (RAWTEXT_TAGS.has(tag)) {
       const closeRe = new RegExp(`</${tag}(?=[\\s/>])[^>]*>`, "i");
       const rest = source.slice(i);
       const m = closeRe.exec(rest);
@@ -154,7 +155,8 @@ function scanHtml(source) {
       else if (attrs.has("data-action")) key = `data-action="${attrs.get("data-action")}"`;
     }
 
-    if (!selfClosing && !VOID_TAGS.has(tag)) {
+    // Only HTML void tags are self-closing; non-void HTML elements stay open until closed.
+    if (!VOID_TAGS.has(tag)) {
       stack.push({ tag, inert, key, text: [] });
     } else if (key && !found.has(key)) {
       found.set(key, "");
