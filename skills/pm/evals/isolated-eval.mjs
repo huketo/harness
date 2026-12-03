@@ -2,7 +2,7 @@
 /**
  * Isolated per-run wrapper around the unchanged `scripts/skill-eval/run.ts`.
  *
- * Runs each (case, arm) pair sequentially (in case order, `previous` before
+ * Runs each (case, arm) pair sequentially with `--runs 1` (in case order, `previous` before
  * `skill` per case), giving every invocation a fresh private opaque
  * `XDG_RUNTIME_DIR` (mode 0700, no case or arm label). After a successful run,
  * regular files under `hstack/pm/` are staged into a temp dir and atomically
@@ -285,7 +285,7 @@ export async function runIsolated(opts, deps = {}) {
 	const iterDir = join(suiteDir, `iteration-${iteration}`);
 
 	const baseArgs = (selection) => {
-		const args = ["--suite", suiteFile, "--iteration", String(iteration), ...selection];
+		const args = ["--suite", suiteFile, "--iteration", String(iteration), "--runs", "1", ...selection];
 		if (opts.outRoot) args.push("--out-root", outRoot);
 		if (opts.model) args.push("--model", opts.model);
 		if (opts.effort) args.push("--effort", opts.effort);

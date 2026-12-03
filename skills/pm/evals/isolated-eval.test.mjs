@@ -445,7 +445,7 @@ process.exit(0);
 				`import { appendFileSync } from "node:fs";
 const args = process.argv.slice(2);
 if (args.includes("--dry-run")) process.exit(0);
-appendFileSync(${JSON.stringify(startLog)}, args[args.indexOf("--case") + 1] + " " + args[args.indexOf("--arm") + 1] + "\\n");
+appendFileSync(${JSON.stringify(startLog)}, args[args.indexOf("--case") + 1] + " " + args[args.indexOf("--arm") + 1] + " runs=" + args[args.indexOf("--runs") + 1] + "\\n");
 setTimeout(() => process.exit(0), 10000);
 `,
 			);
@@ -464,7 +464,7 @@ process.exit(await main(${JSON.stringify(["--suite", suitePath, "--iteration", "
 			child.kill("SIGINT");
 			const code = await exited;
 			assert.equal(code, 130);
-			assert.deepEqual(readFileSync(startLog, "utf8").split("\n").filter(Boolean), ["slow-case previous"]);
+			assert.deepEqual(readFileSync(startLog, "utf8").split("\n").filter(Boolean), ["slow-case previous runs=1"]);
 		} finally {
 			h.cleanup();
 		}
