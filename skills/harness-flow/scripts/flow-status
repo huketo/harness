@@ -52,7 +52,7 @@ if [ -n "$verify" ]; then row verify verify-skill present "$verify"; else row ve
 formal=$(globfirst '.agents/skills/formal-*/SKILL.md' || globfirst '.claude/skills/formal-*/SKILL.md' || true)
 [ -z "$formal" ] && formal=$(git ls-files '*.tla' 2>/dev/null | head -n 1 || true)
 [ -z "$formal" ] && formal=$(git grep -lE '"fast-check"|hypothesis' -- ':(glob)**/package.json' ':(glob)**/pyproject.toml' ':(glob)**/requirements*.txt' 2>/dev/null | head -n 1 || true)
-[ -z "$formal" ] && formal=$(git grep -lE '(^|[^[:alnum:]_])(proptest|kani)([^[:alnum:]_]|$)' -- ':(glob)**/Cargo.toml' 2>/dev/null | head -n 1 || true)
+[ -z "$formal" ] && formal=$(git grep -lE '^[[:space:]]*((proptest|kani([_-]verifier)?)([[:space:]]*=|\.)|\[[^]#]*\.(proptest|kani([_-]verifier)?)(\]|\.|[[:space:]]))' -- ':(glob)**/Cargo.toml' 2>/dev/null | head -n 1 || true)
 if [ -n "$formal" ]; then row verify properties present "$formal"; else row verify properties none "used only where examples cannot reach"; fi
 
 # The rule table is the first Markdown table under `## Rules and enforcement`, and it counts only when its header is

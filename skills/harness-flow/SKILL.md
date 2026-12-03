@@ -47,7 +47,8 @@ disable-model-invocation: true
 | 앱의 기능·진입 경로·실행 명령이 바뀌었다 | `/verify-init`의 "지도를 맞춘다" 절 |
 | 용어나 되돌리기 어려운 결정이 정해졌다 | `domain-modeling` |
 | 변경을 MR·PR 전에 다른 모델 계열로 독립 리뷰한다 | `review-loop` (되돌리기 비용이 큰 설계 교차 검토는 `council`) |
-| MR·PR을 올리거나 파이프라인·리뷰를 끝까지 지켜본다 | `file-mr` → `babysit-mr` |
+| MR·PR을 올린다 | `file-mr`(증거 절) |
+| 열린 MR·PR의 파이프라인과 리뷰를 끝까지 지켜본다 | `babysit-mr` |
 | 사람이 지켜보지 않는 동안 끝내야 한다 | `/full-send`(머지까지) 또는 `/full-stop`(머지 직전까지) |
 | 새 스킬을 만들거나 기존 스킬 절차를 고친다 | `make-skill` |
 
