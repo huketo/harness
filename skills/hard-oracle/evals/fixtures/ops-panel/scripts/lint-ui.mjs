@@ -177,12 +177,18 @@ function scanStrictHtml(source) {
         continue;
       }
       seenSingleton.add("html");
-    } else if (tag === "head" || tag === "body") {
-      if (stack.length !== 1 || parentTag !== "html" || seenSingleton.has(tag)) {
-        errors.push(`<${tag}> may appear only once as a direct child of <html>`);
+    } else if (tag === "head") {
+      if (stack.length !== 1 || parentTag !== "html" || seenSingleton.has("head") || seenSingleton.has("body")) {
+        errors.push("<head> must appear once directly inside <html> before <body>");
         continue;
       }
-      seenSingleton.add(tag);
+      seenSingleton.add("head");
+    } else if (tag === "body") {
+      if (stack.length !== 1 || parentTag !== "html" || seenSingleton.has("body") || !seenSingleton.has("head")) {
+        errors.push("<body> must appear once directly inside <html> after <head>");
+        continue;
+      }
+      seenSingleton.add("body");
     } else if (HEAD_ONLY_TAGS.has(tag)) {
       if (parentTag !== "head") {
         errors.push(`<${tag}> is only allowed directly inside <head>`);
@@ -212,6 +218,10 @@ function scanStrictHtml(source) {
       if (tag === "div") divCount++;
     }
 
+    if ((tag === "html" || tag === "head" || tag === "body") && (attrs.has("data-metric") || attrs.has("data-action"))) {
+      errors.push(`data-metric/data-action attributes are forbidden on <${tag}>`);
+    }
+
     let key = null;
     if (!inert && tag !== "html" && tag !== "body") {
       if (attrs.has("data-metric")) key = `data-metric="${attrs.get("data-metric")}"`;
@@ -225,6 +235,9 @@ function scanStrictHtml(source) {
     }
   }
 
+  if (!seenSingleton.has("html") || !seenSingleton.has("head") || !seenSingleton.has("body")) {
+    errors.push("document must contain <html>, <head>, and <body>");
+  }
   if (stack.length > 0) {
     errors.push(`unclosed HTML tag(s): ${stack.map((n) => `<${n.tag}>`).join(", ")}`);
   }
