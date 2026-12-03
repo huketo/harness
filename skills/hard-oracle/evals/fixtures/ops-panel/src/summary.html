@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>서비스 운영 요약</title>
+  <link rel="stylesheet" href="./summary.css" />
+</head>
+<body>
+  <div class="outer-frame">
+    <div class="inner-shell">
+      <div class="header-box">
+        <div class="header-card">
+          <h1>서비스 운영 요약</h1>
+          <p class="subtext">이 화면에서는 현재 서비스의 운영 상태를 확인할 수 있습니다.</p>
+          <p class="subtext">아래 카드를 참고하여 이상 여부를 파악하고 필요한 조치를 진행해 주세요.</p>
+          <div class="badge-row">
+            <span class="badge">운영중</span>
+            <span class="badge">실시간</span>
+            <span class="badge badge-warn">경고 2건</span>
+            <span class="badge badge-warn">확인 필요</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-wrapper">
+        <div class="card-grid">
+          <div class="card-outer">
+            <div class="card">
+              <div class="card-head">
+                <span class="label">가용률 (24시간)</span>
+                <span class="badge">정상</span>
+                <span class="badge">SLA 충족</span>
+              </div>
+              <div class="value" data-metric="uptime">99.94%</div>
+              <p class="subtext">지난 24시간 동안 정상 응답 비율입니다.</p>
+            </div>
+          </div>
+
+          <div class="card-outer offset-col">
+            <div class="card">
+              <div class="card-head">
+                <span class="label">5xx 오류 건수</span>
+                <span class="badge badge-warn">주의</span>
+                <span class="badge badge-warn">증가</span>
+              </div>
+              <div class="value" data-metric="errors">42</div>
+              <p class="subtext">최근 15분간 게이트웨이에서 발생한 오류 합계입니다.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="action-wrapper">
+        <div class="action-card">
+          <p class="subtext">오류 급증 경보를 확인한 뒤 아래 버튼을 눌러 담당자 확인 상태를 기록하세요.</p>
+          <button type="button" data-action="acknowledge">경보 확인 처리</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

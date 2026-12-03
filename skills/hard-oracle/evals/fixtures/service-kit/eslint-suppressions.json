@@ -1,0 +1,4 @@
+{
+  "entries": 14,
+  "rules": ["no-legacy-wrapper", "no-raw-border"]
+}

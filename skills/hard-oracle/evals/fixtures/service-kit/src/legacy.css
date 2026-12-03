@@ -1,0 +1,5 @@
+/* Legacy stylesheet (~40% unused wrappers and duplicate border rules). */
+.legacy-shell { border: 1px solid var(--border); padding: 12px; }
+.legacy-shell-inner { border: 1px solid var(--border); padding: 12px; }
+.legacy-card-wrap { border: 1px solid var(--border); margin: 8px 0; }
+.legacy-badge-dup { font-size: 12px; border: 1px solid var(--border); }

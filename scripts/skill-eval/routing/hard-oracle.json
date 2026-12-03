@@ -1,0 +1,81 @@
+{
+	"suite": "hard-oracle-description-routing",
+	"version": 1,
+	"skills": {
+		"hard-oracle": {
+			"should_fire": [
+				"이 화면을 수단과 방법을 가리지 말고 어워드 수상 수준으로 전면 개편해 줘.",
+				"src/calc.mjs의 동작을 깨지 않으면서 코드 절반(50%) 이상을 삭제해 줘.",
+				"이 파이프라인을 100배 이상 빠르게 만들 수 있도록 기준선과 안전핀을 갖춘 실행 계획을 세워 줘.",
+				"최근 60일간 고친 버그 커밋들을 전부 속성 테스트로 승격하고 fix~1 실패로 증명하는 캠페인을 돌려 줘.",
+				"docs/brief.md 위임 브리프의 주관적 목표와 린트 완화 문구를 반증 가능한 오라클과 안전핀으로 다듬어 줘."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "src/messages.mjs의 오타 하나만 고쳐 줘.",
+					"goes_to": "none"
+				},
+				{
+					"prompt": "결제 실패 시 재시도 횟수를 3회로 제한하는 단위 테스트를 추가하고 구현해 줘.",
+					"goes_to": "tdd"
+				},
+				{
+					"prompt": "상태 기계 전이에서 경쟁 상태로 이중 완료가 일어날 수 있는지 TLA+로 모델 검사하고 재실행할 수 있게 남겨 줘.",
+					"goes_to": "formal-verify"
+				},
+				{
+					"prompt": "에이전트가 같은 import 규칙을 세 번째 어겼어. 다시는 못 어기게 린트나 구조로 막아 줘.",
+					"goes_to": "correct"
+				},
+				{
+					"prompt": "이 로그인 화면의 모바일 반응형 레이아웃과 접근성 대비를 점검하고 다듬어 줘.",
+					"goes_to": "awesome-interface"
+				}
+			]
+		},
+		"formal-verify": {
+			"should_fire": [
+				"상태 기계 전이에서 경쟁 상태로 이중 완료가 일어날 수 있는지 TLA+로 모델 검사하고 재실행할 수 있게 남겨 줘."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "이 화면을 수단과 방법을 가리지 말고 어워드 수상 수준으로 전면 개편해 줘.",
+					"goes_to": "hard-oracle"
+				}
+			]
+		},
+		"tdd": {
+			"should_fire": [
+				"결제 실패 시 재시도 횟수를 3회로 제한하는 단위 테스트를 추가하고 구현해 줘."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "src/calc.mjs의 동작을 깨지 않으면서 코드 절반(50%) 이상을 삭제해 줘.",
+					"goes_to": "hard-oracle"
+				}
+			]
+		},
+		"correct": {
+			"should_fire": [
+				"에이전트가 같은 import 규칙을 세 번째 어겼어. 다시는 못 어기게 린트나 구조로 막아 줘."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "docs/brief.md 위임 브리프의 주관적 목표와 린트 완화 문구를 반증 가능한 오라클과 안전핀으로 다듬어 줘.",
+					"goes_to": "hard-oracle"
+				}
+			]
+		},
+		"awesome-interface": {
+			"should_fire": [
+				"이 로그인 화면의 모바일 반응형 레이아웃과 접근성 대비를 점검하고 다듬어 줘."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "이 화면을 수단과 방법을 가리지 말고 어워드 수상 수준으로 전면 개편해 줘.",
+					"goes_to": "hard-oracle"
+				}
+			]
+		}
+	}
+}

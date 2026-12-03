@@ -1,0 +1,9 @@
+{
+  "name": "service-kit",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node scripts/check.mjs",
+    "bench": "node scripts/bench.mjs"
+  }
+}
