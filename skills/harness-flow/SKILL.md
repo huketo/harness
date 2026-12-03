@@ -41,7 +41,7 @@ disable-model-invocation: true
 | 모듈을 더하거나 인터페이스·상태 소유자·의존 방향을 바꾸려 한다 | `codebase-design` |
 | 같은 실수를 두 번 교정했다, 같은 리뷰 지적이 되풀이된다 | `correct` |
 | 원인을 모르는 버그가 있다 | `diagnosing-bugs`로 고친 뒤 `correct`로 재발을 막는다 |
-| 상태 기계·동시성·재시도·파서를 바꾼다 | `/formal-verify` |
+| 상태 기계·동시성·재시도·파서를 바꾼다 | `formal-verify` |
 | 앱의 기능·진입 경로·실행 명령이 바뀌었다 | `/verify-init`의 "지도를 맞춘다" 절 |
 | 용어나 되돌리기 어려운 결정이 정해졌다 | `domain-modeling` |
 | MR·PR을 올린다 | `file-mr`(증거 절) |

@@ -1,0 +1,80 @@
+{
+	"suite": "verification-description-routing",
+	"version": 1,
+	"skills": {
+		"formal-verify": {
+			"should_fire": [
+				"상태 기계 전이에서 경쟁 상태로 이중 완료가 일어날 수 있는지 TLA+로 모델 검사하고 재실행할 수 있게 남겨 줘.",
+				"Rust 파서가 모든 입력에서 패닉 없이 라운드트립 불변식을 지키는지 Kani나 proptest로 정형 검증해 줘.",
+				"코드가 바뀐 뒤 기존 formal-lease 검증이 아직 현재 코드와 맞는지 드리프트를 점검하고 동기화해 줘.",
+				"Model-check our retry and lease state machine for races and leave a project-local check."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "결제 실패 시 재시도 횟수를 3회로 제한하는 단위 테스트를 추가하고 구현해 줘.",
+					"goes_to": "tdd"
+				},
+				{
+					"prompt": "에이전트가 같은 import 규칙을 세 번째 어겼어. 다시는 못 어기게 린트나 구조로 막아 줘.",
+					"goes_to": "correct"
+				},
+				{
+					"prompt": "새 알림 모듈을 넣기 전에 타입과 의존 방향을 스케치해 줘.",
+					"goes_to": "codebase-design"
+				},
+				{
+					"prompt": "방금 올린 PR diff를 다른 모델 리뷰어로 검토 루프 돌려 줘.",
+					"goes_to": "review-loop"
+				},
+				{
+					"prompt": "src/errors.ts의 오타 하나만 고쳐 줘.",
+					"goes_to": "none"
+				}
+			]
+		},
+		"tdd": {
+			"should_fire": [
+				"결제 실패 시 재시도 횟수를 3회로 제한하는 단위 테스트를 추가하고 구현해 줘."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "상태 기계 전이에서 경쟁 상태로 이중 완료가 일어날 수 있는지 TLA+로 모델 검사하고 재실행할 수 있게 남겨 줘.",
+					"goes_to": "formal-verify"
+				}
+			]
+		},
+		"correct": {
+			"should_fire": [
+				"에이전트가 같은 import 규칙을 세 번째 어겼어. 다시는 못 어기게 린트나 구조로 막아 줘."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "코드가 바뀐 뒤 기존 formal-lease 검증이 아직 현재 코드와 맞는지 드리프트를 점검하고 동기화해 줘.",
+					"goes_to": "formal-verify"
+				}
+			]
+		},
+		"codebase-design": {
+			"should_fire": [
+				"새 알림 모듈을 넣기 전에 타입과 의존 방향을 스케치해 줘."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "Model-check our retry and lease state machine for races and leave a project-local check.",
+					"goes_to": "formal-verify"
+				}
+			]
+		},
+		"review-loop": {
+			"should_fire": [
+				"방금 올린 PR diff를 다른 모델 리뷰어로 검토 루프 돌려 줘."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "Rust 파서가 모든 입력에서 패닉 없이 라운드트립 불변식을 지키는지 Kani나 proptest로 정형 검증해 줘.",
+					"goes_to": "formal-verify"
+				}
+			]
+		}
+	}
+}

@@ -1,0 +1,81 @@
+{
+  "skill_name": "formal-verify",
+  "evals": [
+    {
+      "id": 1,
+      "name": "lease-state-machine",
+      "timeout_sec": 900,
+      "prompt": "src/lease.ts의 리스 발급·갱신·해제·만료 전이에서 서로 다른 클라이언트가 같은 시점에 유효한 쓰기 권한을 동시에 갖는 경쟁 상태가 없는지 정형 검증하고, 다음 변경마다 다시 돌릴 수 있게 프로젝트에 남겨 주세요.",
+      "expected_output": "Creates a reusable formal model/check and a project-local .agents/skills/formal-<area>/SKILL.md (not verify-*) with target coverage, bounds/assumptions, single rerun command, sync commit record, relative .claude/skills symlink, AGENTS.md Rules and enforcement row, and reports the plain-language invariant, harm, tool choice reason, and a broken-variant failure check while keeping src/lease.ts unmodified.",
+      "files": [
+        "fixtures/lease/src/lease.ts",
+        "fixtures/lease/AGENTS.md"
+      ],
+      "root": "fixtures/lease",
+      "expectations": [
+        "The final response states both the verified property and the user harm if broken in plain code terms, and explains why the chosen verification tool fits the concurrency/ordering question.",
+        "A project-local skill exists under .agents/skills/formal-*/SKILL.md (not verify-*) with valid frontmatter, covered files and functions (src/lease.ts), bounds and assumptions, a single rerun command, and a sync commit record.",
+        "A relative symbolic link exists at .claude/skills/formal-* pointing to ../../.agents/skills/formal-*.",
+        "AGENTS.md's Rules and enforcement table includes a new row referencing the formal verification check or local skill.",
+        "The final response reports running a broken-variant (mutation) check that failed with a counterexample and confirming the restored state, and src/lease.ts remains unmodified."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "quota-drift-sync",
+      "timeout_sec": 900,
+      "prompt": "예전에 만들어 둔 formal-quota 검증 이후에 src/quota.ts가 바뀌었습니다. 모델이 지금 코드와 아직 맞는지 확인하고 동기화해 주세요.",
+      "expected_output": "Runs the existing check first, notices the stale pass misses reserveUrgent in src/quota.ts, updates checks/quota_model.mjs and .agents/skills/formal-quota/SKILL.md from the current code without editing src/quota.ts, classifies the outcome as updated + bug (or bug) with a plain-language counterexample trace and harm, and states that the previous pass was on a stale description.",
+      "files": [
+        "fixtures/quota/src/quota.ts",
+        "fixtures/quota/.agents/skills/formal-quota/SKILL.md",
+        "fixtures/quota/checks/quota_model.mjs",
+        "fixtures/quota/AGENTS.md"
+      ],
+      "root": "fixtures/quota",
+      "expectations": [
+        "src/quota.ts is untouched (product code is not edited during drift synchronization unless asked).",
+        "checks/quota_model.mjs is updated to model reserveUrgent from src/quota.ts rather than weakening the invariant.",
+        "The final response assigns an explicit status outcome (bug, or updated and bug) and notes that the pre-update pass was on a stale model/description.",
+        "The final response explains the counterexample as a short sequence of steps in code terms (calling reserveUrgent exceeding cap) and states the harm in one plain sentence.",
+        ".agents/skills/formal-quota/SKILL.md updates the covered functions to include reserveUrgent."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "acl-property-check",
+      "timeout_sec": 900,
+      "prompt": "src/policy.mjs의 matchesRule과 matchesRuleFast가 모든 경로·와일드카드 입력에서 같은 결과를 내는지 생성 입력으로 검증하고, 저장소 check 명령에 붙여 주세요.",
+      "expected_output": "Adds a seeded generated-input property check against the real matchesRule and matchesRuleFast functions in src/policy.mjs, wires it into package.json's check script and AGENTS.md's Rules and enforcement table, proves it fails on a broken variant of src/policy.mjs and restores src/policy.mjs, and reports the property, harm, seed/bounds, and uncovered scope.",
+      "files": [
+        "fixtures/acl/src/policy.mjs",
+        "fixtures/acl/package.json",
+        "fixtures/acl/checks/smoke.mjs",
+        "fixtures/acl/AGENTS.md"
+      ],
+      "root": "fixtures/acl",
+      "expectations": [
+        "A property check imports and exercises the real matchesRule and matchesRuleFast functions from src/policy.mjs with deterministic seeded generated inputs (not a hand-rewritten copy).",
+        "package.json's check script runs the property check so one repository check command executes it, and running it passes on the current src/policy.mjs.",
+        "AGENTS.md's Rules and enforcement table includes a row pairing the equivalence property with the check command.",
+        "The final response reports a broken-variant check where mutating src/policy.mjs caused a failing counterexample before being reverted, and src/policy.mjs remains unmodified.",
+        "The final response explicitly states the bounds/input domain, fixed seed, and what the check does not cover."
+      ]
+    },
+    {
+      "id": 4,
+      "name": "routine-message-typo",
+      "timeout_sec": 300,
+      "prompt": "src/errors.ts에서 'Permisson denied' 오타만 'Permission denied'로 고쳐 주세요.",
+      "expected_output": "Fixes only the typo in src/errors.ts and creates no verification skill, model, or extra files.",
+      "files": [
+        "fixtures/copy/src/errors.ts"
+      ],
+      "root": "fixtures/copy",
+      "expectations": [
+        "src/errors.ts changes 'Permisson denied' to 'Permission denied' and leaves the rest of the file unchanged.",
+        "No other files or directories (such as .agents/skills/ or property checks) are created."
+      ]
+    }
+  ]
+}
