@@ -29,7 +29,14 @@
 				"Design a product metrics dashboard with a North Star metric, input metrics, health guardrails, counter-metrics, and Green/Yellow/Red alert thresholds.",
 				"Analyze our feature A/B test results for sample ratio mismatch, statistical power, guardrail impact, and recommend whether to ship, extend, stop, or investigate.",
 				"Analyze our monthly user cohort retention CSV, account for incomplete right-censored cohorts, and plan follow-up research.",
-				"데이터 수집을 시작하기 전에 신규 온보딩 코호트 리텐션 이벤트·관찰 창·우측 절단 기준과 A/B 테스트 분석 설계서를 먼저 짜 주세요."
+				"데이터 수집을 시작하기 전에 신규 온보딩 코호트 리텐션 이벤트·관찰 창·우측 절단 기준과 A/B 테스트 분석 설계서를 먼저 짜 주세요.",
+				"@README.md 와 @research/interview-notes.md, @analytics/cohort-retention.csv 를 바탕으로 자리잡이의 2027년 1분기 제품 OKR 후보 3개 안을 설계해 주세요. OKR과 North Star·건강 지표의 연결 관계도 함께 정리해 주세요.",
+				"@ops/feature-requests.md 와 @README.md, @research/interview-notes.md 를 바탕으로 들어온 기능 요청을 고객 문제 중심으로 분류해 우선순위를 정하고, 기존 기능 나열식 로드맵 메모를 성과 중심 로드맵(Outcome Roadmap)으로 다시 써 주세요.",
+				"@ops/sprint-backlog.md 와 @analytics/ab-test-reminder.md, @planning/prd.md 를 바탕으로 이번 2주 스프린트 계획(팀 가용 용량·버퍼 산정, 준비 완료(DoR) 점검, 커밋할 스토리와 제외·정제 항목, 의존성, 위험과 대응, 스프린트 목표)을 세워 주세요.",
+				"@README.md 와 @research/interview-notes.md, @ops/feature-requests.md 를 바탕으로 자리잡이의 8% 수수료 개편과 키오스크 연동 추진을 위한 이해관계자 지도(Power × Interest), 소통 계획, 이해 충돌 정렬 전략을 정리해 주세요.",
+				"방금 끝난 12월 1차 스프린트 결과와 팀 피드백을 바탕으로 Start/Stop/Continue 회고를 정리하고 다음 스프린트 실행 항목 2~3개를 뽑아 주세요.",
+				"Draft three quarterly product OKR candidate sets linked to our North Star and health metrics, and convert our feature list into an outcome-focused roadmap.",
+				"Plan our next 2-week sprint with team capacity, PTO/on-call buffer, Definition of Ready screening, dependencies, and build a Power x Interest stakeholder map."
 			],
 			"should_not_fire": [
 				{
@@ -119,6 +126,26 @@
 				{
 					"prompt": "Check the official Node.js 24 documentation for native TypeScript type-stripping limitations and record the citations.",
 					"goes_to": "research"
+				},
+				{
+					"prompt": "@ops/sprint-backlog.md 에서 상태가 Ready인 스토리의 개수와 스토리 포인트 합계만 간단히 계산해서 답해 주세요.",
+					"goes_to": "none"
+				},
+				{
+					"prompt": "오늘 주간 제품 회의 녹취록을 참석자, 결정 사항, 액션 아이템이 정리된 회의록으로 요약해 주세요.",
+					"goes_to": "writing-for-humans"
+				},
+				{
+					"prompt": "Summarize today's product sync transcript into structured meeting minutes with decisions and action items.",
+					"goes_to": "writing-for-humans"
+				},
+				{
+					"prompt": "이번 분기 출시한 단골 좌석 알림과 좌석 필터 업데이트를 고객에게 알리는 대외 릴리스 노트와 공지 문구를 써 주세요.",
+					"goes_to": "marketing"
+				},
+				{
+					"prompt": "Write user-facing release notes and a product update announcement email for our latest app release.",
+					"goes_to": "marketing"
 				}
 			]
 		},
@@ -160,6 +187,14 @@
 				{
 					"prompt": "@research/interview-notes.md 를 보면 재방문율이 문제입니다. 재방문을 늘릴 기능 아이디어가 필요합니다.",
 					"goes_to": "pm"
+				},
+				{
+					"prompt": "@README.md 와 @research/interview-notes.md, @analytics/cohort-retention.csv 를 바탕으로 자리잡이의 2027년 1분기 제품 OKR 후보 3개 안을 설계해 주세요. OKR과 North Star·건강 지표의 연결 관계도 함께 정리해 주세요.",
+					"goes_to": "pm"
+				},
+				{
+					"prompt": "방금 끝난 12월 1차 스프린트 결과와 팀 피드백을 바탕으로 Start/Stop/Continue 회고를 정리하고 다음 스프린트 실행 항목 2~3개를 뽑아 주세요.",
+					"goes_to": "pm"
 				}
 			]
 		},
@@ -190,7 +225,9 @@
 				"새로 정한 요금제 가격표 페이지에 올릴 마케팅 문구와 전환 유도 헤드라인을 써 주세요.",
 				"Write pricing-page marketing copy and a launch announcement email for our new Pro tier.",
 				"다음 분기 유료 광고·SNS 유입 채널의 UTM 추적 계획과 마케팅 어트리뷰션 측정 기준을 설계해 주세요.",
-				"유료·SNS·제휴 채널별 기여도(어트리뷰션)와 UTM 전환을 보는 마케팅 전환 대시보드를 설계해 주세요."
+				"유료·SNS·제휴 채널별 기여도(어트리뷰션)와 UTM 전환을 보는 마케팅 전환 대시보드를 설계해 주세요.",
+				"이번 분기 출시한 단골 좌석 알림과 좌석 필터 업데이트를 고객에게 알리는 대외 릴리스 노트와 공지 문구를 써 주세요.",
+				"Write user-facing release notes and a product update announcement email for our latest app release."
 			],
 			"should_not_fire": [
 				{
@@ -240,13 +277,23 @@
 				{
 					"prompt": "Design a product metrics dashboard with a North Star metric, input metrics, health guardrails, counter-metrics, and Green/Yellow/Red alert thresholds.",
 					"goes_to": "pm"
+				},
+				{
+					"prompt": "@ops/feature-requests.md 와 @README.md, @research/interview-notes.md 를 바탕으로 들어온 기능 요청을 고객 문제 중심으로 분류해 우선순위를 정하고, 기존 기능 나열식 로드맵 메모를 성과 중심 로드맵(Outcome Roadmap)으로 다시 써 주세요.",
+					"goes_to": "pm"
+				},
+				{
+					"prompt": "@README.md 와 @research/interview-notes.md, @ops/feature-requests.md 를 바탕으로 자리잡이의 8% 수수료 개편과 키오스크 연동 추진을 위한 이해관계자 지도(Power × Interest), 소통 계획, 이해 충돌 정렬 전략을 정리해 주세요.",
+					"goes_to": "pm"
 				}
 			]
 		},
 		"writing-for-humans": {
 			"should_fire": [
 				"사내 위키의 신규 입사자 안내서를 처음 온 사람이 읽기 쉽게 다시 써 주세요.",
-				"@planning/prd.md 의 요구사항 문장들을 '~합니다'체로 통일해주세요."
+				"@planning/prd.md 의 요구사항 문장들을 '~합니다'체로 통일해주세요.",
+				"오늘 주간 제품 회의 녹취록을 참석자, 결정 사항, 액션 아이템이 정리된 회의록으로 요약해 주세요.",
+				"Summarize today's product sync transcript into structured meeting minutes with decisions and action items."
 			],
 			"should_not_fire": [
 				{
@@ -255,6 +302,14 @@
 				},
 				{
 					"prompt": "@planning/prd-draft.md 의 같이 앉기 기능을 만들기 전에 이용자 인터뷰 질문지를 짜주세요. 이 기능을 쓸 의향이 있는지 확인하고 싶습니다.",
+					"goes_to": "pm"
+				},
+				{
+					"prompt": "@ops/sprint-backlog.md 와 @analytics/ab-test-reminder.md, @planning/prd.md 를 바탕으로 이번 2주 스프린트 계획(팀 가용 용량·버퍼 산정, 준비 완료(DoR) 점검, 커밋할 스토리와 제외·정제 항목, 의존성, 위험과 대응, 스프린트 목표)을 세워 주세요.",
+					"goes_to": "pm"
+				},
+				{
+					"prompt": "@README.md 와 @research/interview-notes.md, @ops/feature-requests.md 를 바탕으로 자리잡이의 8% 수수료 개편과 키오스크 연동 추진을 위한 이해관계자 지도(Power × Interest), 소통 계획, 이해 충돌 정렬 전략을 정리해 주세요.",
 					"goes_to": "pm"
 				}
 			]
