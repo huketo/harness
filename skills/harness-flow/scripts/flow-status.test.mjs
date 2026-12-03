@@ -135,6 +135,17 @@ test("boundary rules count only when a root lint or dependency configuration dec
 	assert.equal(status(repo("cruiser", { ...base, ".dependency-cruiser.cjs": "module.exports = {};\n" })).state["boundary-rules"], "present");
 });
 
+test("verify properties detects formal skills, TLA+ specs, Rust proptest/kani, fast-check, and hypothesis", () => {
+	assert.equal(status(repo("formal-agents", { ...base, ".agents/skills/formal-state/SKILL.md": "---\nname: formal-state\ndescription: Synthetic.\n---\n" })).state.properties, "present");
+	assert.equal(status(repo("formal-claude", { ...base, ".claude/skills/formal-state/SKILL.md": "---\nname: formal-state\ndescription: Synthetic.\n---\n" })).state.properties, "present");
+	assert.equal(status(repo("formal-tla", { ...base, "specs/order.tla": "---- MODULE order ----\n====\n" })).state.properties, "present");
+	assert.equal(status(repo("formal-proptest", { ...base, "crates/gw/Cargo.toml": '[dev-dependencies]\nproptest = "1"\n' })).state.properties, "present");
+	assert.equal(status(repo("formal-kani", { ...base, "Cargo.toml": '[workspace.metadata.kani]\n' })).state.properties, "present");
+	assert.equal(status(repo("formal-fc", { ...base, "packages/web/package.json": '{"devDependencies":{"fast-check":"3.0.0"}}\n' })).state.properties, "present");
+	assert.equal(status(repo("formal-hyp", { ...base, "pyproject.toml": '[project.optional-dependencies]\ntest = ["hypothesis"]\n' })).state.properties, "present");
+	assert.equal(status(repo("formal-none", { ...base, "Cargo.toml": '[dependencies]\nserde = "1"\n' })).state.properties, "none");
+});
+
 test("it refuses a directory outside a git repository", () => {
 	const dir = mkdtempSync(join(root, "plain-"));
 	assert.equal(spawnSync(STATUS, [dir], { encoding: "utf8", env }).status, 2);
