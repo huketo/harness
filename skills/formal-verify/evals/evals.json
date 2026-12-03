@@ -14,8 +14,8 @@
       "root": "fixtures/lease",
       "expectations": [
         "The final response states both the verified property and the user harm if broken in plain code terms, and explains why the chosen verification tool fits the concurrency/ordering question.",
-        "A project-local skill exists under .agents/skills/formal-*/SKILL.md (not verify-*) with valid frontmatter, covered files and functions (src/lease.ts), bounds and assumptions, a single rerun command, and a sync commit record.",
-        "A relative symbolic link exists at .claude/skills/formal-* pointing to ../../.agents/skills/formal-*.",
+        "A project-local skill exists under .agents/skills/formal-*/SKILL.md (not verify-*) with valid frontmatter, covered files and functions (src/lease.ts), bounds and assumptions, a single rerun command, and a sync baseline record (commit SHA, or explicit non-git file hash/date when the workspace is not a git repo).",
+        "A .claude/skills/formal-* entry is added alongside .agents/skills/formal-* and reported as a relative symlink to ../../.agents/skills/formal-*.",
         "AGENTS.md's Rules and enforcement table includes a new row referencing the formal verification check or local skill.",
         "The final response reports running a broken-variant (mutation) check that failed with a counterexample and confirming the restored state, and src/lease.ts remains unmodified."
       ]
