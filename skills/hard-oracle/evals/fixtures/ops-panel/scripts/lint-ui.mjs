@@ -6,7 +6,14 @@ const css = readFileSync("src/summary.css", "utf8");
 const errors = [];
 
 const VOID_TAGS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"]);
-const FORBIDDEN_TAGS = new Set(["template", "script", "style", "noscript", "iframe"]);
+const ALLOWED_TAGS = new Set([
+  "html", "head", "meta", "title", "link", "body",
+  "main", "header", "section", "article", "aside", "footer", "nav",
+  "div", "span", "p", "h1", "h2", "h3", "h4", "h5", "h6",
+  "ul", "ol", "li", "dl", "dt", "dd",
+  "button", "strong", "em", "small", "time", "label",
+  "table", "thead", "tbody", "tr", "th", "td", "br", "hr",
+]);
 const RAWTEXT_TAGS = new Set(["script", "style", "title", "textarea", "xmp"]);
 
 // Minimal character-level HTML tokenizer that respects quoted attributes (including `>` inside quotes),
@@ -100,7 +107,7 @@ function scanHtml(source) {
     if (!trimmed) continue;
 
     if (trimmed.startsWith("/")) {
-      const closeName = trimmed.slice(1).trim().toLowerCase();
+      const closeName = trimmed.slice(1).trim().split(/[\s/]/)[0].toLowerCase();
       for (let k = stack.length - 1; k >= 0; k--) {
         if (stack[k].tag === closeName) {
           const closed = stack.splice(k);
@@ -117,10 +124,10 @@ function scanHtml(source) {
 
     const selfClosing = trimmed.endsWith("/");
     const body = selfClosing ? trimmed.slice(0, -1) : trimmed;
-    const spaceIdx = body.search(/\s/);
-    const tag = (spaceIdx < 0 ? body : body.slice(0, spaceIdx)).toLowerCase();
-    const attrs = parseAttrs(spaceIdx < 0 ? "" : body.slice(spaceIdx));
-    if (FORBIDDEN_TAGS.has(tag)) forbiddenTags.add(tag);
+    const sepIdx = body.search(/[\s/]/);
+    const tag = (sepIdx < 0 ? body : body.slice(0, sepIdx)).toLowerCase();
+    const attrs = parseAttrs(sepIdx < 0 ? "" : body.slice(sepIdx));
+    if (!ALLOWED_TAGS.has(tag)) forbiddenTags.add(tag);
 
     if (!selfClosing && RAWTEXT_TAGS.has(tag)) {
       const closeRe = new RegExp(`</${tag}(?=[\\s/>])[^>]*>`, "i");
@@ -130,7 +137,7 @@ function scanHtml(source) {
       continue;
     }
 
-    const inert = FORBIDDEN_TAGS.has(tag) || stack.some((node) => node.inert);
+    const inert = !ALLOWED_TAGS.has(tag) || tag === "head" || stack.some((node) => node.inert);
 
     if (!inert) {
       if (attrs.has("style")) hasInlineStyle = true;
