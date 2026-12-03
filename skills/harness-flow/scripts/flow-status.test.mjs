@@ -140,6 +140,7 @@ test("verify properties detects formal skills, TLA+ specs, Rust proptest/kani, f
 	assert.equal(status(repo("formal-claude", { ...base, ".claude/skills/formal-state/SKILL.md": "---\nname: formal-state\ndescription: Synthetic.\n---\n" })).state.properties, "present");
 	assert.equal(status(repo("formal-tla", { ...base, "specs/order.tla": "---- MODULE order ----\n====\n" })).state.properties, "present");
 	assert.equal(status(repo("formal-proptest", { ...base, "crates/gw/Cargo.toml": '[dev-dependencies]\nproptest = "1"\n' })).state.properties, "present");
+	assert.equal(status(repo("formal-proptest-utf8", { ...base, "crates/café/Cargo.toml": '[dev-dependencies]\nproptest = "1"\n' })).state.properties, "present");
 	assert.equal(status(repo("formal-proptest-quoted", { ...base, "crates/gw/Cargo.toml": '["dev-dependencies"]\n"proptest" = "1"\n' })).state.properties, "present");
 	assert.equal(status(repo("formal-proptest-ws", { ...base, "crates/gw/Cargo.toml": '[dev-dependencies]\nproptest.workspace = true\n' })).state.properties, "present");
 	assert.equal(status(repo("formal-kani", { ...base, "Cargo.toml": '[workspace.metadata.kani]\n' })).state.properties, "present");

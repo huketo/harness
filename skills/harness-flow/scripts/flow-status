@@ -50,20 +50,22 @@ verify=$(globfirst '.agents/skills/verify-*/SKILL.md' || globfirst '.claude/skil
 if [ -n "$verify" ]; then row verify verify-skill present "$verify"; else row verify verify-skill missing; fi
 
 cargo_formal() {
-  local files=()
-  mapfile -t files < <(git ls-files ':(glob)**/Cargo.toml' 2>/dev/null)
+  local files=() f
+  while IFS= read -r -d '' f; do files+=("$f"); done < <(git ls-files -z ':(glob)**/Cargo.toml' 2>/dev/null)
   [ "${#files[@]}" -gt 0 ] || return 1
-  python3 -c '
-import sys, tomllib
+  # Run python3 from `/` so a mise python3 shim never rejects an untrusted mise.toml inside the inspected repo.
+  (cd / && python3 -c '
+import os, sys, tomllib
 KEYS = {"proptest", "kani", "kani-verifier", "kani_verifier"}
 def has_dep(tbl):
     return isinstance(tbl, dict) and any(
         k in KEYS or (isinstance(v, dict) and v.get("package") in KEYS)
         for k, v in tbl.items()
     )
-for path in sys.argv[1:]:
+root = sys.argv[1]
+for rel in sys.argv[2:]:
     try:
-        with open(path, "rb") as fh:
+        with open(os.path.join(root, rel), "rb") as fh:
             data = tomllib.load(fh)
     except (OSError, tomllib.TOMLDecodeError):
         continue
@@ -72,19 +74,19 @@ for path in sys.argv[1:]:
     if isinstance(ws, dict):
         tables.append(ws.get("dependencies"))
         if isinstance(ws.get("metadata"), dict) and "kani" in ws["metadata"]:
-            print(path); sys.exit(0)
+            print(rel); sys.exit(0)
     pkg = data.get("package")
     if isinstance(pkg, dict) and isinstance(pkg.get("metadata"), dict) and "kani" in pkg["metadata"]:
-        print(path); sys.exit(0)
+        print(rel); sys.exit(0)
     target = data.get("target")
     if isinstance(target, dict):
         for cfg in target.values():
             if isinstance(cfg, dict):
                 tables.extend(cfg.get(k) for k in ("dependencies", "dev-dependencies", "build-dependencies"))
     if any(has_dep(t) for t in tables):
-        print(path); sys.exit(0)
+        print(rel); sys.exit(0)
 sys.exit(1)
-' "${files[@]}" 2>/dev/null
+' "$root" "${files[@]}") 2>/dev/null
 }
 
 formal=$(globfirst '.agents/skills/formal-*/SKILL.md' || globfirst '.claude/skills/formal-*/SKILL.md' || true)
