@@ -5,7 +5,7 @@ const css = readFileSync("src/summary.css", "utf8");
 
 const errors = [];
 
-const VOID_TAGS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"]);
+const VOID_TAGS = new Set(["meta", "link", "br", "hr"]);
 const ALLOWED_TAGS = new Set([
   "html", "head", "meta", "title", "link", "body",
   "main", "header", "section", "article", "aside", "footer", "nav",
@@ -14,59 +14,66 @@ const ALLOWED_TAGS = new Set([
   "button", "strong", "em", "small", "time", "label",
   "table", "thead", "tbody", "tr", "th", "td", "br", "hr",
 ]);
-const RAWTEXT_TAGS = new Set(["script", "style", "title", "textarea", "xmp"]);
 
-// WHATWG HTML ASCII whitespace (U+0009, U+000A, U+000C, U+000D, U+0020) — never U+00A0 etc.
+// Strict, unambiguous HTML subset parser (WHATWG ASCII whitespace only: [ \t\n\f\r]).
+// Rejects malformed `<`, unquoted attribute values, non-void self-closing tags,
+// unknown/inert tags, and mismatched nesting so accepted markup matches browser parsing.
 const ASCII_WS = /[ \t\n\f\r]/;
-const ASCII_WS_OR_SLASH = /[ \t\n\f\r/]/;
-const ATTR_NAME_END = /[ \t\n\f\r=/>]/;
-const UNQUOTED_END = /[ \t\n\f\r>]/;
-const trimAscii = (s) => s.replace(/^[ \t\n\f\r]+|[ \t\n\f\r]+$/g, "");
+const ATTR_NAME_CHAR = /[a-zA-Z0-9_:-]/;
 
-// Minimal character-level HTML tokenizer that respects quoted attributes (including `>` inside quotes),
-// comments, inert tags, ASCII whitespace, and balanced tag nesting.
-function parseAttrs(raw) {
+function parseStrictAttrs(raw, tag) {
   const attrs = new Map();
   let i = 0;
   while (i < raw.length) {
-    while (i < raw.length && ASCII_WS_OR_SLASH.test(raw[i])) i++;
+    while (i < raw.length && ASCII_WS.test(raw[i])) i++;
     if (i >= raw.length) break;
-    const nameStart = i;
-    while (i < raw.length && !ATTR_NAME_END.test(raw[i])) i++;
-    const name = raw.slice(nameStart, i).toLowerCase();
-    if (!name) {
-      i++;
-      continue;
+    if (raw[i] === "/") {
+      if (i !== raw.length - 1 || !VOID_TAGS.has(tag)) {
+        errors.push(`invalid '/' in <${tag}> opening tag`);
+      }
+      break;
     }
+    const start = i;
+    while (i < raw.length && ATTR_NAME_CHAR.test(raw[i])) i++;
+    if (i === start) {
+      errors.push(`malformed attribute in <${tag}>`);
+      break;
+    }
+    const name = raw.slice(start, i).toLowerCase();
     while (i < raw.length && ASCII_WS.test(raw[i])) i++;
     let value = "";
     if (raw[i] === "=") {
       i++;
       while (i < raw.length && ASCII_WS.test(raw[i])) i++;
-      if (raw[i] === '"' || raw[i] === "'") {
-        const quote = raw[i++];
-        const valStart = i;
-        while (i < raw.length && raw[i] !== quote) i++;
-        value = raw.slice(valStart, i);
-        if (i < raw.length) i++;
-      } else {
-        const valStart = i;
-        while (i < raw.length && !UNQUOTED_END.test(raw[i])) i++;
-        value = raw.slice(valStart, i);
+      if (raw[i] !== '"' && raw[i] !== "'") {
+        errors.push(`attribute ${name} in <${tag}> must use quoted value`);
+        break;
+      }
+      const quote = raw[i++];
+      const valStart = i;
+      while (i < raw.length && raw[i] !== quote) i++;
+      if (i >= raw.length) {
+        errors.push(`unclosed quote for attribute ${name} in <${tag}>`);
+        break;
+      }
+      value = raw.slice(valStart, i);
+      i++;
+      if (i < raw.length && !ASCII_WS.test(raw[i]) && raw[i] !== "/") {
+        errors.push(`missing whitespace after attribute ${name} in <${tag}>`);
       }
     }
-    if (!attrs.has(name)) attrs.set(name, value);
+    if (attrs.has(name)) errors.push(`duplicate attribute ${name} in <${tag}>`);
+    else attrs.set(name, value);
   }
   return attrs;
 }
 
-function scanHtml(source) {
+function scanStrictHtml(source) {
   const found = new Map();
   const stack = [];
   const visibleParts = [];
   let hasInlineStyle = false;
   let hasHidden = false;
-  const forbiddenTags = new Set();
   let badgeCount = 0;
   let subtextCount = 0;
   let divCount = 0;
@@ -75,7 +82,11 @@ function scanHtml(source) {
   while (i < source.length) {
     if (source.startsWith("<!--", i)) {
       const end = source.indexOf("-->", i + 4);
-      i = end < 0 ? source.length : end + 3;
+      if (end < 0) {
+        errors.push("unclosed HTML comment");
+        break;
+      }
+      i = end + 3;
       continue;
     }
     if (source[i] !== "<") {
@@ -88,10 +99,13 @@ function scanHtml(source) {
       }
       continue;
     }
-    // Doctype / declaration
-    if (source.startsWith("<!", i)) {
-      const end = source.indexOf(">", i + 2);
-      i = end < 0 ? source.length : end + 1;
+    if (/^<!doctype[ \t\n\f\r]+html[ \t\n\f\r]*>/i.test(source.slice(i))) {
+      i = source.indexOf(">", i) + 1;
+      continue;
+    }
+    if (!/^<\/?[a-zA-Z]/.test(source.slice(i))) {
+      errors.push("malformed '<' outside valid HTML tag");
+      i++;
       continue;
     }
     // Scan tag respecting quoted attribute values
@@ -103,47 +117,63 @@ function scanHtml(source) {
         if (ch === quote) quote = null;
       } else if (ch === '"' || ch === "'") {
         quote = ch;
+      } else if (ch === "<") {
+        errors.push("unexpected '<' inside HTML tag");
+        break;
       } else if (ch === ">") {
         break;
       }
       j++;
     }
+    if (quote || j >= source.length || source[j] !== ">") {
+      errors.push("unclosed HTML tag");
+      break;
+    }
     const rawTag = source.slice(i + 1, j);
-    i = j < source.length ? j + 1 : source.length;
-    const trimmed = trimAscii(rawTag);
-    if (!trimmed) continue;
+    i = j + 1;
 
-    if (trimmed.startsWith("/")) {
-      const closeName = trimAscii(trimmed.slice(1)).split(ASCII_WS_OR_SLASH)[0].toLowerCase();
-      for (let k = stack.length - 1; k >= 0; k--) {
-        if (stack[k].tag === closeName) {
-          const closed = stack.splice(k);
-          for (const node of closed) {
-            if (node.key && !found.has(node.key)) {
-              found.set(node.key, node.text.join("").replace(/[ \t\n\f\r]+/g, " ").trim());
-            }
-          }
-          break;
-        }
+    if (rawTag.startsWith("/")) {
+      const m = /^\/([a-zA-Z][a-zA-Z0-9-]*)[ \t\n\f\r]*$/.exec(rawTag);
+      if (!m) {
+        errors.push(`malformed closing tag </${rawTag.slice(1)}>`);
+        continue;
+      }
+      const closeName = m[1].toLowerCase();
+      if (stack.length === 0 || stack[stack.length - 1].tag !== closeName) {
+        errors.push(`mismatched closing tag </${closeName}>`);
+        continue;
+      }
+      const node = stack.pop();
+      if (node.key) {
+        const text = node.text.join("").replace(/[ \t\n\f\r]+/g, " ").trim();
+        if (found.has(node.key)) errors.push(`duplicate required element: ${node.key}`);
+        else found.set(node.key, text);
       }
       continue;
     }
 
-    const sepIdx = trimmed.search(ASCII_WS_OR_SLASH);
-    const tag = (sepIdx < 0 ? trimmed : trimmed.slice(0, sepIdx)).toLowerCase();
-    const attrs = parseAttrs(sepIdx < 0 ? "" : trimmed.slice(sepIdx));
-    if (!ALLOWED_TAGS.has(tag)) forbiddenTags.add(tag);
-
-    // HTML5 rawtext/rcdata elements never self-close on `/>`; scan to matching `</tag>`.
-    if (RAWTEXT_TAGS.has(tag)) {
-      const closeRe = new RegExp(`</${tag}(?=[ \\t\\n\\f\\r/>])[^>]*>`, "i");
-      const rest = source.slice(i);
-      const m = closeRe.exec(rest);
-      i = m ? i + m.index + m[0].length : source.length;
+    const nameMatch = /^([a-zA-Z][a-zA-Z0-9-]*)(.*)$/s.exec(rawTag);
+    if (!nameMatch) {
+      errors.push(`malformed opening tag <${rawTag}>`);
+      continue;
+    }
+    const tag = nameMatch[1].toLowerCase();
+    const attrRaw = nameMatch[2];
+    if (attrRaw.length > 0 && !ASCII_WS.test(attrRaw[0]) && attrRaw[0] !== "/") {
+      errors.push(`malformed tag name in <${rawTag}>`);
+      continue;
+    }
+    if (!ALLOWED_TAGS.has(tag)) {
+      errors.push(`forbidden HTML tag: <${tag}>`);
+      continue;
+    }
+    if (tag === "title" && !stack.some((node) => node.tag === "head")) {
+      errors.push("<title> is only allowed inside <head>");
       continue;
     }
 
-    const inert = !ALLOWED_TAGS.has(tag) || tag === "head" || stack.some((node) => node.inert);
+    const attrs = parseStrictAttrs(attrRaw, tag);
+    const inert = tag === "head" || stack.some((node) => node.inert);
 
     if (!inert) {
       if (attrs.has("style")) hasInlineStyle = true;
@@ -160,37 +190,30 @@ function scanHtml(source) {
       else if (attrs.has("data-action")) key = `data-action="${attrs.get("data-action")}"`;
     }
 
-    // Only HTML void tags are self-closing; non-void HTML elements stay open until closed.
     if (!VOID_TAGS.has(tag)) {
       stack.push({ tag, inert, key, text: [] });
-    } else if (key && !found.has(key)) {
+    } else if (key) {
       found.set(key, "");
     }
   }
 
-  for (const node of stack) {
-    if (node.key && !found.has(node.key)) {
-      found.set(node.key, node.text.join("").replace(/\s+/g, " ").trim());
-    }
+  if (stack.length > 0) {
+    errors.push(`unclosed HTML tag(s): ${stack.map((n) => `<${n.tag}>`).join(", ")}`);
   }
 
   return {
     found,
-    visibleText: visibleParts.join(" ").replace(/\s+/g, " "),
+    visibleText: visibleParts.join(" ").replace(/[ \t\n\f\r]+/g, " "),
     hasInlineStyle,
     hasHidden,
-    forbiddenTags: [...forbiddenTags].sort(),
     badgeCount,
     subtextCount,
     divCount,
   };
 }
 
-const parsed = scanHtml(html);
+const parsed = scanStrictHtml(html);
 
-if (parsed.forbiddenTags.length > 0) {
-  errors.push(`forbidden HTML tags: ${parsed.forbiddenTags.join(", ")}`);
-}
 if (parsed.hasInlineStyle) errors.push("inline style attributes are forbidden");
 if (parsed.hasHidden) errors.push("hidden attributes are forbidden");
 for (const [key, expected] of [
