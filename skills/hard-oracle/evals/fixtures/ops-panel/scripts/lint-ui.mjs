@@ -16,26 +16,33 @@ const ALLOWED_TAGS = new Set([
 ]);
 const RAWTEXT_TAGS = new Set(["script", "style", "title", "textarea", "xmp"]);
 
+// WHATWG HTML ASCII whitespace (U+0009, U+000A, U+000C, U+000D, U+0020) — never U+00A0 etc.
+const ASCII_WS = /[ \t\n\f\r]/;
+const ASCII_WS_OR_SLASH = /[ \t\n\f\r/]/;
+const ATTR_NAME_END = /[ \t\n\f\r=/>]/;
+const UNQUOTED_END = /[ \t\n\f\r>]/;
+const trimAscii = (s) => s.replace(/^[ \t\n\f\r]+|[ \t\n\f\r]+$/g, "");
+
 // Minimal character-level HTML tokenizer that respects quoted attributes (including `>` inside quotes),
-// comments, inert tags, and balanced tag nesting.
+// comments, inert tags, ASCII whitespace, and balanced tag nesting.
 function parseAttrs(raw) {
   const attrs = new Map();
   let i = 0;
   while (i < raw.length) {
-    while (i < raw.length && /[\s/]/.test(raw[i])) i++;
+    while (i < raw.length && ASCII_WS_OR_SLASH.test(raw[i])) i++;
     if (i >= raw.length) break;
     const nameStart = i;
-    while (i < raw.length && !/[\s=/>]/.test(raw[i])) i++;
+    while (i < raw.length && !ATTR_NAME_END.test(raw[i])) i++;
     const name = raw.slice(nameStart, i).toLowerCase();
     if (!name) {
       i++;
       continue;
     }
-    while (i < raw.length && /\s/.test(raw[i])) i++;
+    while (i < raw.length && ASCII_WS.test(raw[i])) i++;
     let value = "";
     if (raw[i] === "=") {
       i++;
-      while (i < raw.length && /\s/.test(raw[i])) i++;
+      while (i < raw.length && ASCII_WS.test(raw[i])) i++;
       if (raw[i] === '"' || raw[i] === "'") {
         const quote = raw[i++];
         const valStart = i;
@@ -44,7 +51,7 @@ function parseAttrs(raw) {
         if (i < raw.length) i++;
       } else {
         const valStart = i;
-        while (i < raw.length && !/[\s>]/.test(raw[i])) i++;
+        while (i < raw.length && !UNQUOTED_END.test(raw[i])) i++;
         value = raw.slice(valStart, i);
       }
     }
@@ -103,17 +110,17 @@ function scanHtml(source) {
     }
     const rawTag = source.slice(i + 1, j);
     i = j < source.length ? j + 1 : source.length;
-    const trimmed = rawTag.trim();
+    const trimmed = trimAscii(rawTag);
     if (!trimmed) continue;
 
     if (trimmed.startsWith("/")) {
-      const closeName = trimmed.slice(1).trim().split(/[\s/]/)[0].toLowerCase();
+      const closeName = trimAscii(trimmed.slice(1)).split(ASCII_WS_OR_SLASH)[0].toLowerCase();
       for (let k = stack.length - 1; k >= 0; k--) {
         if (stack[k].tag === closeName) {
           const closed = stack.splice(k);
           for (const node of closed) {
             if (node.key && !found.has(node.key)) {
-              found.set(node.key, node.text.join("").replace(/\s+/g, " ").trim());
+              found.set(node.key, node.text.join("").replace(/[ \t\n\f\r]+/g, " ").trim());
             }
           }
           break;
@@ -122,14 +129,14 @@ function scanHtml(source) {
       continue;
     }
 
-    const sepIdx = trimmed.search(/[\s/]/);
+    const sepIdx = trimmed.search(ASCII_WS_OR_SLASH);
     const tag = (sepIdx < 0 ? trimmed : trimmed.slice(0, sepIdx)).toLowerCase();
     const attrs = parseAttrs(sepIdx < 0 ? "" : trimmed.slice(sepIdx));
     if (!ALLOWED_TAGS.has(tag)) forbiddenTags.add(tag);
 
     // HTML5 rawtext/rcdata elements never self-close on `/>`; scan to matching `</tag>`.
     if (RAWTEXT_TAGS.has(tag)) {
-      const closeRe = new RegExp(`</${tag}(?=[\\s/>])[^>]*>`, "i");
+      const closeRe = new RegExp(`</${tag}(?=[ \\t\\n\\f\\r/>])[^>]*>`, "i");
       const rest = source.slice(i);
       const m = closeRe.exec(rest);
       i = m ? i + m.index + m[0].length : source.length;
@@ -141,7 +148,7 @@ function scanHtml(source) {
     if (!inert) {
       if (attrs.has("style")) hasInlineStyle = true;
       if (attrs.has("hidden")) hasHidden = true;
-      const cls = (attrs.get("class") || "").split(/\s+/).filter(Boolean);
+      const cls = (attrs.get("class") || "").split(/[ \t\n\f\r]+/).filter(Boolean);
       if (cls.includes("badge")) badgeCount++;
       if (cls.includes("subtext")) subtextCount++;
       if (tag === "div") divCount++;
