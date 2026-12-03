@@ -305,6 +305,16 @@ test("cleanup removes nested T3 child worktrees in postorder and refuses when ne
 		assert.match(refusedDeep.stdout, /REFUSED cleanup: contains a nested git repository \(deps\/cache\/child\)/);
 		rmSync(join(parentWt, "deps"), { recursive: true, force: true });
 
+		// S2: ignored bare repository under deps/cache/bare.git blocks cleanup.
+		const deepBare = join(parentWt, "deps", "cache", "bare.git");
+		mkdirSync(deepBare, { recursive: true });
+		git(deepBare, "init", "-q", "--bare");
+		const refusedBare = run("cleanup", parentWt, fx.head, snap);
+		assert.equal(refusedBare.status, 1, refusedBare.stdout);
+		assert.match(refusedBare.stdout, /REFUSED cleanup: contains a nested bare git repository \(deps\/cache\/bare\.git\)/);
+		assert.equal(existsSync(deepBare), true);
+		rmSync(join(parentWt, "deps"), { recursive: true, force: true });
+
 		// Clean nested T3 child: cleanup removes child first, then parent, leaving zero prunable entries.
 		const cleaned = run("cleanup", parentWt, fx.head, snap);
 		assert.equal(cleaned.status, 0, cleaned.stdout + cleaned.stderr);
@@ -362,6 +372,24 @@ test("cleanup refuses main, locked, dirty, detached, non-T3, default-unknown/tru
 		assert.equal(trunkRes.status, 1, trunkRes.stdout);
 		assert.match(trunkRes.stdout, /REFUSED cleanup: default branch cannot be established/);
 		assert.equal(existsSync(trunkWt), true);
+
+		// S6: stale local origin/HEAD pointing to `main` after remote switched default to `trunk` still refuses deleting `trunk`.
+		const switchedFx = makeCleanupFixture("main", { setOriginHead: true, withBareOrigin: true });
+		try {
+			const switchedWt = switchedFx.addT3("778899aa", "trunk");
+			git(switchedFx.mainRepo, "push", "-q", "origin", "trunk");
+			git(join(switchedFx.dir, "origin.git"), "symbolic-ref", "HEAD", "refs/heads/trunk");
+			// Local refs/remotes/origin/HEAD still says main!
+			assert.equal(git(switchedFx.mainRepo, "symbolic-ref", "refs/remotes/origin/HEAD"), "refs/remotes/origin/main");
+			const swSnap = join(switchedFx.dir, "before-switched.json");
+			writeFileSync(swSnap, run("snapshot", switchedFx.mainRepo).stdout);
+			const swRes = run("cleanup", switchedWt, switchedFx.head, swSnap);
+			assert.equal(swRes.status, 1, swRes.stdout);
+			assert.match(swRes.stdout, /REFUSED cleanup: refusing to remove default branch trunk/);
+			assert.equal(existsSync(switchedWt), true);
+		} finally {
+			rmSync(switchedFx.dir, { recursive: true, force: true });
+		}
 
 		// Locked, dirty, and S10 (assume-unchanged & skip-worktree) on a T3 worktree.
 		const t3Wt = fx.addT3("e5f60102", "rev-guards");

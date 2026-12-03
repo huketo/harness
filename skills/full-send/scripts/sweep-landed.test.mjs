@@ -323,6 +323,32 @@ test("nested child worktrees are scanned recursively in postorder, require T3 pr
 	assert.match(blockedDeep.stdout, /contains a nested git repository \(deps\/cache\/child\)/);
 	rmSync(join(parentDir, "deps"), { recursive: true, force: true });
 
+	// S2: ignored bare repository under deps/cache/bare.git blocks parent deletion and preserves its commits.
+	const deepBare = join(parentDir, "deps", "cache", "bare.git");
+	mkdirSync(deepBare, { recursive: true });
+	git(deepBare, "init", "-q", "--bare");
+	git(clone, "push", "-q", deepBare, "unfinished:refs/heads/only-here");
+	const blockedBare = sweep(clone, "--apply");
+	assert.equal(blockedBare.status, 0, blockedBare.stdout + blockedBare.stderr);
+	assert.equal(branches().includes("nested-parent"), true);
+	assert.equal(existsSync(deepBare), true);
+	assert.match(blockedBare.stdout, /contains a nested bare git repository \(deps\/cache\/bare\.git\)/);
+	rmSync(join(parentDir, "deps"), { recursive: true, force: true });
+
+	// S8: freshly created (<24h) nested T3 worktree blocks sweeping an otherwise idle parent.
+	const freshNested = join(parentDir, "deps", "fresh-child");
+	mkdirSync(join(parentDir, "deps"), { recursive: true });
+	git(childRepo, "worktree", "add", "-q", "-b", id8, freshNested, "main");
+	git(childRepo, "branch", "-m", id8, "nested-fresh");
+	git(childRepo, "config", "--local", "branch.nested-fresh.t3-merge-base", "main");
+	const blockedFreshNested = sweep(clone, "--apply");
+	assert.equal(blockedFreshNested.status, 0, blockedFreshNested.stdout + blockedFreshNested.stderr);
+	assert.equal(branches().includes("nested-parent"), true);
+	assert.match(blockedFreshNested.stdout, /nested worktree \(deps\/fresh-child\) has not been idle for 24 hours/);
+	git(childRepo, "worktree", "remove", freshNested);
+	git(childRepo, "branch", "-D", "nested-fresh");
+	rmSync(join(parentDir, "deps"), { recursive: true, force: true });
+
 	// S10: assume-unchanged modified file in nested child blocks parent deletion.
 	git(nestedChildDir, "update-index", "--assume-unchanged", "child-base");
 	writeFileSync(join(nestedChildDir, "child-base"), "hidden-edit");
@@ -436,5 +462,132 @@ test("GitLab repositories query glab with strict merged-state validation and fai
 		assert.equal(execFileSync("git", ["branch", "--list", "feat/gl-open"], { cwd: glClone, encoding: "utf8", env: glEnv }).trim() !== "", true);
 	} finally {
 		rmSync(glRoot, { recursive: true, force: true });
+	}
+});
+
+test("direct child-repo sweep verifies enclosing T3 worktree, same-repo parent-first nested child does not abort loop, and child removal revalidates subtree", async () => {
+	const { inspectNestedWorktrees, removeNestedWorktrees } = await import("./sweep-landed.mjs");
+	const twoDaysAgo = `@${Math.floor(Date.now() / 1000) - 2 * 86400} +0000`;
+	const oldEnv = { ...env, GIT_COMMITTER_DATE: twoDaysAgo };
+	const childOrigin = join(root, "s5-child-origin.git");
+	const childRepo = join(root, "s5-child-repo");
+	const childUrl = "https://github.com/example-owner/s5-child";
+	git(root, "init", "-q", "--bare", "-b", "main", childOrigin);
+	git(root, "config", "--global", `url.${childOrigin}.insteadOf`, childUrl);
+	git(root, "init", "-q", childRepo);
+	git(childRepo, "remote", "add", "origin", childUrl);
+	commit(childRepo, "c0");
+	git(childRepo, "push", "-q", "-u", "origin", "main");
+	// Create an unmerged commit in childRepo so the nested T3 branch is unlanded (tests S5 enclosing ownership).
+	git(childRepo, "checkout", "-q", "-b", "child-unmerged");
+	commit(childRepo, "c-wip");
+	git(childRepo, "checkout", "-q", "main");
+
+	const id8 = "11223344";
+	const encDir = join(root, "wt", `${id8}-1122334455667788`);
+	writeFileSync(join(clone, ".git/info/exclude"), "sub-child/\nsame-child/\n");
+	execFileSync("git", ["worktree", "add", "-q", "-b", id8, encDir, "main"], { cwd: clone, env: oldEnv });
+	execFileSync("git", ["branch", "-m", id8, "a-same-parent"], { cwd: clone, env: oldEnv });
+	execFileSync("git", ["config", "--local", "branch.a-same-parent.t3-merge-base", "main"], { cwd: clone, env: oldEnv });
+
+	// S5: verified enclosing T3 worktree -> sweeping directly from childRepo sweeps its unlanded T3 branch.
+	const nestedInRegistered = join(encDir, "sub-child");
+	execFileSync("git", ["worktree", "add", "-q", "-b", id8, nestedInRegistered, "child-unmerged"], { cwd: childRepo, env: oldEnv });
+	execFileSync("git", ["branch", "-m", id8, "child-t3-idle"], { cwd: childRepo, env: oldEnv });
+	execFileSync("git", ["config", "--local", "branch.child-t3-idle.t3-merge-base", "child-unmerged"], { cwd: childRepo, env: oldEnv });
+
+	// S5: bogus plain directory named <8hex>-<16hex> (NOT a registered worktree) -> sweeping from childRepo keeps it!
+	const bogusEnc = join(root, "wt", "55667788-1122334455667788");
+	mkdirSync(bogusEnc, { recursive: true });
+	const nestedInBogus = join(bogusEnc, "sub-child");
+	execFileSync("git", ["worktree", "add", "-q", "-b", "55667788", nestedInBogus, "child-unmerged"], { cwd: childRepo, env: oldEnv });
+	execFileSync("git", ["branch", "-m", "55667788", "child-bogus-t3"], { cwd: childRepo, env: oldEnv });
+	execFileSync("git", ["config", "--local", "branch.child-bogus-t3.t3-merge-base", "child-unmerged"], { cwd: childRepo, env: oldEnv });
+
+	writeFileSync(join(root, "bin", "gh"), `#!/bin/sh\necho '[]'\n`);
+	const childSweep = sweep(childRepo, "--apply");
+	assert.equal(childSweep.status, 0, childSweep.stdout + childSweep.stderr);
+	assert.equal(git(childRepo, "branch", "--list", "child-t3-idle"), "", childSweep.stdout);
+	assert.equal(existsSync(nestedInRegistered), false);
+	assert.equal(git(childRepo, "for-each-ref", "--format=%(refname:short)", "refs/heads/child-bogus-t3"), "child-bogus-t3");
+	assert.equal(existsSync(nestedInBogus), true);
+
+	// S7: child subtree revalidation immediately before child removal blocks deleting a newly created ignored repo inside the child.
+	git(childRepo, "remote", "set-url", "origin", childOrigin);
+	const s7Child = join(encDir, "sub-child");
+	execFileSync("git", ["worktree", "add", "-q", "-b", id8, s7Child, "main"], { cwd: childRepo, env: oldEnv });
+	execFileSync("git", ["branch", "-m", id8, "child-s7"], { cwd: childRepo, env: oldEnv });
+	execFileSync("git", ["config", "--local", "branch.child-s7.t3-merge-base", "main"], { cwd: childRepo, env: oldEnv });
+	writeFileSync(join(childRepo, ".git/info/exclude"), "late-nested/\n");
+	const plan = inspectNestedWorktrees(encDir, clone);
+	assert.equal(plan.ok, true, plan.reason);
+	assert.equal(plan.nested.length, 1);
+	const lateInsideChild = join(s7Child, "late-nested");
+	mkdirSync(lateInsideChild, { recursive: true });
+	git(lateInsideChild, "init", "-q");
+	assert.throws(() => removeNestedWorktrees(plan.nested, clone), /contains a nested git repository \(late-nested\)/);
+	assert.equal(existsSync(lateInsideChild), true);
+	rmSync(lateInsideChild, { recursive: true, force: true });
+	removeNestedWorktrees(plan.nested, clone);
+	assert.equal(existsSync(s7Child), false);
+
+	// S11: same-repository parent (`a-same-parent`) containing nested child (`b-same-child`) of the SAME repo plus
+	// a later-sorting candidate (`c-after-same`) sweeps all three without crashing on the deleted child ref.
+	const sameChildDir = join(encDir, "same-child");
+	execFileSync("git", ["worktree", "add", "-q", "-b", id8, sameChildDir, "main"], { cwd: clone, env: oldEnv });
+	execFileSync("git", ["branch", "-m", id8, "b-same-child"], { cwd: clone, env: oldEnv });
+	execFileSync("git", ["config", "--local", "branch.b-same-child.t3-merge-base", "main"], { cwd: clone, env: oldEnv });
+	const afterDir = join(root, "wt", "c-after-same");
+	execFileSync("git", ["worktree", "add", "-q", "-b", "c-after-same", afterDir, "main"], { cwd: clone, env: oldEnv });
+	const sameRes = sweep(clone, "--apply");
+	assert.equal(sameRes.status, 0, sameRes.stdout + sameRes.stderr);
+	assert.equal(branches().includes("a-same-parent"), false, sameRes.stdout);
+	assert.equal(branches().includes("b-same-child"), false, sameRes.stdout);
+	assert.equal(branches().includes("c-after-same"), false, sameRes.stdout);
+	assert.equal(existsSync(encDir), false);
+	assert.equal(existsSync(afterDir), false);
+	writeFileSync(join(clone, ".git/info/exclude"), "");
+});
+
+test("SHA-256 GitLab repositories reject abbreviated 41-63 hex OIDs and accept exact 64-hex OIDs", () => {
+	const s256Root = mkdtempSync(join(tmpdir(), "sweep-sha256-"));
+	try {
+		const bin = join(s256Root, "bin");
+		mkdirSync(bin);
+		const sEnv = { ...env, PATH: `${bin}:${process.env.PATH}` };
+		const url = "https://gitlab.example/team/sha256-svc";
+		const bare = join(s256Root, "origin.git");
+		const repo = join(s256Root, "clone");
+		execFileSync("git", ["init", "-q", "--bare", "--object-format=sha256", "-b", "main", bare], { cwd: s256Root, env: sEnv });
+		execFileSync("git", ["config", "--global", `url.${bare}.insteadOf`, url], { cwd: s256Root, env: sEnv });
+		execFileSync("git", ["init", "-q", "--object-format=sha256", "-b", "main", repo], { cwd: s256Root, env: sEnv });
+		execFileSync("git", ["remote", "add", "origin", url], { cwd: repo, env: sEnv });
+		writeFileSync(join(repo, "base"), "base");
+		execFileSync("git", ["add", "-A"], { cwd: repo, env: sEnv });
+		execFileSync("git", ["commit", "-q", "-m", "base"], { cwd: repo, env: sEnv });
+		execFileSync("git", ["push", "-q", "-u", "origin", "main"], { cwd: repo, env: sEnv });
+
+		const openWt = join(s256Root, "wt-open");
+		execFileSync("git", ["worktree", "add", "-q", "-b", "feat/open-256", openWt, "main"], { cwd: repo, env: sEnv });
+		writeFileSync(join(openWt, "o"), "o");
+		execFileSync("git", ["add", "-A"], { cwd: openWt, env: sEnv });
+		execFileSync("git", ["commit", "-q", "-m", "open 256"], { cwd: openWt, env: sEnv });
+		const openHead = execFileSync("git", ["rev-parse", "HEAD"], { cwd: openWt, encoding: "utf8", env: sEnv }).trim();
+		assert.equal(openHead.length, 64);
+
+		// 45-char abbreviated SHA-256 prefix must be rejected (S9).
+		writeFileSync(join(bin, "glab"), `#!/bin/sh\necho '${JSON.stringify([{ iid: 1, state: "merged", sha: openHead.slice(0, 45), target_branch: "main" }])}'\n`);
+		chmodSync(join(bin, "glab"), 0o755);
+		const abbrevRes = spawnSync(process.execPath, [SCRIPT, "--apply"], { cwd: repo, encoding: "utf8", env: sEnv });
+		assert.equal(abbrevRes.status, 0, abbrevRes.stderr);
+		assert.equal(execFileSync("git", ["for-each-ref", "--format=%(refname:short)", "refs/heads/feat/open-256"], { cwd: repo, encoding: "utf8", env: sEnv }).trim(), "feat/open-256");
+
+		// Full 64-char SHA-256 is accepted.
+		writeFileSync(join(bin, "glab"), `#!/bin/sh\necho '${JSON.stringify([{ iid: 1, state: "merged", sha: openHead, target_branch: "main" }])}'\n`);
+		const fullRes = spawnSync(process.execPath, [SCRIPT, "--apply"], { cwd: repo, encoding: "utf8", env: sEnv });
+		assert.equal(fullRes.status, 0, fullRes.stderr);
+		assert.equal(execFileSync("git", ["branch", "--list", "feat/open-256"], { cwd: repo, encoding: "utf8", env: sEnv }).trim(), "");
+	} finally {
+		rmSync(s256Root, { recursive: true, force: true });
 	}
 });

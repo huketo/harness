@@ -25,6 +25,7 @@ import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
 	branchNeverMoved,
+	findEnclosingT3Worktree,
 	hasT3Lifecycle,
 	headNeverMoved,
 	inspectNestedWorktrees,
@@ -225,24 +226,27 @@ function cleanup(worktree, sha, beforeFile) {
 	} catch {
 		refuse(`branch ${branch} lacks clean reflog proof`);
 	}
-	if (!hasT3Lifecycle(mainReal, wtReal, branch, branchLog)) {
+	const enclosingRealPath = findEnclosingT3Worktree(wtReal);
+	if (!hasT3Lifecycle(mainReal, wtReal, branch, branchLog, { enclosingRealPath })) {
 		refuse(`worktree ${wtReal} lacks T3 lifecycle proof for branch ${branch}`);
 	}
 
 	const nestedCheck = inspectNestedWorktrees(wtReal, here, { defaultBranchCache });
 	if (!nestedCheck.ok) refuse(nestedCheck.reason);
 
-	// Re-verify HEAD, branch, and index flags right before deletion, remove nested children in postorder, then parent.
+	// Re-verify HEAD, branch, nested children, and index flags right before deletion; remove nested children in postorder.
 	if (git(wtReal, "symbolic-ref", "HEAD").trim() !== ref) refuse("worktree branch changed during cleanup");
 	if (git(wtReal, "rev-parse", "HEAD").trim() !== head) refuse("worktree HEAD moved during cleanup");
-	if (suppressedIndexEntries(wtReal).length > 0) refuse("worktree has index flags suppressing change detection");
 
 	try {
-		if (nestedCheck.nested.length > 0) removeNestedWorktrees(nestedCheck.nested);
+		if (nestedCheck.nested.length > 0) removeNestedWorktrees(nestedCheck.nested, here, { defaultBranchCache });
 		const remaining = inspectNestedWorktrees(wtReal, here, { defaultBranchCache });
 		if (!remaining.ok || remaining.nested.length > 0) {
 			throw new Error(remaining.reason ?? "a nested worktree appeared during cleanup");
 		}
+		if (git(wtReal, "symbolic-ref", "HEAD").trim() !== ref) throw new Error("worktree branch changed during cleanup");
+		if (git(wtReal, "rev-parse", "HEAD").trim() !== head) throw new Error("worktree HEAD moved during cleanup");
+		if (suppressedIndexEntries(wtReal).length > 0) throw new Error("worktree has index flags suppressing change detection");
 		git(mainReal, "-c", "status.showUntrackedFiles=normal", "worktree", "remove", wtReal);
 		if (!git(mainReal, "worktree", "list", "--porcelain").split("\n").includes(`branch ${ref}`)) {
 			git(mainReal, "update-ref", "--no-deref", "-d", ref, head);
