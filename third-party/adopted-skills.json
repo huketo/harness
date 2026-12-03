@@ -1544,7 +1544,8 @@
         }
       ],
       "local_changes": [
-        "Rewrite in Korean as one user-invoked skill; add property-based tests in the repository's own test runner as the default home for input properties.",
+        "Rewrite in Korean as one model-invoked skill with progressive disclosure (references/maintain.md for the 4-state drift-sync loop, references/local-skill-template.md for .agents/skills/formal-<area>/).",
+        "Cover TLA+/TLC, Rust Kani/Verus/proptest, TypeScript fast-check, and Python Hypothesis; integrate checks with AGENTS.md Rules and enforcement, fixed default seeds, trusted-base/scope honesty, and anti-reward-hacking rules.",
         "Drop the statechart dependency: a counterexample is reported as steps in the code's words."
       ],
       "excluded_sources": []

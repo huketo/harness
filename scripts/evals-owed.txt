@@ -10,7 +10,6 @@ diagnosing-bugs
 diagram-design
 domain-modeling
 file-mr
-formal-verify
 full-send
 full-stop
 git-commit
