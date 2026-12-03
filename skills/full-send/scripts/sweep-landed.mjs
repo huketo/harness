@@ -1,40 +1,56 @@
 #!/usr/bin/env node
 // sweep-landed — delete the local branches and worktrees of work that already landed on the default branch.
-// A branch has landed when its tip is a commit of the default branch, or a commit of a PR that GitHub reports as
-// merged into the default branch (which covers squash merges and reviewer branches cut from a PR's commits).
+// A branch has landed when its tip is a commit of the default branch, or a commit of a PR/MR that GitHub or GitLab
+// reports as merged into the default branch (which covers squash merges and reviewer branches cut from a PR/MR's commits).
 // What is kept, whatever else holds:
 //   the default branch, the main worktree, the worktree this command runs in, a locked worktree, a worktree with
-//   modified or untracked files, a detached worktree, a worktree whose directory is missing, and a worktree whose
-//   branch has not moved since it was created on a commit the default branch itself pointed at, because that is
-//   how a task that just started looks. That last one is kept for a day only: after 24 hours in which its branch
-//   recorded nothing, it is how a reviewer that only read looks once it is done, and it goes. That needs proof from
-//   the reflog files: the branch's log starts at its creation and never moved, and the worktree's HEAD log names
-//   no commit, moved from or moved to, that is not on the default branch. Without that proof the worktree is kept.
+//   modified or untracked files, a detached worktree, a worktree whose directory is missing, a worktree containing
+//   a nested repository or a nested linked worktree that has unsaved or unlanded work, and a worktree whose branch
+//   has not moved since it was created on a commit the default branch itself pointed at, because that is how a task
+//   that just started looks. That last one is kept for a day only: after 24 hours in which its branch recorded
+//   nothing, it is how a reviewer that only read looks once it is done, and it goes. The same 24-hour rule also
+//   covers a T3-renamed branch whose reflog proves it never moved from creation (even when cut from an intermediate
+//   commit before a rebase or squash merge). That needs proof from the reflog files: the branch's log starts at its
+//   creation and never moved, and the worktree's HEAD log names no commit, moved from or moved to, outside the
+//   allowed set. Without that proof the worktree is kept.
 //   Ignored files do not keep a worktree, as with `git worktree remove`.
 // Usage: sweep-landed.mjs [--apply]
 // Without --apply it prints what it would delete and deletes nothing. It never touches a remote.
 // It exits 1 when a deletion it attempted failed.
 import { execFileSync } from "node:child_process";
-import { readFileSync, realpathSync } from "node:fs";
-import { join, sep } from "node:path";
+import { lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { repoKey } from "../../../plugin/hooks/merge-guard.mjs";
 
 const IDLE_SECONDS = 24 * 60 * 60;
+const GIT_SAFE_ENV = { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_OPTIONAL_LOCKS: "0" };
 
 /**
- * The lines of a reflog file, oldest first, as `{ from, to, time }`. It reads the file because `git reflog` shows
- * only the commit an entry moved to, and the commit it moved from can be the last trace of unlanded work.
+ * The lines of a reflog file, oldest first, as `{ from, to, time, message }`. It reads the file because `git reflog`
+ * shows only the commit an entry moved to, and the commit it moved from can be the last trace of unlanded work.
  * It throws when the file is missing or a line does not parse.
  */
-function reflogEntries(file) {
+export function reflogEntries(file) {
 	return readFileSync(file, "utf8")
 		.split("\n")
 		.filter(Boolean)
 		.map((line) => {
-			const [, from, to, time] = /^([0-9a-f]{40,64}) ([0-9a-f]{40,64}) .*> (\d+) [+-]\d{4}(?:\t|$)/.exec(line);
-			return { from, to, time: Number(time) };
+			const match = /^([0-9a-f]{40,64}) ([0-9a-f]{40,64}) .*> (\d+) [+-]\d{4}(?:\t(.*))?$/.exec(line);
+			if (!match) throw new Error(`unparseable reflog line in ${file}`);
+			return { from: match[1], to: match[2], time: Number(match[3]), message: match[4] ?? "" };
 		});
+}
+
+/** Whether a branch reflog proves a T3 temporary worktree branch rename (`(t3/)?<8-hex> -> <branch>`). */
+export function hasT3Rename(entries, branch) {
+	const re = new RegExp(`^Branch: renamed refs/heads/(?:t3/)?[0-9a-f]{8} to refs/heads/${branch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`);
+	return entries.some((entry) => re.test(entry.message));
+}
+
+/** Whether a branch reflog starts at creation (`0000... -> tip`) and never moved away from `tip`. */
+export function branchNeverMoved(entries, tip) {
+	return entries.length > 0 && /^0+$/.test(entries[0].from) && entries[0].to === tip && entries.slice(1).every((entry) => entry.from === tip && entry.to === tip);
 }
 
 /** The entries of `git worktree list --porcelain`; the first one is the main worktree. */
@@ -55,24 +71,166 @@ export function parseWorktrees(porcelain) {
 		});
 }
 
+function safeGit(dir, argv) {
+	return execFileSync("git", ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-C", dir, ...argv], {
+		encoding: "utf8",
+		env: GIT_SAFE_ENV,
+		stdio: ["ignore", "pipe", "pipe"],
+		maxBuffer: 64 * 1024 * 1024,
+	}).trim();
+}
+
+function guessDefaultBranch(repoDir) {
+	try {
+		const ref = safeGit(repoDir, ["symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"]);
+		if (ref.startsWith("refs/remotes/origin/")) return ref.slice("refs/remotes/origin/".length);
+	} catch {
+		// Fall through to common local defaults.
+	}
+	for (const candidate of ["main", "master"]) {
+		try {
+			safeGit(repoDir, ["show-ref", "--verify", "--quiet", `refs/heads/${candidate}`]);
+			return candidate;
+		} catch {
+			// continue
+		}
+	}
+	return null;
+}
+
+/**
+ * Inspect direct child directories of `parentPath` for nested git repositories or linked worktrees.
+ * Returns `{ ok: true, nested: [...] }` when every nested directory is either a plain directory or a clean,
+ * unlocked, non-main, non-current linked worktree whose branch has never moved from creation; otherwise
+ * `{ ok: false, reason, nested: [] }`.
+ */
+export function inspectNestedWorktrees(parentPath, hereReal) {
+	let names;
+	try {
+		names = readdirSync(parentPath).sort();
+	} catch {
+		return { ok: false, reason: "its worktree directory could not be read", nested: [] };
+	}
+	const nested = [];
+	for (const name of names) {
+		if (name === ".git") continue;
+		const childPath = join(parentPath, name);
+		const stat = lstatSync(childPath, { throwIfNoEntry: false });
+		if (!stat || stat.isSymbolicLink() || !stat.isDirectory()) continue;
+		const dotGit = join(childPath, ".git");
+		const dotGitStat = lstatSync(dotGit, { throwIfNoEntry: false });
+		if (!dotGitStat) continue;
+		if (dotGitStat.isSymbolicLink() || dotGitStat.isDirectory()) {
+			return { ok: false, reason: `contains a nested git repository (${name})`, nested: [] };
+		}
+		if (!dotGitStat.isFile()) continue;
+		let gitdirLine;
+		try {
+			gitdirLine = readFileSync(dotGit, "utf8").trim();
+		} catch {
+			return { ok: false, reason: `contains an unreadable nested .git file (${name})`, nested: [] };
+		}
+		if (!gitdirLine.startsWith("gitdir:")) {
+			return { ok: false, reason: `contains an unrecognized nested .git file (${name})`, nested: [] };
+		}
+		const resolvedGitDir = resolve(childPath, gitdirLine.slice(7).trim());
+		let childGitDir, childCommonDir, childWorktrees, childReal;
+		try {
+			childReal = realpathSync(childPath);
+			childGitDir = realpathSync(safeGit(childPath, ["rev-parse", "--path-format=absolute", "--git-dir"]));
+			childCommonDir = realpathSync(safeGit(childPath, ["rev-parse", "--path-format=absolute", "--git-common-dir"]));
+			childWorktrees = parseWorktrees(safeGit(childPath, ["worktree", "list", "--porcelain"]));
+		} catch {
+			return { ok: false, reason: `contains a broken nested git worktree (${name})`, nested: [] };
+		}
+		// Must be a linked worktree (its gitdir is under <commonDir>/worktrees/), not a submodule.
+		if (childGitDir === childCommonDir || dirname(childGitDir) !== join(childCommonDir, "worktrees")) {
+			return { ok: false, reason: `contains a nested submodule or non-worktree gitdir (${name})`, nested: [] };
+		}
+		if (resolvedGitDir && realpathSync(resolvedGitDir) !== childGitDir) {
+			return { ok: false, reason: `contains a redirected nested worktree (${name})`, nested: [] };
+		}
+		const mainEntry = childWorktrees.find((e) => e.main);
+		const entry = childWorktrees.find((e) => {
+			try {
+				return e.path && realpathSync(e.path) === childReal;
+			} catch {
+				return false;
+			}
+		});
+		if (!mainEntry?.path || !entry || entry.main) {
+			return { ok: false, reason: `contains a main or unregistered nested worktree (${name})`, nested: [] };
+		}
+		if (entry.locked) return { ok: false, reason: `nested worktree (${name}) is locked`, nested: [] };
+		if (entry.prunable) return { ok: false, reason: `nested worktree (${name}) is prunable`, nested: [] };
+		if (hereReal === childReal || hereReal.startsWith(childReal + sep)) {
+			return { ok: false, reason: `this command runs inside nested worktree (${name})`, nested: [] };
+		}
+		if (safeGit(childPath, ["status", "--porcelain", "--untracked-files=normal"]) !== "") {
+			return { ok: false, reason: `nested worktree (${name}) has modified or untracked files`, nested: [] };
+		}
+		if (!entry.branch) {
+			return { ok: false, reason: `nested worktree (${name}) is detached`, nested: [] };
+		}
+		const childDefault = guessDefaultBranch(mainEntry.path);
+		if (childDefault && entry.branch === childDefault) {
+			return { ok: false, reason: `nested worktree (${name}) is on its default branch`, nested: [] };
+		}
+		const ref = `refs/heads/${entry.branch}`;
+		const tip = safeGit(childPath, ["rev-parse", "HEAD"]);
+		try {
+			const branchLog = reflogEntries(join(childCommonDir, "logs", ref));
+			const headLog = reflogEntries(safeGit(childPath, ["rev-parse", "--path-format=absolute", "--git-path", "logs/HEAD"]));
+			const stayed = headLog.length > 0 && headLog.every((e) => [e.from, e.to].every((oid) => /^0+$/.test(oid) || oid === tip));
+			if (!branchNeverMoved(branchLog, tip) || !stayed) {
+				return { ok: false, reason: `nested worktree (${name}) has commits or reflog history of its own`, nested: [] };
+			}
+		} catch {
+			return { ok: false, reason: `nested worktree (${name}) lacks clean reflog proof`, nested: [] };
+		}
+		nested.push({ name, path: childPath, mainPath: mainEntry.path, branch: entry.branch, ref, tip });
+	}
+	return { ok: true, reason: null, nested };
+}
+
+/** Remove validated nested child worktrees and their unmoved branches inside-out before removing their parent. */
+export function removeNestedWorktrees(nested) {
+	for (const child of nested) {
+		if (safeGit(child.path, ["symbolic-ref", "HEAD"]) !== child.ref || safeGit(child.path, ["rev-parse", "HEAD"]) !== child.tip) {
+			throw new Error(`nested worktree ${child.name} moved since it was checked`);
+		}
+		safeGit(child.mainPath, ["-c", "status.showUntrackedFiles=normal", "worktree", "remove", child.path]);
+		if (!safeGit(child.mainPath, ["worktree", "list", "--porcelain"]).split("\n").includes(`branch ${child.ref}`)) {
+			safeGit(child.mainPath, ["update-ref", "--no-deref", "-d", child.ref, child.tip]);
+		}
+	}
+}
+
 /**
  * What to do with one local branch: `{ remove, reason }`.
- * `landed` is whether the tip is a commit of the default branch or of a merged PR; `unmoved` is whether the
+ * `landed` is whether the tip is a commit of the default branch or of a merged PR/MR; `unmoved` is whether the
  * branch still sits where it was created, on a commit the default branch itself pointed at; `idle` is a
  * function, called only when every other rule would delete, that says whether the reflogs prove a day of
- * nothing (see `main`); `worktree` is the
- * branch's worktree entry with `current` and `dirty` added, or null.
+ * nothing (see `main`); `unmovedT3Idle` proves a T3-renamed branch never moved from creation and has been idle
+ * for a day even if cut from an intermediate commit before rebase/squash; `nestedUnsafe` names a nested
+ * worktree blocker if any; `worktree` is the branch's worktree entry with `current` and `dirty` added, or null.
  */
-export function decide({ branch, defaultBranch, landed, unmoved, idle, worktree }) {
+export function decide({ branch, defaultBranch, landed, unmoved, idle, unmovedT3Idle = () => false, nestedUnsafe = null, worktree }) {
 	const keep = (reason) => ({ remove: false, reason });
 	if (branch === defaultBranch) return keep("the default branch");
-	if (!landed) return keep("has commits that are not on the default branch or in a merged PR");
+	if (worktree) {
+		if (worktree.prunable) return keep("its worktree directory is missing (git worktree prune or repair)");
+		if (worktree.main) return keep("checked out in the main worktree");
+		if (worktree.current) return keep("this command runs in its worktree");
+		if (worktree.locked) return keep("its worktree is locked");
+		if (worktree.dirty) return keep("its worktree has modified or untracked files");
+		if (nestedUnsafe) return keep(nestedUnsafe);
+	}
+	if (!landed) {
+		if (unmovedT3Idle()) return { remove: true, reason: "T3 reviewer/temp branch with no commit of its own, idle for 24 hours" };
+		return keep("has commits that are not on the default branch or in a merged PR/MR");
+	}
 	if (!worktree) return { remove: true, reason: "landed, no worktree" };
-	if (worktree.prunable) return keep("its worktree directory is missing (git worktree prune or repair)");
-	if (worktree.main) return keep("checked out in the main worktree");
-	if (worktree.current) return keep("this command runs in its worktree");
-	if (worktree.locked) return keep("its worktree is locked");
-	if (worktree.dirty) return keep("its worktree has modified or untracked files");
 	if (unmoved && !idle()) return keep("its worktree has no commit of its own yet, and 24 idle hours could not be confirmed");
 	if (unmoved) return { remove: true, reason: "no commit of its own, idle for 24 hours" };
 	return { remove: true, reason: "landed, worktree clean" };
@@ -82,16 +240,7 @@ function run(file, argv, cwd) {
 	return execFileSync(file, argv, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 });
 }
 
-/** Commits of GitHub PRs merged into the default branch that are not on it, or null when GitHub could not be asked. */
-function mergedPrCommits(key, defaultBranch, upstream, git, cwd) {
-	if (key.split("/")[0] !== "github.com" || key.split("/").length !== 3) return null;
-	let prs;
-	try {
-		prs = JSON.parse(run("gh", ["pr", "list", "-R", key, "--state", "merged", "--base", defaultBranch, "--limit", "1000", "--json", "number,headRefOid,baseRefName"], cwd));
-		prs = prs.filter((pr) => pr.baseRefName === defaultBranch);
-	} catch {
-		return null;
-	}
+function collectMergedCommits(items, refPrefix, upstream, git) {
 	const has = (oid) => {
 		try {
 			git(["cat-file", "-e", `${oid}^{commit}`]);
@@ -100,17 +249,55 @@ function mergedPrCommits(key, defaultBranch, upstream, git, cwd) {
 			return false;
 		}
 	};
-	const missing = prs.filter((pr) => !has(pr.headRefOid));
+	const missing = items.filter((item) => !has(item.headOid));
 	if (missing.length > 0) {
 		try {
-			git(["fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "origin", ...missing.map((pr) => `refs/pull/${pr.number}/head`)]);
+			git(["fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "origin", ...missing.map((item) => `${refPrefix}/${item.number}/head`)]);
 		} catch {
 			// A head that cannot be fetched is left out below; its branches are then kept.
 		}
 	}
-	const heads = prs.map((pr) => pr.headRefOid).filter((oid) => /^[0-9a-f]{40,64}$/.test(oid) && has(oid));
+	const heads = items.map((item) => item.headOid).filter((oid) => /^[0-9a-f]{40,64}$/.test(oid) && has(oid));
 	if (heads.length === 0) return new Set();
 	return new Set(git(["rev-list", ...heads, "--not", upstream]).split("\n").filter(Boolean));
+}
+
+/** Commits of GitHub PRs or GitLab MRs merged into the default branch that are not on it, or null on query failure. */
+function mergedPrCommits(key, defaultBranch, upstream, git, cwd) {
+	if (!key) return { commits: null, hostLabel: "remote host" };
+	const parts = key.split("/");
+	const host = parts[0];
+	if (host === "github.com") {
+		if (parts.length !== 3) return { commits: null, hostLabel: "GitHub" };
+		let prs;
+		try {
+			prs = JSON.parse(run("gh", ["pr", "list", "-R", key, "--state", "merged", "--base", defaultBranch, "--limit", "1000", "--json", "number,headRefOid,baseRefName"], cwd));
+			prs = prs.filter((pr) => pr.baseRefName === defaultBranch).map((pr) => ({ number: pr.number, headOid: pr.headRefOid }));
+		} catch {
+			return { commits: null, hostLabel: "GitHub" };
+		}
+		return { commits: collectMergedCommits(prs, "refs/pull", upstream, git), hostLabel: "GitHub" };
+	}
+	if (parts.length < 3) return { commits: null, hostLabel: "GitLab" };
+	const projectPath = encodeURIComponent(parts.slice(1).join("/"));
+	const target = encodeURIComponent(defaultBranch);
+	const mrs = [];
+	try {
+		for (let page = 1; page <= 5; page++) {
+			const raw = run("glab", ["api", "--hostname", host, `projects/${projectPath}/merge_requests?state=merged&target_branch=${target}&per_page=100&page=${page}`], cwd);
+			const batch = JSON.parse(raw);
+			if (!Array.isArray(batch)) return { commits: null, hostLabel: "GitLab" };
+			for (const mr of batch) {
+				if (mr.target_branch !== defaultBranch) continue;
+				const headOid = mr.sha || mr.diff_refs?.head_sha;
+				if (mr.iid && headOid) mrs.push({ number: mr.iid, headOid });
+			}
+			if (batch.length < 100) break;
+		}
+	} catch {
+		return { commits: null, hostLabel: "GitLab" };
+	}
+	return { commits: collectMergedCommits(mrs, "refs/merge-requests", upstream, git), hostLabel: "GitLab" };
 }
 
 function main() {
@@ -146,6 +333,9 @@ function main() {
 				const path = realpathSync(entry.path);
 				entry.current = here === path || here.startsWith(path + sep);
 				entry.dirty = git(["status", "--porcelain", "--untracked-files=normal"], entry.path) !== "";
+				if (!entry.main && !entry.current && !entry.dirty) {
+					entry.nestedCheck = inspectNestedWorktrees(entry.path, here);
+				}
 			} catch {
 				entry.prunable = true;
 			}
@@ -155,8 +345,8 @@ function main() {
 	const mainline = new Set(git(["rev-list", "--first-parent", upstream]).split("\n"));
 	const onDefault = new Set(git(["rev-list", upstream]).split("\n"));
 	const commonDir = git(["rev-parse", "--path-format=absolute", "--git-common-dir"]);
-	const merged = mergedPrCommits(repoKey(origin), defaultBranch, upstream, git, cwd);
-	if (merged === null) process.stdout.write("sweep-landed: merged PRs could not be read from GitHub, so only branches whose tip is on the default branch count as landed\n");
+	const { commits: merged, hostLabel } = mergedPrCommits(repoKey(origin), defaultBranch, upstream, git, cwd);
+	if (merged === null) process.stdout.write(`sweep-landed: merged PRs could not be read from ${hostLabel}, so only branches whose tip is on the default branch count as landed\n`);
 	const branches = git(["for-each-ref", "--format=%(refname) %(objectname)", "refs/heads"]).split("\n").filter(Boolean);
 	let removed = 0;
 	let failed = 0;
@@ -171,23 +361,52 @@ function main() {
 				const cutoff = Date.now() / 1000 - IDLE_SECONDS;
 				const branchLog = reflogEntries(join(commonDir, "logs", ref));
 				const headLog = reflogEntries(git(["rev-parse", "--path-format=absolute", "--git-path", "logs/HEAD"], worktree.path));
-				const created = /^0+$/.test(branchLog[0].from) && branchLog[0].to === tip && branchLog.slice(1).every((entry) => entry.from === tip && entry.to === tip);
+				const created = branchNeverMoved(branchLog, tip);
 				const stayed = headLog.length > 0 && headLog.every((entry) => [entry.from, entry.to].every((oid) => /^0+$/.test(oid) || onDefault.has(oid)));
 				return created && stayed && branchLog.every((entry) => entry.time <= cutoff);
 			} catch {
 				return false;
 			}
 		};
-		const verdict = decide({ branch, defaultBranch, landed: onDefault.has(tip) || (merged?.has(tip) ?? false), unmoved: mainline.has(tip) && moves <= 1, idle, worktree });
+		const unmovedT3Idle = () => {
+			try {
+				const cutoff = Date.now() / 1000 - IDLE_SECONDS;
+				const branchLog = reflogEntries(join(commonDir, "logs", ref));
+				if (!branchNeverMoved(branchLog, tip) || !hasT3Rename(branchLog, branch)) return false;
+				if (!branchLog.every((entry) => entry.time <= cutoff)) return false;
+				if (worktree) {
+					const headLog = reflogEntries(git(["rev-parse", "--path-format=absolute", "--git-path", "logs/HEAD"], worktree.path));
+					const stayed = headLog.length > 0 && headLog.every((entry) => [entry.from, entry.to].every((oid) => /^0+$/.test(oid) || oid === tip));
+					if (!stayed || !headLog.every((entry) => entry.time <= cutoff)) return false;
+				}
+				return true;
+			} catch {
+				return false;
+			}
+		};
+		const nestedUnsafe = worktree?.nestedCheck && !worktree.nestedCheck.ok ? worktree.nestedCheck.reason : null;
+		const verdict = decide({
+			branch,
+			defaultBranch,
+			landed: onDefault.has(tip) || (merged?.has(tip) ?? false),
+			unmoved: mainline.has(tip) && moves <= 1,
+			idle,
+			unmovedT3Idle,
+			nestedUnsafe,
+			worktree,
+		});
 		if (!verdict.remove) {
 			kept.set(verdict.reason, [...(kept.get(verdict.reason) ?? []), branch]);
 			continue;
 		}
-		const where = worktree ? ` and worktree ${worktree.path}` : "";
+		const nested = worktree?.nestedCheck?.nested ?? [];
+		const nestedNote = nested.length > 0 ? ` (+${nested.length} nested)` : "";
+		const where = worktree ? ` and worktree ${worktree.path}${nestedNote}` : "";
 		if (apply) {
 			try {
 				if (worktree) {
 					if (git(["symbolic-ref", "HEAD"], worktree.path) !== ref || git(["rev-parse", "HEAD"], worktree.path) !== tip) throw new Error("its worktree moved since the sweep read it");
+					if (nested.length > 0) removeNestedWorktrees(nested);
 					git(["-c", "status.showUntrackedFiles=normal", "worktree", "remove", worktree.path]);
 				}
 				if (git(["worktree", "list", "--porcelain"]).split("\n").includes(`branch ${ref}`)) throw new Error("checked out in a worktree");

@@ -1,9 +1,12 @@
 #!/usr/bin/env node
 // tree-unchanged.mjs snapshot <worktree> > before.json      (run before delegating the reviewer)
 // tree-unchanged.mjs check <worktree> <sha> <before.json>   (run after it returns)
+// tree-unchanged.mjs cleanup <worktree> <sha> <before.json> (verify unchanged, then remove linked worktree & branch)
 // Read-only proof for a reviewer that ran with write access in a linked worktree. `check` exits 0 only when HEAD is
 // still <sha>, the worktree has no staged, unstaged, or untracked change, and the shared git control files that can
 // run code or redirect git (config, config.worktree, hooks/, info/) hold nothing new.
+// `cleanup` runs the exact same proof first and, only when it passes, removes the verified-unchanged linked worktree
+// (removing any clean, unmoved nested child worktrees inside-out first) and deletes its unmoved local branch.
 // The config files are compared entry by entry, because other writers touch them while a review runs: the agent host
 // records a merge base for each worktree it makes, gh, glab, and editors keep their own notes, and a new branch
 // gains its tracking. Those entries are printed as NOTE and do not fail; `noteOnly` below is the whole list. With
@@ -16,8 +19,15 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync, readlinkSync, realpathSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+	branchNeverMoved,
+	inspectNestedWorktrees,
+	parseWorktrees,
+	reflogEntries,
+	removeNestedWorktrees,
+} from "../../full-send/scripts/sweep-landed.mjs";
 
 const BRANCH_NOTES = /^branch\..+\.(t3-merge-base|t3-merge-base-ref|gh-merge-base|vscode-merge-base)$/;
 const REMOTE_NOTES = /^remote\..+\.(glab-resolved|glab-resolved-base|glab-resolved-head)$/;
@@ -155,14 +165,94 @@ function check(worktree, sha, beforeFile) {
 	if (changes.length > 0) stop(["CHANGED working tree", ...changes]);
 	const ignored = git(worktree, "status", "--porcelain=v1", "--ignored=matching").split("\n").filter((line) => line.startsWith("!!")).length;
 	process.stdout.write(`UNCHANGED head ${head.slice(0, 12)}; ignored entries ${ignored}\n`);
+	return { head, commonDir: now.commonDir };
+}
+
+function defaultBranchName(mainWorktree) {
+	try {
+		const ref = git(mainWorktree, "symbolic-ref", "--quiet", "refs/remotes/origin/HEAD").trim();
+		if (ref.startsWith("refs/remotes/origin/")) return ref.slice("refs/remotes/origin/".length);
+	} catch {
+		// Fall through to common local defaults.
+	}
+	for (const candidate of ["main", "master"]) {
+		try {
+			git(mainWorktree, "show-ref", "--verify", "--quiet", `refs/heads/${candidate}`);
+			return candidate;
+		} catch {
+			// continue
+		}
+	}
+	return null;
+}
+
+function cleanup(worktree, sha, beforeFile) {
+	const { head, commonDir } = check(worktree, sha, beforeFile);
+	const refuse = (reason) => {
+		process.stdout.write(`REFUSED cleanup: ${reason}\n`);
+		process.exit(1);
+	};
+	const here = realpathSync(process.cwd());
+	const wtReal = realpathSync(worktree);
+	if (here === wtReal || here.startsWith(wtReal + sep)) refuse("cannot remove the current working directory");
+
+	const list = parseWorktrees(git(worktree, "worktree", "list", "--porcelain"));
+	const mainEntry = list.find((e) => e.main);
+	const entry = list.find((e) => {
+		try {
+			return e.path && realpathSync(e.path) === wtReal;
+		} catch {
+			return false;
+		}
+	});
+	if (!mainEntry?.path || !entry) refuse("worktree is not registered");
+	if (entry.main) refuse("refusing to remove the main worktree");
+	if (entry.locked) refuse("worktree is locked");
+	if (entry.prunable) refuse("worktree is prunable");
+
+	const branch = entry.branch;
+	const ref = branch ? `refs/heads/${branch}` : null;
+	if (branch) {
+		const defBranch = defaultBranchName(mainEntry.path);
+		if (defBranch && branch === defBranch) refuse(`refusing to remove default branch ${branch}`);
+		try {
+			const branchLog = reflogEntries(join(commonDir, "logs", ref));
+			const headLog = reflogEntries(git(worktree, "rev-parse", "--path-format=absolute", "--git-path", "logs/HEAD").trim());
+			const stayed = headLog.length > 0 && headLog.every((e) => [e.from, e.to].every((oid) => /^0+$/.test(oid) || oid === head));
+			if (!branchNeverMoved(branchLog, head) || !stayed) {
+				refuse(`branch ${branch} has commits or reflog moves beyond its creation at ${head.slice(0, 12)}`);
+			}
+		} catch {
+			refuse(`branch ${branch} lacks clean reflog proof`);
+		}
+	}
+
+	const nestedCheck = inspectNestedWorktrees(worktree, here);
+	if (!nestedCheck.ok) refuse(nestedCheck.reason);
+
+	// Re-verify HEAD and branch right before deletion, remove nested children inside-out first, then parent.
+	if (ref && git(worktree, "symbolic-ref", "HEAD").trim() !== ref) refuse("worktree branch changed during cleanup");
+	if (git(worktree, "rev-parse", "HEAD").trim() !== head) refuse("worktree HEAD moved during cleanup");
+
+	try {
+		if (nestedCheck.nested.length > 0) removeNestedWorktrees(nestedCheck.nested);
+		git(mainEntry.path, "-c", "status.showUntrackedFiles=normal", "worktree", "remove", worktree);
+		if (ref && !git(mainEntry.path, "worktree", "list", "--porcelain").split("\n").includes(`branch ${ref}`)) {
+			git(mainEntry.path, "update-ref", "--no-deref", "-d", ref, head);
+		}
+	} catch (error) {
+		refuse(String(error.stderr || error.message).trim().split("\n")[0]);
+	}
+	process.stdout.write(`CLEANED worktree ${worktree} (branch ${branch ?? "detached"}, nested ${nestedCheck.nested.length})\n`);
 }
 
 function main() {
 	const [command, ...rest] = process.argv.slice(2);
 	if (command === "snapshot" && rest.length === 1) process.stdout.write(`${JSON.stringify(snapshot(rest[0]), null, "\t")}\n`);
 	else if (command === "check" && rest.length === 3) check(...rest);
+	else if (command === "cleanup" && rest.length === 3) cleanup(...rest);
 	else {
-		process.stderr.write("usage: tree-unchanged.mjs snapshot <worktree> | check <worktree> <sha> <before.json>\n");
+		process.stderr.write("usage: tree-unchanged.mjs snapshot <worktree> | check <worktree> <sha> <before.json> | cleanup <worktree> <sha> <before.json>\n");
 		process.exit(2);
 	}
 }

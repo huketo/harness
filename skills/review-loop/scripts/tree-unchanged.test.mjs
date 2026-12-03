@@ -222,3 +222,82 @@ test("notes come and go in any number; everything else must keep its entries and
 	assert.deepEqual(configChanges([["branch.x.remote", "origin"]], [["branch.x.remote", "origin"], ["branch.x.remote", "fork"]]).failures, ["entries of branch.x.remote differ"]);
 	assert.deepEqual(configChanges([["core.flag", null]], [["core.flag", ""]]).failures, ["entries of core.flag differ"]);
 });
+
+test("cleanup verifies unchanged and removes a clean linked worktree and its unmoved branch", () => {
+	const cleanWt = join(tmp, "rev-clean");
+	git(repo, "worktree", "add", "-q", cleanWt, "-b", "rev-clean", base);
+	const snap = join(tmp, "before-clean.json");
+	writeFileSync(snap, run("snapshot", repo).stdout);
+	const res = run("cleanup", cleanWt, base, snap);
+	assert.equal(res.status, 0, res.stdout + res.stderr);
+	assert.match(res.stdout, /UNCHANGED head /);
+	assert.match(res.stdout, /CLEANED worktree .* \(branch rev-clean, nested 0\)/);
+	assert.equal(existsSync(cleanWt), false);
+	assert.equal(git(repo, "branch", "--list", "rev-clean"), "");
+});
+
+test("cleanup removes clean nested child worktrees inside-out and refuses if any nested child is dirty or moved", () => {
+	const childRepo = join(tmp, "child-repo");
+	git(tmp, "init", "-q", "-b", "main", childRepo);
+	writeFileSync(join(childRepo, "c.txt"), "c\n");
+	git(childRepo, "add", "-A");
+	git(childRepo, "commit", "-qm", "child base");
+
+	// Dirty nested child (ignored by parent repo like a multi-repo workspace): cleanup must refuse and leave both untouched.
+	const dirtyParent = join(tmp, "rev-nested-dirty");
+	git(repo, "worktree", "add", "-q", dirtyParent, "-b", "rev-nested-dirty", base);
+	writeFileSync(join(repo, ".git/info/exclude"), "sub-repo/\n");
+	const dirtyChild = join(dirtyParent, "sub-repo");
+	git(childRepo, "worktree", "add", "-q", dirtyChild, "-b", "rev-nested-dirty", "main");
+	writeFileSync(join(dirtyChild, "unsaved.txt"), "x\n");
+	const snapDirty = join(tmp, "before-nested-dirty.json");
+	writeFileSync(snapDirty, run("snapshot", repo).stdout);
+	const refused = run("cleanup", dirtyParent, base, snapDirty);
+	assert.equal(refused.status, 1, refused.stdout);
+	assert.match(refused.stdout, /REFUSED cleanup: nested worktree \(sub-repo\) has modified or untracked files/);
+	assert.equal(existsSync(dirtyParent), true);
+	assert.equal(existsSync(dirtyChild), true);
+
+	// Clean nested child: cleanup removes child first, then parent, leaving zero prunable worktrees or branches.
+	rmSync(join(dirtyChild, "unsaved.txt"));
+	const snapClean = join(tmp, "before-nested-clean.json");
+	writeFileSync(snapClean, run("snapshot", repo).stdout);
+	const cleaned = run("cleanup", dirtyParent, base, snapClean);
+	assert.equal(cleaned.status, 0, cleaned.stdout + cleaned.stderr);
+	assert.match(cleaned.stdout, /CLEANED worktree .* \(branch rev-nested-dirty, nested 1\)/);
+	assert.equal(existsSync(dirtyParent), false);
+	assert.equal(git(repo, "branch", "--list", "rev-nested-dirty"), "");
+	assert.equal(git(childRepo, "branch", "--list", "rev-nested-dirty"), "");
+	assert.doesNotMatch(git(childRepo, "worktree", "list", "--porcelain"), /prunable/);
+	writeFileSync(join(repo, ".git/info/exclude"), "");
+});
+
+test("cleanup refuses main, locked, dirty, and moved worktrees without deleting anything", () => {
+	const snapMain = join(tmp, "before-main.json");
+	writeFileSync(snapMain, run("snapshot", repo).stdout);
+	const mainRes = run("cleanup", repo, base, snapMain);
+	assert.equal(mainRes.status, 1);
+	assert.match(mainRes.stdout, /REFUSED cleanup: refusing to remove the main worktree/);
+
+	const lockedWt = join(tmp, "rev-locked");
+	git(repo, "worktree", "add", "-q", lockedWt, "-b", "rev-locked", base);
+	git(repo, "worktree", "lock", lockedWt);
+	const snapLocked = join(tmp, "before-locked.json");
+	writeFileSync(snapLocked, run("snapshot", repo).stdout);
+	const lockedRes = run("cleanup", lockedWt, base, snapLocked);
+	assert.equal(lockedRes.status, 1);
+	assert.match(lockedRes.stdout, /REFUSED cleanup: worktree is locked/);
+	assert.equal(existsSync(lockedWt), true);
+	git(repo, "worktree", "unlock", lockedWt);
+
+	writeFileSync(join(lockedWt, "stray.txt"), "x");
+	const dirtyRes = run("cleanup", lockedWt, base, snapLocked);
+	assert.equal(dirtyRes.status, 1);
+	assert.match(dirtyRes.stdout, /^CHANGED working tree/);
+	assert.equal(existsSync(lockedWt), true);
+	rmSync(join(lockedWt, "stray.txt"));
+
+	// Final clean removal of rev-locked verifies unlock+clean works.
+	assert.equal(run("cleanup", lockedWt, base, snapLocked).status, 0);
+	assert.equal(existsSync(lockedWt), false);
+});
