@@ -549,5 +549,5 @@ Claude·Codex·Gemini 3개 모델 계열로 5회차 읽기 전용 교차 검토�
   | 후속 인계의 미처리·완료 범위, 보호 경로 목록, 충돌 시 대체 파일, 되풀이 금지 | 인계 · 후속 인계와 경로 보호 |
   | 사람이 없는 실행, 사람 질문 규칙 | 사람이 없는 실행 |
 
-- 구현 검토 council(Claude·Codex·Gemini) 1회차 지적으로 래퍼의 사전 검증과 중단 처리, 답 조항의 기준(실제로 저장한 곳), `risk-review` 형식의 출시 전 Tiger 수 칸, `planning` 선택 인계 문장, 검사기의 줄바꿈 정규화(CRLF만)와 객체가 아닌 `meta.json` 처리를 고치고, 기존 23개 사례의 통계를 따로 적었다. 고친 뒤 유료 평가는 다시 돌리지 않았다.
+- 구현 검토 council(Claude·Codex·Gemini) 1회차 지적으로 래퍼의 사전 검증과 중단 처리, 답 조항의 기준(실제로 저장한 곳), `risk-review` 형식의 출시 전 Tiger 수 칸, `planning` 선택 인계 문장, 검사기의 줄바꿈 정규화(CRLF만)와 객체가 아닌 `meta.json` 처리를 고치고, 기존 23개 사례의 통계를 따로 적었다. 이 수정으로 에이전트가 읽는 문장이 바뀐 사례 4개(`risk-review`, `prd-rewrite`, `assumption-map`, `okr-plan`)를 `8ac1d7d`에서 다시 짝 비교했다(iteration-3, 래퍼, $6.97): `skill` 20/20 대 `previous` 14/20, 판정 순위 `skill` 4승. G1 대상인 `risk-review`·`okr-plan`은 통과했고, `risk-review` 저장본과 답에 "출시 전 Tiger: 6" 줄이 들어갔다.
 - 선택 시험(`route.ts`): `SKILL.md`의 `description`과 `scripts/skill-eval/routing/pm.json`이 `4620189`·`ffd82d3`과 동일하므로 이전 결과(61/61, 100%)를 재사용한다. `git diff 4620189..HEAD`로 `description`과 `pm.json`이 바뀌지 않았음을 확인했다.
