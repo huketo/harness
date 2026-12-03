@@ -22,7 +22,14 @@
 				"@README.md 와 @research/interview-notes.md 를 바탕으로 자리잡이의 이용자와 스터디카페 사장님 각각에 대한 가치 제안(Value Proposition)을 정리해 주세요.",
 				"자리잡이가 내년에 B2B 기업 독서실 제휴, 자체 스터디카페 직영, AI 학습 플래너, 기존 서울 가맹 확대 중 무엇에 집중해야 할지 제품 전략(트레이드오프와 방어력 포함)을 정리해 주세요.",
 				"Design a new pricing model and migration plan for our B2B workspace product, including value metric, tiers, and willingness-to-pay experiments.",
-				"Create a Startup Canvas with strategic trade-offs and defensibility for our new local booking product."
+				"Create a Startup Canvas with strategic trade-offs and defensibility for our new local booking product.",
+				"@README.md 와 @planning/prd.md, @research/interview-notes.md 를 바탕으로 자리잡이의 제품 지표 체계와 대시보드 명세(North Star, 입력·건강·역지표, 경보 임계값 포함)를 설계해 주세요.",
+				"@analytics/ab-test-reminder.md 의 단골 좌석 알림 A/B 테스트 결과를 분석하고, 출시(Ship)·연장(Extend)·중단(Stop)·추가 조사(Investigate) 중 어떤 결정을 내려야 할지 판단해 주세요.",
+				"@analytics/cohort-retention.csv 와 @README.md, @research/interview-notes.md 를 바탕으로 자리잡이의 월별 코호트 리텐션 분석과 후속 조사 계획을 정리해 주세요.",
+				"Design a product metrics dashboard with a North Star metric, input metrics, health guardrails, counter-metrics, and Green/Yellow/Red alert thresholds.",
+				"Analyze our feature A/B test results for sample ratio mismatch, statistical power, guardrail impact, and recommend whether to ship, extend, stop, or investigate.",
+				"Analyze our monthly user cohort retention CSV, account for incomplete right-censored cohorts, and plan follow-up research.",
+				"데이터 수집을 시작하기 전에 신규 온보딩 코호트 리텐션 이벤트·관찰 창·우측 절단 기준과 A/B 테스트 분석 설계서를 먼저 짜 주세요."
 			],
 			"should_not_fire": [
 				{
@@ -56,6 +63,26 @@
 				{
 					"prompt": "@README.md 의 사업 방식과 포인트 조건만 써서, 이용자가 10,000원짜리 시간권을 앱으로 결제할 때 자리잡이가 받는 수수료와 적립 포인트 금액만 간단히 계산해 답해 주세요.",
 					"goes_to": "none"
+				},
+				{
+					"prompt": "자리잡이 PostgreSQL DB에 bookings(id, user_id, store_id, seat_type, status, amount, booked_at, cancelled_at) 테이블이 있습니다. @README.md 의 기준대로 '첫 예약 뒤 30일 안에 다시 예약한 이용자 비율'을 월별 첫 예약 코호트 단위로 구하는 SQL 쿼리를 작성해 주세요.",
+					"goes_to": "none"
+				},
+				{
+					"prompt": "Write a PostgreSQL query on our orders(id, user_id, status, created_at) table to count monthly active buyers over the last 6 months.",
+					"goes_to": "none"
+				},
+				{
+					"prompt": "@analytics/cohort-retention.csv 에서 코호트별 초기 이용자 수(cohort_size)의 합계와 가장 큰 코호트 월만 간단히 계산해서 답해 주세요.",
+					"goes_to": "none"
+				},
+				{
+					"prompt": "다음 분기 유료 광고·SNS 유입 채널의 UTM 추적 계획과 마케팅 어트리뷰션 측정 기준을 설계해 주세요.",
+					"goes_to": "marketing"
+				},
+				{
+					"prompt": "유료·SNS·제휴 채널별 기여도(어트리뷰션)와 UTM 전환을 보는 마케팅 전환 대시보드를 설계해 주세요.",
+					"goes_to": "marketing"
 				},
 				{
 					"prompt": "사내 위키의 신규 입사자 안내서를 처음 온 사람이 읽기 쉽게 다시 써 주세요.",
@@ -117,6 +144,10 @@
 				{
 					"prompt": "@README.md 와 @research/interview-notes.md, @research/competitor-notes.md 를 바탕으로 자리잡이의 서울 확장 전략과 수익 모델을 한 번에 정리하는 스타트업 캔버스를 만들어 주세요.",
 					"goes_to": "pm"
+				},
+				{
+					"prompt": "@analytics/cohort-retention.csv 와 @README.md, @research/interview-notes.md 를 바탕으로 자리잡이의 월별 코호트 리텐션 분석과 후속 조사 계획을 정리해 주세요.",
+					"goes_to": "pm"
 				}
 			]
 		},
@@ -157,7 +188,9 @@
 				"다음 달에 나오는 단골 알림 기능의 출시 공지 문구와 포지셔닝을 써 주세요.",
 				"다음 달 출시하는 같이 앉기 기능의 앱스토어 소개 문구를 써 주세요.",
 				"새로 정한 요금제 가격표 페이지에 올릴 마케팅 문구와 전환 유도 헤드라인을 써 주세요.",
-				"Write pricing-page marketing copy and a launch announcement email for our new Pro tier."
+				"Write pricing-page marketing copy and a launch announcement email for our new Pro tier.",
+				"다음 분기 유료 광고·SNS 유입 채널의 UTM 추적 계획과 마케팅 어트리뷰션 측정 기준을 설계해 주세요.",
+				"유료·SNS·제휴 채널별 기여도(어트리뷰션)와 UTM 전환을 보는 마케팅 전환 대시보드를 설계해 주세요."
 			],
 			"should_not_fire": [
 				{
@@ -190,6 +223,22 @@
 				},
 				{
 					"prompt": "Design a new pricing model and migration plan for our B2B workspace product, including value metric, tiers, and willingness-to-pay experiments.",
+					"goes_to": "pm"
+				},
+				{
+					"prompt": "@README.md 와 @planning/prd.md, @research/interview-notes.md 를 바탕으로 자리잡이의 제품 지표 체계와 대시보드 명세(North Star, 입력·건강·역지표, 경보 임계값 포함)를 설계해 주세요.",
+					"goes_to": "pm"
+				},
+				{
+					"prompt": "@analytics/ab-test-reminder.md 의 단골 좌석 알림 A/B 테스트 결과를 분석하고, 출시(Ship)·연장(Extend)·중단(Stop)·추가 조사(Investigate) 중 어떤 결정을 내려야 할지 판단해 주세요.",
+					"goes_to": "pm"
+				},
+				{
+					"prompt": "@analytics/cohort-retention.csv 와 @README.md, @research/interview-notes.md 를 바탕으로 자리잡이의 월별 코호트 리텐션 분석과 후속 조사 계획을 정리해 주세요.",
+					"goes_to": "pm"
+				},
+				{
+					"prompt": "Design a product metrics dashboard with a North Star metric, input metrics, health guardrails, counter-metrics, and Green/Yellow/Red alert thresholds.",
 					"goes_to": "pm"
 				}
 			]
