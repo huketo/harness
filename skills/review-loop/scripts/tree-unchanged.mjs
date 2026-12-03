@@ -1,9 +1,14 @@
 #!/usr/bin/env node
 // tree-unchanged.mjs snapshot <worktree> > before.json      (run before delegating the reviewer)
 // tree-unchanged.mjs check <worktree> <sha> <before.json>   (run after it returns)
+// tree-unchanged.mjs cleanup <worktree> <sha> <before.json> (verify unchanged, then remove T3 linked worktree & branch)
 // Read-only proof for a reviewer that ran with write access in a linked worktree. `check` exits 0 only when HEAD is
-// still <sha>, the worktree has no staged, unstaged, or untracked change, and the shared git control files that can
-// run code or redirect git (config, config.worktree, hooks/, info/) hold nothing new.
+// still <sha>, the worktree has no staged, unstaged, untracked, or index-suppressed (`assume-unchanged`/`skip-worktree`)
+// change, and the shared git control files that can run code or redirect git (config, config.worktree, hooks/, info/)
+// hold nothing new.
+// `cleanup` runs the exact same proof first and, only when it passes, verifies T3 worktree/branch lifecycle ownership,
+// default-branch safety, and clean reflogs, removes any verified nested T3 child worktrees in postorder, removes the
+// verified linked worktree by canonical absolute path, and deletes its unmoved local branch.
 // The config files are compared entry by entry, because other writers touch them while a review runs: the agent host
 // records a merge base for each worktree it makes, gh, glab, and editors keep their own notes, and a new branch
 // gains its tracking. Those entries are printed as NOTE and do not fail; `noteOnly` below is the whole list. With
@@ -16,8 +21,23 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync, readlinkSync, realpathSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+	assertNoNestedGitDirs,
+	branchNeverMoved,
+	findEnclosingT3Worktree,
+	hasT3Lifecycle,
+	headNeverMoved,
+	inspectNestedWorktrees,
+	parseWorktrees,
+	readReflogBuffer,
+	reflogBuffersEqual,
+	reflogEntries,
+	removeNestedWorktrees,
+	resolveDefaultBranch,
+	suppressedIndexEntries,
+} from "../../full-send/scripts/sweep-landed.mjs";
 
 const BRANCH_NOTES = /^branch\..+\.(t3-merge-base|t3-merge-base-ref|gh-merge-base|vscode-merge-base)$/;
 const REMOTE_NOTES = /^remote\..+\.(glab-resolved|glab-resolved-base|glab-resolved-head)$/;
@@ -153,16 +173,119 @@ function check(worktree, sha, beforeFile) {
 	if (head !== want) stop([`CHANGED head ${head} != ${want}`, ...git(worktree, "log", "--oneline", `${want}..${head}`).split("\n").filter(Boolean)]);
 	const changes = git(worktree, "status", "--porcelain=v1", "--untracked-files=all").split("\n").filter(Boolean);
 	if (changes.length > 0) stop(["CHANGED working tree", ...changes]);
+	const flagged = suppressedIndexEntries(worktree);
+	if (flagged.length > 0) stop(["CHANGED working tree index flags", ...flagged]);
 	const ignored = git(worktree, "status", "--porcelain=v1", "--ignored=matching").split("\n").filter((line) => line.startsWith("!!")).length;
 	process.stdout.write(`UNCHANGED head ${head.slice(0, 12)}; ignored entries ${ignored}\n`);
+	return { head, commonDir: now.commonDir };
+}
+
+function cleanup(worktree, sha, beforeFile) {
+	let wtReal;
+	try {
+		wtReal = realpathSync(worktree);
+	} catch {
+		check(worktree, sha, beforeFile);
+		process.exit(1);
+	}
+	const { head, commonDir } = check(wtReal, sha, beforeFile);
+	const refuse = (reason) => {
+		process.stdout.write(`REFUSED cleanup: ${reason}\n`);
+		process.exit(1);
+	};
+	const here = realpathSync(process.cwd());
+	if (here === wtReal || here.startsWith(wtReal + sep)) refuse("cannot remove the current working directory");
+
+	const list = parseWorktrees(git(wtReal, "worktree", "list", "--porcelain"));
+	const mainEntry = list.find((e) => e.main);
+	const entry = list.find((e) => {
+		try {
+			return e.path && realpathSync(e.path) === wtReal;
+		} catch {
+			return false;
+		}
+	});
+	if (!mainEntry?.path || !entry) refuse("worktree is not registered");
+	if (entry.main) refuse("refusing to remove the main worktree");
+	if (entry.locked) refuse("worktree is locked");
+	if (entry.prunable) refuse("worktree is prunable");
+	if (!entry.branch) refuse("worktree is detached");
+
+	const mainReal = realpathSync(mainEntry.path);
+	const defaultBranchCache = new Map();
+	const defBranch = resolveDefaultBranch(mainReal, defaultBranchCache);
+	if (!defBranch) refuse("default branch cannot be established");
+	const branch = entry.branch;
+	if (branch === defBranch) refuse(`refusing to remove default branch ${branch}`);
+
+	const ref = `refs/heads/${branch}`;
+	let branchLog;
+	try {
+		branchLog = reflogEntries(join(commonDir, "logs", ref));
+		const headLog = reflogEntries(git(wtReal, "rev-parse", "--path-format=absolute", "--git-path", "logs/HEAD").trim());
+		if (!branchNeverMoved(branchLog, head) || !headNeverMoved(headLog, (oid) => oid === head)) {
+			refuse(`branch ${branch} has commits or reflog moves beyond its creation at ${head.slice(0, 12)}`);
+		}
+	} catch {
+		refuse(`branch ${branch} lacks clean reflog proof`);
+	}
+	const enclosingRealPath = findEnclosingT3Worktree(wtReal);
+	if (!hasT3Lifecycle(mainReal, wtReal, branch, branchLog, { enclosingRealPath })) {
+		refuse(`worktree ${wtReal} lacks T3 lifecycle proof for branch ${branch}`);
+	}
+
+	const nestedCheck = inspectNestedWorktrees(wtReal, here, { defaultBranchCache });
+	if (!nestedCheck.ok) refuse(nestedCheck.reason);
+
+	// Re-verify HEAD, branch, nested children, and index flags right before deletion; remove nested children in postorder.
+	if (git(wtReal, "symbolic-ref", "HEAD").trim() !== ref) refuse("worktree branch changed during cleanup");
+	if (git(wtReal, "rev-parse", "HEAD").trim() !== head) refuse("worktree HEAD moved during cleanup");
+
+	try {
+		if (nestedCheck.nested.length > 0) removeNestedWorktrees(nestedCheck.nested);
+		const liveDefBranch = resolveDefaultBranch(mainReal);
+		if (!liveDefBranch || liveDefBranch !== defBranch || branch === liveDefBranch) {
+			throw new Error("default branch changed or could not be re-verified");
+		}
+		assertNoNestedGitDirs(wtReal);
+		if (git(wtReal, "symbolic-ref", "HEAD").trim() !== ref) throw new Error("worktree branch changed during cleanup");
+		if (git(wtReal, "rev-parse", "HEAD").trim() !== head) throw new Error("worktree HEAD moved during cleanup");
+		const branchLogFile = join(commonDir, "logs", ref);
+		const branchLogBuf = readReflogBuffer(branchLogFile);
+		const finalBranchLog = reflogEntries(branchLogFile);
+		const finalHeadLog = reflogEntries(git(wtReal, "rev-parse", "--path-format=absolute", "--git-path", "logs/HEAD").trim());
+		if (!branchNeverMoved(finalBranchLog, head) || !headNeverMoved(finalHeadLog, (oid) => oid === head)) {
+			throw new Error("worktree reflogs changed during cleanup");
+		}
+		const liveEnclosing = findEnclosingT3Worktree(wtReal);
+		if (!hasT3Lifecycle(mainReal, wtReal, branch, finalBranchLog, { enclosingRealPath: liveEnclosing })) {
+			throw new Error("worktree T3 lifecycle proof no longer holds");
+		}
+		if (suppressedIndexEntries(wtReal).length > 0) throw new Error("worktree has index flags suppressing change detection");
+		git(mainReal, "-c", "status.showUntrackedFiles=normal", "worktree", "remove", wtReal);
+		const postRemoveDef = resolveDefaultBranch(mainReal);
+		if (!postRemoveDef || postRemoveDef !== defBranch || branch === postRemoveDef) {
+			throw new Error("default branch changed or could not be re-verified before ref deletion");
+		}
+		if (!git(mainReal, "worktree", "list", "--porcelain").split("\n").includes(`branch ${ref}`)) {
+			if (!reflogBuffersEqual(readReflogBuffer(branchLogFile), branchLogBuf)) {
+				throw new Error("branch reflog changed before ref deletion");
+			}
+			git(mainReal, "update-ref", "--no-deref", "-d", ref, head);
+		}
+	} catch (error) {
+		refuse(String(error.stderr || error.message).trim().split("\n")[0]);
+	}
+	process.stdout.write(`CLEANED worktree ${wtReal} (branch ${branch}, nested ${nestedCheck.nested.length})\n`);
 }
 
 function main() {
 	const [command, ...rest] = process.argv.slice(2);
 	if (command === "snapshot" && rest.length === 1) process.stdout.write(`${JSON.stringify(snapshot(rest[0]), null, "\t")}\n`);
 	else if (command === "check" && rest.length === 3) check(...rest);
+	else if (command === "cleanup" && rest.length === 3) cleanup(...rest);
 	else {
-		process.stderr.write("usage: tree-unchanged.mjs snapshot <worktree> | check <worktree> <sha> <before.json>\n");
+		process.stderr.write("usage: tree-unchanged.mjs snapshot <worktree> | check <worktree> <sha> <before.json> | cleanup <worktree> <sha> <before.json>\n");
 		process.exit(2);
 	}
 }
