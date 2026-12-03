@@ -122,11 +122,9 @@ function scanHtml(source) {
       continue;
     }
 
-    const selfClosing = trimmed.endsWith("/");
-    const body = selfClosing ? trimmed.slice(0, -1) : trimmed;
-    const sepIdx = body.search(/[\s/]/);
-    const tag = (sepIdx < 0 ? body : body.slice(0, sepIdx)).toLowerCase();
-    const attrs = parseAttrs(sepIdx < 0 ? "" : body.slice(sepIdx));
+    const sepIdx = trimmed.search(/[\s/]/);
+    const tag = (sepIdx < 0 ? trimmed : trimmed.slice(0, sepIdx)).toLowerCase();
+    const attrs = parseAttrs(sepIdx < 0 ? "" : trimmed.slice(sepIdx));
     if (!ALLOWED_TAGS.has(tag)) forbiddenTags.add(tag);
 
     // HTML5 rawtext/rcdata elements never self-close on `/>`; scan to matching `</tag>`.
