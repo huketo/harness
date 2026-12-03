@@ -10,6 +10,7 @@ import {
 	statSync,
 	writeFileSync,
 } from "node:fs";
+import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
@@ -182,6 +183,8 @@ describe("isolated-eval wrapper (offline with fake claude)", () => {
 				[
 					"--suite",
 					suitePath,
+					"--iteration",
+					"1",
 					"--out-root",
 					h.outRoot,
 					"--arm",
@@ -321,7 +324,13 @@ describe("isolated-eval wrapper (offline with fake claude)", () => {
 				{ env: h.env, log: (l) => mismatchLogs.push(l), warn: (l) => mismatchLogs.push(l) },
 			);
 			assert.equal(mismatchRes.ok, false);
+			assert.equal(mismatchRes.validationFailed, true);
 			assert.match(mismatchLogs.join("\n"), /differs from/);
+			// Validation runs before any skip or deletion: the incomplete run keeps its evidence and nothing new ran.
+			const keptRun = join(iterDir, "routine-typo", "skill", "run-1");
+			assert.equal(existsSync(join(keptRun, "meta.json")), true);
+			assert.equal(existsSync(join(keptRun, "final.md")), true);
+			assert.equal(h.readCalls().length, 6);
 		} finally {
 			h.cleanup();
 		}
@@ -368,7 +377,7 @@ describe("isolated-eval wrapper (offline with fake claude)", () => {
 				{ id: "never-reached", prompt: "NO_WRITE:never-reached" },
 			]);
 			const warns = [];
-			const rc = await main(["--suite", suitePath, "--out-root", h.outRoot], {
+			const rc = await main(["--suite", suitePath, "--iteration", "1", "--out-root", h.outRoot], {
 				env: h.env,
 				log: () => {},
 				warn: (l) => warns.push(l),
@@ -392,6 +401,7 @@ describe("isolated-eval wrapper (offline with fake claude)", () => {
 				`import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 const args = process.argv.slice(2);
+if (args.includes("--dry-run")) process.exit(0);
 const get = (flag) => args[args.indexOf(flag) + 1];
 const runDir = join(get("--out-root"), ${JSON.stringify(h.suiteName)}, "iteration-" + get("--iteration"), get("--case"), get("--arm"), "run-1");
 mkdirSync(runDir, { recursive: true });
@@ -417,6 +427,44 @@ process.exit(0);
 			assert.equal(res.ok, false);
 			assert.equal(res.retried, 1);
 			assert.ok(warns.some((l) => l.includes("lying-runner") && l.includes("timedOut=true")));
+		} finally {
+			h.cleanup();
+		}
+	});
+	it("stops on SIGINT without a retry or another run and exits 130", async () => {
+		const h = createTestHarness("sigint");
+		try {
+			const suitePath = h.writeSuiteFile([
+				{ id: "slow-case", prompt: "NO_WRITE:slow-case" },
+				{ id: "never-reached", prompt: "NO_WRITE:never-reached" },
+			]);
+			const startLog = join(h.root, "starts.log");
+			const fakeRunTs = join(h.root, "slow-run.mjs");
+			writeFileSync(
+				fakeRunTs,
+				`import { appendFileSync } from "node:fs";
+const args = process.argv.slice(2);
+if (args.includes("--dry-run")) process.exit(0);
+appendFileSync(${JSON.stringify(startLog)}, args[args.indexOf("--case") + 1] + " " + args[args.indexOf("--arm") + 1] + "\\n");
+setTimeout(() => process.exit(0), 10000);
+`,
+			);
+			const driver = join(h.root, "driver.mjs");
+			writeFileSync(
+				driver,
+				`import { main } from ${JSON.stringify(new URL("./isolated-eval.mjs", import.meta.url).href)};
+process.exit(await main(${JSON.stringify(["--suite", suitePath, "--iteration", "1", "--out-root", h.outRoot])}, { runTsPath: ${JSON.stringify(fakeRunTs)}, log: () => {}, warn: () => {} }));
+`,
+			);
+			const child = spawn(process.execPath, [driver], { env: h.env, stdio: "ignore" });
+			const exited = new Promise((res) => child.on("close", (code) => res(code)));
+			const deadline = Date.now() + 5000;
+			while (!existsSync(startLog) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50));
+			assert.equal(existsSync(startLog), true, "fake run.ts never started");
+			child.kill("SIGINT");
+			const code = await exited;
+			assert.equal(code, 130);
+			assert.deepEqual(readFileSync(startLog, "utf8").split("\n").filter(Boolean), ["slow-case previous"]);
 		} finally {
 			h.cleanup();
 		}

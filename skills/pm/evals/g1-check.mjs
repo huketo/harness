@@ -29,14 +29,13 @@ export const USAGE =
 	"usage: node skills/pm/evals/g1-check.mjs --iteration-dir <dir> [--arm <arm>] [--manifest <file>] [--case <name,...>]";
 
 /**
- * Normalizes line endings (CRLF/CR -> LF), strips trailing spaces/tabs per line,
+ * Normalizes line endings (CRLF -> LF), strips trailing spaces/tabs per line,
  * and drops leading/trailing blank lines. Internal line breaks, indentation,
  * and spaces within lines are preserved verbatim.
  */
 export function normalizeBody(text) {
 	const lines = text
 		.replace(/\r\n/g, "\n")
-		.replace(/\r/g, "\n")
 		.split("\n")
 		.map((line) => line.replace(/[ \t]+$/g, ""));
 	let start = 0;
@@ -127,6 +126,9 @@ export function checkCase(iterationDir, entry, arm = "skill") {
 		};
 	}
 
+	if (!meta || typeof meta !== "object" || Array.isArray(meta)) {
+		return { id: entry.id, name: entry.name, arm, pass: false, artifacts, ignoredNotes, reasons: ["invalid meta.json (not an object)"] };
+	}
 	if (meta.rc !== 0) {
 		reasons.push(`meta.json rc=${meta.rc} (expected 0)`);
 	}

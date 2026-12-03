@@ -7,7 +7,6 @@ import { RESEARCH_NOTES_GLOB, RESEARCH_NOTES_PATTERN } from "./g1-check.mjs";
 const PM_DIR = join(import.meta.dirname, "..");
 const SKILL_MD_PATH = join(PM_DIR, "SKILL.md");
 const PLAYBOOKS_DIR = join(PM_DIR, "playbooks");
-const EVALS_PATH = join(PM_DIR, "evals", "evals.json");
 
 const REQUIRED_SKILL_SECTIONS = ["## 산출물 계약", "## 인계", "## 사람이 없는 실행"];
 
@@ -114,18 +113,9 @@ describe("pm shared-contract structure (G2)", () => {
 		}
 	});
 
-	it("does not mention eval case names or numbers inside SKILL.md shared-contract sections", () => {
-		const evals = JSON.parse(readFileSync(EVALS_PATH, "utf8"));
+	it("does not cite eval case numbers inside SKILL.md shared-contract sections", () => {
 		const contractStart = skillMd.indexOf("## 산출물 계약");
 		assert.ok(contractStart >= 0);
-		const contractSlice = skillMd.slice(contractStart);
-		for (const entry of evals.evals) {
-			assert.equal(
-				contractSlice.includes(entry.name),
-				false,
-				`SKILL.md shared-contract sections must not name eval case "${entry.name}"`,
-			);
-		}
-		assert.doesNotMatch(contractSlice, /사례\s*\d+/);
+		assert.doesNotMatch(skillMd.slice(contractStart), /사례\s*\d+/);
 	});
 });

@@ -9,16 +9,24 @@
  * renamed to `<iterDir>/<case>/<arm>/run-1/runtime/` (empty if nothing was
  * saved), and the temporary runtime directory is always removed in `finally`.
  *
- * Resume semantics:
+ * Before any run is skipped, deleted or started, the whole selection is
+ * validated with `run.ts --dry-run` (suite snapshot, model, effort and local
+ * refs of an existing iteration). A mismatch stops the wrapper and leaves
+ * every existing run directory untouched.
+ *
+ * Resume semantics (`--iteration <n>` is required, so a resume never starts a
+ * new iteration by accident):
  * - Reuses an existing run only when `meta.json` has `rc === 0` and
  *   `timedOut !== true` AND `runtime/` exists.
  * - Otherwise removes only `<case>/<arm>/run-1` and re-runs without `--force`
  *   so `run.ts`'s `suite.json` mismatch check stays active.
  * - Retries a failed (case, arm) at most once; a second failure stops
  *   immediately and exits non-zero, reporting which pair failed.
+ * - SIGINT/SIGTERM is forwarded to the running `run.ts`; the wrapper then
+ *   stops without a retry or another pair and exits 130 (SIGINT) or 143 (SIGTERM).
  *
  * Usage:
- *   node skills/pm/evals/isolated-eval.mjs --suite <suite.json> [--iteration <n>] [--ref <arm>=<gitref>] [--model <m>] [--effort <e>] [--case <id,...>] [--arm <key,...>] [--out-root <dir>]
+ *   node skills/pm/evals/isolated-eval.mjs --suite <suite.json> --iteration <n> [--ref <arm>=<gitref>] [--model <m>] [--effort <e>] [--case <id,...>] [--arm <key,...>] [--out-root <dir>]
  */
 
 import { spawn } from "node:child_process";
@@ -42,7 +50,7 @@ import { parseArgs } from "node:util";
 export const REPO_ROOT = resolve(import.meta.dirname, "../../..");
 export const RUN_TS_PATH = join(REPO_ROOT, "scripts", "skill-eval", "run.ts");
 export const USAGE =
-	"usage: node skills/pm/evals/isolated-eval.mjs --suite <suite.json> [--iteration <n>] [--ref <arm>=<gitref>] [--model <m>] [--effort <e>] [--case <id,...>] [--arm <key,...>] [--out-root <dir>]";
+	"usage: node skills/pm/evals/isolated-eval.mjs --suite <suite.json> --iteration <n> [--ref <arm>=<gitref>] [--model <m>] [--effort <e>] [--case <id,...>] [--arm <key,...>] [--out-root <dir>]";
 
 const ARM_PRIORITY = {
 	none: 0,
@@ -81,6 +89,7 @@ export function parseCli(argv) {
 	});
 	if (positionals.length) throw new Error(`unexpected argument "${positionals[0]}"`);
 	if (!values.suite) throw new Error("--suite is required");
+	if (!values.iteration) throw new Error("--iteration is required (resume reuses that iteration's runs)");
 	const refs = [];
 	const seenRefArms = new Set();
 	for (const r of values.ref ?? []) {
@@ -275,8 +284,19 @@ export async function runIsolated(opts, deps = {}) {
 	const iteration = opts.iteration ?? (iterationNumbers(suiteDir).at(-1) ?? 0) + 1;
 	const iterDir = join(suiteDir, `iteration-${iteration}`);
 
+	const baseArgs = (selection) => {
+		const args = ["--suite", suiteFile, "--iteration", String(iteration), ...selection];
+		if (opts.outRoot) args.push("--out-root", outRoot);
+		if (opts.model) args.push("--model", opts.model);
+		if (opts.effort) args.push("--effort", opts.effort);
+		for (const r of opts.refs) args.push("--ref", r.raw);
+		return args;
+	};
+
 	const activeChildRef = { current: null };
+	let interrupted = null;
 	const onSignal = (sig) => {
+		interrupted = sig;
 		if (activeChildRef.current) {
 			try {
 				activeChildRef.current.kill(sig);
@@ -290,8 +310,23 @@ export async function runIsolated(opts, deps = {}) {
 	let skipped = 0;
 	let retried = 0;
 
+	const stopped = () => {
+		warn(`[isolated] interrupted by ${interrupted}; no retry and no further runs`);
+		return { ok: false, interrupted, iteration, iterDir, completed, skipped, retried, failedPair: null };
+	};
+
 	try {
+		const selection = ["--case", [...new Set(pairs.map((p) => p.caseId))].join(","), "--arm", [...new Set(pairs.map((p) => p.arm))].join(",")];
+		const check = await spawnRunTs(runTsPath, [...baseArgs(selection), "--dry-run"], { cwd, env: baseEnv, activeChildRef });
+		if (interrupted) return stopped();
+		if (check.status !== 0) {
+			for (const line of `${check.stdout}${check.stderr}`.split("\n").filter(Boolean)) warn(line);
+			warn(`[isolated] validation failed (run.ts --dry-run exit=${check.status}); no run was skipped, deleted or started`);
+			return { ok: false, iteration, iterDir, completed, skipped, retried, failedPair: null, validationFailed: true };
+		}
+
 		for (const { caseId, arm } of pairs) {
+			if (interrupted) return stopped();
 			const runDir = join(iterDir, caseId, arm, "run-1");
 			if (isReusable(runDir)) {
 				skipped++;
@@ -313,27 +348,12 @@ export async function runIsolated(opts, deps = {}) {
 				const xdgDir = mkdtempSync(join(tmpBase, "pm-eval-rt-"));
 				chmodSync(xdgDir, 0o700);
 				try {
-					const args = [
-						"--suite",
-						suiteFile,
-						"--iteration",
-						String(iteration),
-						"--case",
-						caseId,
-						"--arm",
-						arm,
-						"--parallel",
-						"1",
-					];
-					if (opts.outRoot) args.push("--out-root", outRoot);
-					if (opts.model) args.push("--model", opts.model);
-					if (opts.effort) args.push("--effort", opts.effort);
-					for (const r of opts.refs) args.push("--ref", r.raw);
-
+					const args = baseArgs(["--case", caseId, "--arm", arm, "--parallel", "1"]);
 					const childEnv = { ...baseEnv, XDG_RUNTIME_DIR: xdgDir };
 					const res = await spawnRunTs(runTsPath, args, { cwd, env: childEnv, activeChildRef });
 					for (const line of res.stdout.split("\n").filter(Boolean)) log(line);
 					for (const line of res.stderr.split("\n").filter(Boolean)) warn(line);
+					if (interrupted) return stopped();
 
 					if (res.status === 0 && isRunMetaOk(runDir)) {
 						const copied = captureRuntimeSnapshot(xdgDir, runDir);
@@ -377,6 +397,7 @@ export async function main(argv, deps = {}) {
 	}
 	try {
 		const result = await runIsolated(opts, deps);
+		if (result.interrupted) return result.interrupted === "SIGTERM" ? 143 : 130;
 		return result.ok ? 0 : 1;
 	} catch (err) {
 		warn(`error: ${err.message}`);

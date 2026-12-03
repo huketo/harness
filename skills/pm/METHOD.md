@@ -500,8 +500,8 @@
 
 ### 재설정한 목표 (G1~G4)
 
-- **G1 (완성 산출물의 답·저장본 일치 100%, 디스크 판정):** 고정 목록(`skills/pm/evals/g1-manifest.json`)의 17개 사례(id 1, 7, 9, 10, 11, 12, 14, 15, 16, 17, 19, 20, 21, 24, 25, 26, 27)의 `skill` 갈래마다 `runtime/hstack/pm/`에 주 산출물 규칙에 맞는 `.md`가 있고, `research-notes*.md`를 뺀 모든 `.md`(주 산출물과 후속 산출물) 본문이 `final.md`에 그대로 들어 있어야 한다(`meta.json` `rc === 0`, `timedOut !== true`, 빈 본문 실패, 정규화는 CRLF→LF·줄 끝 공백·앞뒤 빈 줄만 허용). `previous` 갈래에도 같은 검사기를 돌려 기준선으로 보고한다(게이트 아님).
-- **G2 (공통 계약 단일화):** `skills/pm/evals/contract.test.mjs`가 `SKILL.md` 공통 계약 세 절의 단일 존재, 모든 플레이북 1단계 앞 안내 문장, 금지 표현 9개(`XDG_RUNTIME_DIR`, `hstack/pm`, `읽을 자료로만`, `저장본 본문 전체`, `다시 읽어`, `핵심 요약`, `사람 질문 규칙`, `읽기 전용 조사`, `보호할 산출물 경로`) 부재, 조사 메모 이름 규칙(`research-notes*.md`)의 `SKILL.md`·검사기 일치, 답 필수 항목 줄 고정 접두사를 기계로 확인한다. 금지 목록을 바꿀 때는 이유를 이 문서에 적는다.
+- **G1 (완성 산출물의 답·저장본 일치 100%, 디스크 판정):** 고정 목록(`skills/pm/evals/g1-manifest.json`)의 17개 사례의 `skill` 갈래마다 `runtime/hstack/pm/`에 주 산출물 규칙에 맞는 `.md`가 있고, `research-notes*.md`를 뺀 모든 `.md`(주 산출물과 후속 산출물) 본문이 `final.md`에 그대로 들어 있어야 한다(`meta.json` `rc === 0`, `timedOut !== true`, 빈 본문 실패, 정규화는 CRLF→LF·줄 끝 공백·앞뒤 빈 줄만 허용). `previous` 갈래에도 같은 검사기를 돌려 기준선으로 보고한다(게이트 아님).
+- **G2 (공통 계약 단일화):** `skills/pm/evals/contract.test.mjs`가 `SKILL.md` 공통 계약 세 절의 단일 존재, 모든 플레이북 1단계 앞 안내 문장, 금지 표현 9개(`XDG_RUNTIME_DIR`, `hstack/pm`, `읽을 자료로만`, `저장본 본문 전체`, `다시 읽어`, `핵심 요약`, `사람 질문 규칙`, `읽기 전용 조사`, `보호할 산출물 경로`) 부재, 조사 메모 이름 규칙(`research-notes*.md`)의 `SKILL.md`·검사기 일치, 답 필수 항목 줄 고정 접두사, 공통 계약 절에 평가 사례 번호가 없음을 기계로 확인한다. 금지 목록을 바꿀 때는 이유를 이 문서에 적는다.
 - **G3 (같은 iteration 짝 비교 무회귀):** 28개 사례를 `previous`(`8c54832`) 대 후보로 한 iteration에서 순차 실행한다. 28개 사례 모두 성공하고 판정이 빠짐없이 있을 때(기존 23개 기대 106개씩, 신규 23개) G1 100%와 기존 23개 기대 합 `skill ≥ previous`를 게이트로 판정한다. `previous` 통과→`skill` 실패 기대는 모두 나열하고 원인(요약 응답·저장 누락·기타)을 분류한다. 게이트 실패 시 추가 유료 실행 없이 멈추고 사람에게 묻는다.
 - **G4 (신규 사례·라우팅·저장소 검사):** 신규 5개 사례 기대 23/23, 선택 시험 100%(`description`과 사례가 바뀌지 않았으므로 이전 결과 재사용), `mise run check` 실패 0.
 
@@ -509,7 +509,7 @@
 
 평가 실행기(`scripts/skill-eval/`) 코드는 바꾸지 않고 `skills/pm/evals/`에 아래 도구를 두었다.
 
-- `skills/pm/evals/isolated-eval.mjs`: `run.ts`와 같은 `--suite`, `--iteration`, `--ref`, `--model`, `--effort`, `--case`, `--arm`, `--out-root`를 받아 사례 순서대로, 사례마다 `previous` 다음 `skill` 순으로 `run.ts`를 한 번씩 순차 호출한다. 호출마다 사례·갈래 이름이 드러나지 않는 비공개 `XDG_RUNTIME_DIR`(`mkdtemp`, 권한 `0700`)을 주고 `CLAUDE_CONFIG_DIR` 등 나머지 환경 변수는 물려준다. 호출이 끝나면 `hstack/pm/` 아래 일반 파일만 임시 디렉터리로 복사한 뒤 원자적 rename으로 `<run>/runtime/`을 만들고(저장 파일이 없어도 빈 `runtime/` 생성), 임시 디렉터리는 `finally`에서 지운다. 이어 하기에서는 `meta.json`의 `rc === 0`, `timedOut !== true`, `runtime/` 존재를 모두 만족할 때만 건너뛰며, 아니면 `<case>/<arm>/run-1`만 지우고 `--force` 없이 다시 실행한다(스위트 불일치 검사 유지, 쌍당 재시도 1회 후 실패 시 중단).
+- `skills/pm/evals/isolated-eval.mjs`: `run.ts`와 같은 `--suite`, `--iteration`, `--ref`, `--model`, `--effort`, `--case`, `--arm`, `--out-root`를 받아 사례 순서대로, 사례마다 `previous` 다음 `skill` 순으로 `run.ts`를 한 번씩 순차 호출한다. 호출마다 사례·갈래 이름이 드러나지 않는 비공개 `XDG_RUNTIME_DIR`(`mkdtemp`, 권한 `0700`)을 주고 `CLAUDE_CONFIG_DIR` 등 나머지 환경 변수는 물려준다. 호출이 끝나면 `hstack/pm/` 아래 일반 파일만 임시 디렉터리로 복사한 뒤 원자적 rename으로 `<run>/runtime/`을 만들고(저장 파일이 없어도 빈 `runtime/` 생성), 임시 디렉터리는 `finally`에서 지운다. `--iteration`은 필수이며, 어떤 실행을 건너뛰거나 지우기 전에 선택 전체를 `run.ts --dry-run`으로 검증해(스위트 스냅숏, 모델, effort, 로컬 ref) 어긋나면 아무것도 지우지 않고 멈춘다. 이어 하기에서는 `meta.json`의 `rc === 0`, `timedOut !== true`, `runtime/` 존재를 모두 만족할 때만 건너뛰며, 아니면 `<case>/<arm>/run-1`만 지우고 `--force` 없이 다시 실행한다(쌍당 재시도 1회 후 실패 시 중단). SIGINT·SIGTERM을 받으면 실행 중인 `run.ts`에 전달한 뒤 재시도나 다음 실행 없이 종료 코드 130(SIGINT) 또는 143(SIGTERM)으로 끝난다.
 - `skills/pm/evals/g1-manifest.json`: 17개 사례별 주 산출물 파일 이름 규칙(각 플레이북의 기본 파일명과 `iteration-17`·`18` `skill` 갈래 실제 저장 경로 대조).
 - `skills/pm/evals/g1-check.mjs`: `--iteration-dir`, `--arm`(기본 `skill`)을 받아 G1 판정 결과를 출력하고 하나라도 실패하면 0이 아닌 코드로 끝낸다. 조사 메모 이름 규칙(`RESEARCH_NOTES_GLOB`, `RESEARCH_NOTES_PATTERN`)을 내보내 `contract.test.mjs`와 단일 소스를 공유한다.
 - 단위 테스트: `skills/pm/evals/g1-check.test.mjs`, `skills/pm/evals/isolated-eval.test.mjs`(가짜 `claude`를 임시 `PATH` 앞에 둔 오프라인 종단 시험), `skills/pm/evals/contract.test.mjs`.
@@ -531,5 +531,23 @@ Claude·Codex·Gemini 3개 모델 계열로 5회차 읽기 전용 교차 검토�
   - 기존 23개 사례 기대 합: `previous` 93/106 대 `skill` **104/106**. 게이트(`skill` ≥ `previous`) 통과. 28개 사례 모두 두 갈래 실행이 성공했고(56/56, 재시도 0) 판정이 빠짐없이 있다.
   - 신규 5개 사례 기대 합: `skill` **23/23**(`previous` 6/23). `sprint-plan`의 DoR 기대도 통과했다.
   - `previous` 통과 → `skill` 실패 기대: 1건. `metric-sql` 기대 1(첫 예약과 같은 시각의 예약을 재예약으로 셈, SQL 주석 없음)이며 분류는 "기타"다. 스킬 밖 사례로 두 갈래 모두 플레이북을 열지 않았고, iteration-18에서는 두 갈래 모두 같은 기대에 실패했으므로 이번 변경과 연결되지 않는다(추론). 그 밖에 `skill`이 놓친 기대는 `retention-ideas` 1건으로, `previous`도 같은 기대를 놓쳤다.
-  - 참고 부호 검정(사례별 기대 합): `skill` 우세 11, 열세 1, 같음 16. 양측 p ≈ 0.006. 판정 순위는 `skill` 17승 11패, rubric 평균 4.61 대 3.82. 비용: `skill` $19.35, `previous` $16.37.
+  - 참고 부호 검정(사례별 기대 합): 28개 사례 전체는 `skill` 우세 11, 열세 1, 같음 16(양측 p ≈ 0.006)이고, 판정 순위는 17승 11패, rubric 평균은 4.61 대 3.82다. 신규 4개 플레이북 사례는 `previous`에 해당 플레이북이 없으므로, 기존 23개 사례만 따로 보면 우세 7, 열세 1, 같음 15(양측 p ≈ 0.070), 판정 순위 12승 11패, rubric 평균 4.61 대 4.13이다. 비용: `skill` $19.35, `previous` $16.37.
+- 결과 해석: 비교 기준 `8c54832`는 5단계 머지본이므로, 이 차이에는 6단계 플레이북 추가와 이번 재구성이 함께 들어 있다. 기존 23개 사례의 +11 가운데 대부분은 `previous`가 요약만 답하던 사례(`startup-canvas` +3, `strategy-tradeoffs` +3, `risk-review`, `customer-journey`, `interview-prep`, `cohort-analysis` 각 +1)에서 나왔다. 이 사례들에서는 답이 저장본 본문을 그대로 실으면서 판정자가 볼 수 있는 내용이 늘었다(예: `startup-canvas` 답 2,108자 → 17,356자). 이는 의도한 효과이지만, 저장본 자체의 질이 나아졌다는 증거는 아니다. `metrics-dashboard` +2는 `previous`도 G1을 통과한 사례라 공통 계약과는 무관하다. 단일 실행이므로 작은 차이는 우연일 수 있다.
+- 크기: 플레이북 11개 124,080 → 106,586바이트(−17,494, −14.1%), `SKILL.md` 9,494 → 14,017바이트, 합계 −12,971바이트. 게이트가 아니라 결과로 기록한다.
+- 지운 조항의 대응: 플레이북에서 지운 계약 문장마다 같은 의무를 맡는 `SKILL.md` 문장은 아래와 같다.
+
+  | 플레이북에서 지운 조항 | 맡는 `SKILL.md` 절 |
+  | --- | --- |
+  | 결과 파일 위치(지정 경로, 기본 런타임 경로), 다시 쓰거나 채울 파일, 원본 안의 메모·절 | 산출물 계약 · 쓰는 곳 |
+  | 읽을 자료로만 가리킨 파일 보호, 요청하지 않은 저장소 파일 금지 | 산출물 계약 · 쓰는 곳 |
+  | 런타임 저장본을 다시 읽어 본문 전체를 그대로 싣기, "핵심 요약" 대체 금지 | 산출물 계약 · 답 |
+  | 지정 파일의 경로와 필수 항목, 후속 인계 결과 동반 | 산출물 계약 · 답 (항목은 플레이북의 고정 접두사 줄) |
+  | 질문으로 끝나는 분기, 파일 없는 초안 반환 | 산출물 계약 · 답 (예외 본문은 플레이북에 남김) |
+  | `research` 읽기 전용 인계, `Unresolved`, 미확인 외부 수치 표시 | 인계 · `research` 읽기 전용 인계 |
+  | 조사 메모 저장과 보호 경로 대조 | 산출물 계약 · 조사 메모 |
+  | `akinator`에 결정 하나씩 넘기기 | 인계 · `akinator` 인계 (발동 조건과 예외는 플레이북에 남김) |
+  | 후속 인계의 미처리·완료 범위, 보호 경로 목록, 충돌 시 대체 파일, 되풀이 금지 | 인계 · 후속 인계와 경로 보호 |
+  | 사람이 없는 실행, 사람 질문 규칙 | 사람이 없는 실행 |
+
+- 구현 검토 council(Claude·Codex·Gemini) 1회차 지적으로 래퍼의 사전 검증과 중단 처리, 답 조항의 기준(실제로 저장한 곳), `risk-review` 형식의 출시 전 Tiger 수 칸, `planning` 선택 인계 문장, 검사기의 줄바꿈 정규화(CRLF만)와 객체가 아닌 `meta.json` 처리를 고치고, 기존 23개 사례의 통계를 따로 적었다. 고친 뒤 유료 평가는 다시 돌리지 않았다.
 - 선택 시험(`route.ts`): `SKILL.md`의 `description`과 `scripts/skill-eval/routing/pm.json`이 `4620189`·`ffd82d3`과 동일하므로 이전 결과(61/61, 100%)를 재사용한다. `git diff 4620189..HEAD`로 `description`과 `pm.json`이 바뀌지 않았음을 확인했다.

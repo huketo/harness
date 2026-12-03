@@ -199,7 +199,7 @@ describe("g1-check", () => {
 		}
 	});
 
-	it("fails when meta.json reports rc=1 or timedOut=true", () => {
+	it("fails when meta.json reports rc=1, timedOut=true, or is not an object", () => {
 		const dir = makeTempIter();
 		try {
 			writeRun(dir, "new-product", "skill", {
@@ -219,6 +219,15 @@ describe("g1-check", () => {
 			const toFail = checkCase(dir, SAMPLE_ENTRY, "previous");
 			assert.equal(toFail.pass, false);
 			assert.match(toFail.reasons.join(" "), /timedOut=true/);
+
+			writeRun(dir, "new-product", "skill", {
+				meta: null,
+				finalText: SAMPLE_TABLE,
+				files: { "topic/assumption-map.md": SAMPLE_TABLE },
+			});
+			const nullMeta = checkCase(dir, SAMPLE_ENTRY, "skill");
+			assert.equal(nullMeta.pass, false);
+			assert.match(nullMeta.reasons.join(" "), /invalid meta\.json/);
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
 		}
