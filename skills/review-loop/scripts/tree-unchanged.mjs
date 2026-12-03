@@ -31,6 +31,8 @@ import {
 	headNeverMoved,
 	inspectNestedWorktrees,
 	parseWorktrees,
+	readReflogBuffer,
+	reflogBuffersEqual,
 	reflogEntries,
 	removeNestedWorktrees,
 	resolveDefaultBranch,
@@ -240,7 +242,7 @@ function cleanup(worktree, sha, beforeFile) {
 	if (git(wtReal, "rev-parse", "HEAD").trim() !== head) refuse("worktree HEAD moved during cleanup");
 
 	try {
-		if (nestedCheck.nested.length > 0) removeNestedWorktrees(nestedCheck.nested, here);
+		if (nestedCheck.nested.length > 0) removeNestedWorktrees(nestedCheck.nested);
 		const liveDefBranch = resolveDefaultBranch(mainReal);
 		if (!liveDefBranch || liveDefBranch !== defBranch || branch === liveDefBranch) {
 			throw new Error("default branch changed or could not be re-verified");
@@ -248,7 +250,9 @@ function cleanup(worktree, sha, beforeFile) {
 		assertNoNestedGitDirs(wtReal);
 		if (git(wtReal, "symbolic-ref", "HEAD").trim() !== ref) throw new Error("worktree branch changed during cleanup");
 		if (git(wtReal, "rev-parse", "HEAD").trim() !== head) throw new Error("worktree HEAD moved during cleanup");
-		const finalBranchLog = reflogEntries(join(commonDir, "logs", ref));
+		const branchLogFile = join(commonDir, "logs", ref);
+		const branchLogBuf = readReflogBuffer(branchLogFile);
+		const finalBranchLog = reflogEntries(branchLogFile);
 		const finalHeadLog = reflogEntries(git(wtReal, "rev-parse", "--path-format=absolute", "--git-path", "logs/HEAD").trim());
 		if (!branchNeverMoved(finalBranchLog, head) || !headNeverMoved(finalHeadLog, (oid) => oid === head)) {
 			throw new Error("worktree reflogs changed during cleanup");
@@ -262,6 +266,9 @@ function cleanup(worktree, sha, beforeFile) {
 		const postRemoveDef = resolveDefaultBranch(mainReal);
 		if (!postRemoveDef || postRemoveDef !== defBranch || branch === postRemoveDef) {
 			throw new Error("default branch changed or could not be re-verified before ref deletion");
+		}
+		if (!reflogBuffersEqual(readReflogBuffer(branchLogFile), branchLogBuf)) {
+			throw new Error("branch reflog changed before ref deletion");
 		}
 		if (!git(mainReal, "worktree", "list", "--porcelain").split("\n").includes(`branch ${ref}`)) {
 			git(mainReal, "update-ref", "--no-deref", "-d", ref, head);

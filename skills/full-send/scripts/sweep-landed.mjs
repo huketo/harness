@@ -267,19 +267,28 @@ export function assertNoNestedGitDirs(dir) {
 	walk(rootReal, "");
 }
 
-/** Read raw contents of a branch reflog and its worktree HEAD reflog (null when absent) to detect commit+reset races. */
+/** Read a reflog file as raw bytes (`Buffer`), or `null` when absent, so comparisons never conflate distinct non-UTF-8 byte sequences. */
+export function readReflogBuffer(file) {
+	try {
+		return readFileSync(file);
+	} catch (error) {
+		if (error?.code === "ENOENT") return null;
+		throw error;
+	}
+}
+
+/** Byte-for-byte equality for nullable reflog `Buffer` snapshots. */
+export function reflogBuffersEqual(a, b) {
+	if (a === null && b === null) return true;
+	if (a === null || b === null) return false;
+	return a.equals(b);
+}
+
+/** Capture raw bytes of a branch reflog and its worktree HEAD reflog to detect commit+reset races. */
 function captureReflogFiles(commonDir, ref, wtPath) {
-	const readOrNull = (file) => {
-		try {
-			return readFileSync(file, "utf8");
-		} catch (error) {
-			if (error?.code === "ENOENT") return null;
-			throw error;
-		}
-	};
 	const branchFile = join(commonDir, "logs", ref);
 	const headFile = safeGit(wtPath, ["rev-parse", "--path-format=absolute", "--git-path", "logs/HEAD"]);
-	return { branchRaw: readOrNull(branchFile), headRaw: readOrNull(headFile) };
+	return { branchBuf: readReflogBuffer(branchFile), headBuf: readReflogBuffer(headFile) };
 }
 
 /** The entries of `git worktree list --porcelain`; the first one is the main worktree. */
@@ -307,14 +316,13 @@ export function parseWorktrees(porcelain) {
  * branch and HEAD reflogs never moved from creation (and are at or before `maxReflogTime` when supplied) and has no
  * suppressed index flags; otherwise `{ ok: false, reason, nested: [] }`.
  */
-export function inspectNestedWorktrees(parentPath, hereReal, { defaultBranchCache = null, enclosingRealPath = null, maxReflogTime = null } = {}) {
+export function inspectNestedWorktrees(parentPath, hereReal, { defaultBranchCache = null, maxReflogTime = null } = {}) {
 	let parentReal;
 	try {
 		parentReal = realpathSync(parentPath);
 	} catch {
 		return { ok: false, reason: "its worktree directory could not be resolved", nested: [] };
 	}
-	const enclosing = enclosingRealPath ?? verifyEnclosingT3Worktree(parentReal) ?? findEnclosingT3Worktree(parentReal);
 	const cache = defaultBranchCache ?? new Map();
 	const nested = [];
 
@@ -431,14 +439,15 @@ export function inspectNestedWorktrees(parentPath, hereReal, { defaultBranchCach
 			if (maxReflogTime !== null && (!branchLog.every((e) => e.time <= maxReflogTime) || !headLog.every((e) => e.time <= maxReflogTime))) {
 				return fail(`nested worktree (${rel}) has not been idle for 24 hours`);
 			}
-			if (!hasT3Lifecycle(mainReal, childReal, entry.branch, branchLog, { enclosingRealPath: enclosing })) {
+			const childEnclosing = findEnclosingT3Worktree(childReal);
+			if (!hasT3Lifecycle(mainReal, childReal, entry.branch, branchLog, { enclosingRealPath: childEnclosing })) {
 				return fail(`nested worktree (${rel}) lacks T3 lifecycle proof`);
 			}
 
 			// Recurse into this verified child worktree first so grandchildren are removed before their parent (postorder).
 			const sub = walk(childReal, rel);
 			if (!sub.ok) return sub;
-			nested.push({ name: rel, path: childReal, mainPath: mainReal, commonDir: childCommonDir, defaultBranch: childDefault, enclosingPath: enclosing, branch: entry.branch, ref, tip });
+			nested.push({ name: rel, path: childReal, mainPath: mainReal, commonDir: childCommonDir, defaultBranch: childDefault, branch: entry.branch, ref, tip });
 		}
 		return { ok: true, reason: null, nested };
 	}
@@ -450,9 +459,9 @@ export function inspectNestedWorktrees(parentPath, hereReal, { defaultBranchCach
  * Remove validated nested child worktrees and their unmoved branches in postorder before removing their parent.
  * Immediately before removing each child: refreshes its remote default branch first, then runs local-only subtree,
  * HEAD, reflog, T3 lifecycle (including enclosing registration), and index-flag checks; after worktree removal,
- * refreshes the remote default again before compare-and-swap ref deletion.
+ * refreshes the remote default again and verifies the branch reflog bytes did not change before CAS ref deletion.
  */
-export function removeNestedWorktrees(nested, hereReal, { maxReflogTime = null } = {}) {
+export function removeNestedWorktrees(nested, { maxReflogTime = null } = {}) {
 	const removed = [];
 	for (const child of nested) {
 		const liveChildDefault = resolveDefaultBranch(child.mainPath);
@@ -463,7 +472,9 @@ export function removeNestedWorktrees(nested, hereReal, { maxReflogTime = null }
 		if (safeGit(child.path, ["symbolic-ref", "HEAD"]) !== child.ref || safeGit(child.path, ["rev-parse", "HEAD"]) !== child.tip) {
 			throw new Error(`nested worktree ${child.name} moved since it was checked`);
 		}
-		const branchLog = reflogEntries(join(child.commonDir, "logs", child.ref));
+		const branchLogFile = join(child.commonDir, "logs", child.ref);
+		const branchLogBuf = readReflogBuffer(branchLogFile);
+		const branchLog = reflogEntries(branchLogFile);
 		const headLog = reflogEntries(safeGit(child.path, ["rev-parse", "--path-format=absolute", "--git-path", "logs/HEAD"]));
 		if (!branchNeverMoved(branchLog, child.tip) || !headNeverMoved(headLog, (oid) => oid === child.tip)) {
 			throw new Error(`nested worktree ${child.name} reflogs changed since it was checked`);
@@ -482,6 +493,9 @@ export function removeNestedWorktrees(nested, hereReal, { maxReflogTime = null }
 		const postRemoveChildDefault = resolveDefaultBranch(child.mainPath);
 		if (!postRemoveChildDefault || (child.defaultBranch && postRemoveChildDefault !== child.defaultBranch) || child.branch === postRemoveChildDefault) {
 			throw new Error(`nested worktree ${child.name} default branch changed before ref deletion`);
+		}
+		if (!reflogBuffersEqual(readReflogBuffer(branchLogFile), branchLogBuf)) {
+			throw new Error(`nested worktree ${child.name} branch reflog changed before ref deletion`);
 		}
 		if (!safeGit(child.mainPath, ["worktree", "list", "--porcelain"]).split("\n").includes(`branch ${child.ref}`)) {
 			safeGit(child.mainPath, ["update-ref", "--no-deref", "-d", child.ref, child.tip]);
@@ -738,6 +752,8 @@ function main() {
 		const nestedNote = plannedNested.length > 0 ? ` (+${plannedNested.length} nested)` : "";
 		const where = worktree ? ` and worktree ${worktree.realPath ?? worktree.path}${nestedNote}` : "";
 		if (apply) {
+			const branchLogFile = join(commonDir, "logs", ref);
+			let expectedBranchLogBuf = worktree?.reflogSnap ? worktree.reflogSnap.branchBuf : readReflogBuffer(branchLogFile);
 			const liveDefault = resolveDefaultBranch(cwd);
 			if (!liveDefault || liveDefault !== defaultBranch) {
 				process.stderr.write("sweep-landed: origin's default branch changed or could not be re-verified; aborting deletion\n");
@@ -751,7 +767,7 @@ function main() {
 					const freshNested = inspectNestedWorktrees(wtPath, here, { defaultBranchCache, maxReflogTime: applyCutoff });
 					if (!freshNested.ok) throw new Error(freshNested.reason);
 					if (freshNested.nested.length > 0) {
-						const removedChildren = removeNestedWorktrees(freshNested.nested, here, { maxReflogTime: applyCutoff });
+						const removedChildren = removeNestedWorktrees(freshNested.nested, { maxReflogTime: applyCutoff });
 						for (const child of removedChildren) {
 							if (child.commonDir === commonDir) removedByNested.add(child.ref);
 						}
@@ -765,9 +781,10 @@ function main() {
 					if (git(["symbolic-ref", "HEAD"], wtPath) !== ref || git(["rev-parse", "HEAD"], wtPath) !== tip) throw new Error("its worktree moved during nested cleanup");
 					if (worktree.reflogSnap) {
 						const currentSnap = captureReflogFiles(commonDir, ref, wtPath);
-						if (currentSnap.branchRaw !== worktree.reflogSnap.branchRaw || currentSnap.headRaw !== worktree.reflogSnap.headRaw) {
+						if (!reflogBuffersEqual(currentSnap.branchBuf, worktree.reflogSnap.branchBuf) || !reflogBuffersEqual(currentSnap.headBuf, worktree.reflogSnap.headBuf)) {
 							throw new Error("its reflogs changed during cleanup");
 						}
+						expectedBranchLogBuf = currentSnap.branchBuf;
 					}
 					if (!landed && !unmovedT3Idle()) throw new Error("its T3 reflogs or idle proof changed during cleanup");
 					if (landed && unmoved && !idle()) throw new Error("its reflogs or idle proof changed during cleanup");
@@ -778,6 +795,9 @@ function main() {
 				if (!preDeleteDefault || preDeleteDefault !== defaultBranch || branch === preDeleteDefault) {
 					process.stderr.write("sweep-landed: origin's default branch changed or could not be re-verified; preserving ref and aborting deletion\n");
 					process.exit(1);
+				}
+				if (!reflogBuffersEqual(readReflogBuffer(branchLogFile), expectedBranchLogBuf)) {
+					throw new Error("its branch reflog changed before ref deletion");
 				}
 				if (git(["worktree", "list", "--porcelain"]).split("\n").includes(`branch ${ref}`)) throw new Error("checked out in a worktree");
 				git(["update-ref", "--no-deref", "-d", ref, tip]);

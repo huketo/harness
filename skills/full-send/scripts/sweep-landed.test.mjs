@@ -390,12 +390,17 @@ test("nested child worktrees are scanned recursively in postorder, require T3 pr
 	assert.doesNotMatch(git(childRepo, "worktree", "list", "--porcelain"), /prunable/);
 	assert.doesNotMatch(git(grandRepo, "worktree", "list", "--porcelain"), /prunable/);
 
-	// Re-create nested child & grandchild so parent sweep also proves 3-level postorder removal from the root.
-	execFileSync("git", ["worktree", "add", "-q", "-b", id8, nestedChildDir, "main"], { cwd: childRepo, env: oldEnv });
-	execFileSync("git", ["branch", "-m", id8, "nested-parent"], { cwd: childRepo, env: oldEnv });
+	// Re-create nested child & grandchild with DIFFERENT verified T3 IDs at outer vs middle (S15) so parent sweep
+	// proves 3-level postorder removal resolves each child's immediate verified enclosing T3 worktree.
+	const midId8 = "aabbccdd";
+	const midT3Dir = join(parentDir, "deps", `${midId8}-1111222233334444`);
+	mkdirSync(join(parentDir, "deps"), { recursive: true });
+	execFileSync("git", ["worktree", "add", "-q", "-b", midId8, midT3Dir, "main"], { cwd: childRepo, env: oldEnv });
+	execFileSync("git", ["branch", "-m", midId8, "nested-parent"], { cwd: childRepo, env: oldEnv });
 	execFileSync("git", ["config", "--local", "branch.nested-parent.t3-merge-base", "main"], { cwd: childRepo, env: oldEnv });
-	execFileSync("git", ["worktree", "add", "-q", "-b", id8, nestedGrandDir, "main"], { cwd: grandRepo, env: oldEnv });
-	execFileSync("git", ["branch", "-m", id8, "nested-parent"], { cwd: grandRepo, env: oldEnv });
+	const midGrandDir = join(midT3Dir, "grand-child");
+	execFileSync("git", ["worktree", "add", "-q", "-b", midId8, midGrandDir, "main"], { cwd: grandRepo, env: oldEnv });
+	execFileSync("git", ["branch", "-m", midId8, "nested-parent"], { cwd: grandRepo, env: oldEnv });
 	execFileSync("git", ["config", "--local", "branch.nested-parent.t3-merge-base", "main"], { cwd: grandRepo, env: oldEnv });
 
 	// Once clean, sweeping parent removes grandchild -> child -> parent in postorder with zero prunable entries.
@@ -571,15 +576,15 @@ test("direct child-repo sweep verifies enclosing T3 worktree, same-repo parent-f
 	const lateInsideChild = join(s7Child, "late-nested");
 	mkdirSync(lateInsideChild, { recursive: true });
 	git(lateInsideChild, "init", "-q");
-	assert.throws(() => removeNestedWorktrees(plan.nested, clone), /contains a nested git repository or worktree \(late-nested\)/);
+	assert.throws(() => removeNestedWorktrees(plan.nested), /contains a nested git repository or worktree \(late-nested\)/);
 	assert.equal(existsSync(lateInsideChild), true);
 	rmSync(lateInsideChild, { recursive: true, force: true });
 	// S5: losing the child's T3 config marker after planning blocks removeNestedWorktrees.
 	git(childRepo, "config", "--local", "--unset", "branch.child-s7.t3-merge-base");
-	assert.throws(() => removeNestedWorktrees(plan.nested, clone), /lacks T3 lifecycle proof/);
+	assert.throws(() => removeNestedWorktrees(plan.nested), /lacks T3 lifecycle proof/);
 	assert.equal(existsSync(s7Child), true);
 	git(childRepo, "config", "--local", "branch.child-s7.t3-merge-base", "main");
-	removeNestedWorktrees(plan.nested, clone);
+	removeNestedWorktrees(plan.nested);
 	assert.equal(existsSync(s7Child), false);
 
 	// S11: same-repository parent (`a-same-parent`) containing nested child (`b-same-child`) of the SAME repo plus
@@ -795,6 +800,64 @@ exec git-upload-pack "$@"
 		assert.equal(s6Res.status, 1, s6Res.stdout + s6Res.stderr);
 		assert.match(s6Res.stderr, /preserving ref and aborting deletion/);
 		assert.equal(execFileSync("git", ["for-each-ref", "--format=%(refname:short)", "refs/heads/trunk"], { cwd: repo, encoding: "utf8", env: sEnv }).trim(), "trunk");
+		// Restore bare HEAD to main for S14 checks.
+		execFileSync("git", ["symbolic-ref", "HEAD", "refs/heads/main"], { cwd: bare, env: sEnv });
+		execFileSync("git", ["config", "--unset", "remote.origin.uploadpack"], { cwd: repo, env: sEnv });
+		execFileSync("git", ["branch", "-D", "trunk"], { cwd: repo, env: sEnv });
+
+		// S14 (with worktree): branch advanced to a new commit and restored to original tip during post-worktree-remove ls-remote preserves the ref & reflog.
+		const s14Wt = makeLanded("race-s14-wt");
+		const mainHead = execFileSync("git", ["rev-parse", "main"], { cwd: repo, encoding: "utf8", env: sEnv }).trim();
+		const s14WtCount = join(rRoot, "s14-wt-count");
+		const s14WtPack = join(rRoot, "s14-wt-uploadpack.sh");
+		writeFileSync(
+			s14WtPack,
+			`#!/bin/sh
+n=$(cat "${s14WtCount}" 2>/dev/null || echo 0)
+n=$((n + 1))
+echo "$n" > "${s14WtCount}"
+if [ "$n" = "5" ]; then
+  git -C "${repo}" update-ref -m "late-advance" refs/heads/race-s14-wt "${mainHead}"
+  git -C "${repo}" update-ref -m "late-restore" refs/heads/race-s14-wt "${s14Wt.tip}"
+fi
+exec git-upload-pack "$@"
+`,
+		);
+		chmodSync(s14WtPack, 0o755);
+		execFileSync("git", ["config", "remote.origin.uploadpack", s14WtPack], { cwd: repo, env: sEnv });
+		const s14WtRes = spawnSync(process.execPath, [SCRIPT, "--apply"], { cwd: repo, encoding: "utf8", env: sEnv });
+		assert.equal(s14WtRes.status, 1, s14WtRes.stdout + s14WtRes.stderr);
+		assert.match(s14WtRes.stdout, /failed {2}race-s14-wt.*branch reflog changed before ref deletion/);
+		assert.equal(execFileSync("git", ["for-each-ref", "--format=%(refname:short)", "refs/heads/race-s14-wt"], { cwd: repo, encoding: "utf8", env: sEnv }).trim(), "race-s14-wt");
+		assert.match(execFileSync("git", ["reflog", "show", "race-s14-wt"], { cwd: repo, encoding: "utf8", env: sEnv }), /late-advance/);
+		execFileSync("git", ["config", "--unset", "remote.origin.uploadpack"], { cwd: repo, env: sEnv });
+		execFileSync("git", ["branch", "-D", "race-s14-wt"], { cwd: repo, env: sEnv });
+
+		// S14 (without worktree): branch advanced and restored during pre-delete ls-remote preserves the ref & reflog.
+		execFileSync("git", ["branch", "race-s14-nowt", s14Wt.tip], { cwd: repo, env: sEnv });
+		const s14NoWtCount = join(rRoot, "s14-nowt-count");
+		const s14NoWtPack = join(rRoot, "s14-nowt-uploadpack.sh");
+		// Call 1: startup ls-remote; Call 2: fetch; Call 3: apply liveDefault; Call 4: preDeleteDefault right before CAS delete.
+		writeFileSync(
+			s14NoWtPack,
+			`#!/bin/sh
+n=$(cat "${s14NoWtCount}" 2>/dev/null || echo 0)
+n=$((n + 1))
+echo "$n" > "${s14NoWtCount}"
+if [ "$n" = "4" ]; then
+  git -C "${repo}" update-ref -m "nowt-advance" refs/heads/race-s14-nowt "${mainHead}"
+  git -C "${repo}" update-ref -m "nowt-restore" refs/heads/race-s14-nowt "${s14Wt.tip}"
+fi
+exec git-upload-pack "$@"
+`,
+		);
+		chmodSync(s14NoWtPack, 0o755);
+		execFileSync("git", ["config", "remote.origin.uploadpack", s14NoWtPack], { cwd: repo, env: sEnv });
+		const s14NoWtRes = spawnSync(process.execPath, [SCRIPT, "--apply"], { cwd: repo, encoding: "utf8", env: sEnv });
+		assert.equal(s14NoWtRes.status, 1, s14NoWtRes.stdout + s14NoWtRes.stderr);
+		assert.match(s14NoWtRes.stdout, /failed {2}race-s14-nowt.*branch reflog changed before ref deletion/);
+		assert.equal(execFileSync("git", ["for-each-ref", "--format=%(refname:short)", "refs/heads/race-s14-nowt"], { cwd: repo, encoding: "utf8", env: sEnv }).trim(), "race-s14-nowt");
+		assert.match(execFileSync("git", ["reflog", "show", "race-s14-nowt"], { cwd: repo, encoding: "utf8", env: sEnv }), /nowt-advance/);
 	} finally {
 		rmSync(rRoot, { recursive: true, force: true });
 	}
