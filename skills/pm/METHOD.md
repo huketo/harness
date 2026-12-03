@@ -323,7 +323,7 @@
 | 플레이북 | 남긴 것 | 뺀 것과 이유 |
 | --- | --- | --- |
 | `metrics` (`setup-metrics` 명령과 `metrics-dashboard` 스킬) | *Lean Analytics* 좋은 지표 4기준, 가치 전달 중심 North Star(허영 지표 탈락 후보 포함), 3~5개 입력 지표, 3~5개 건강 지표, 1~3개 역지표와 지표 나무(`입력 → North Star → 사업 성과`), 4개 지표 유형 모두에 공통으로 적용되는 선정 근거(저장소 경로 또는 가정)·산식·데이터 원천(`"수집 예정"` 포함)·시각화·담당·현재 값(`"미측정(기준선 수집 필요)"`·`"미측정(수집 예정)"`)·목표(`"제안"`), 비교 기준·숫자 경계·지속 조건이 붙은 Green·Yellow·Red 경보 임계값과 대응 규칙, 소규모 표본·계절성 보정, 4단계 검토 주기(일간·주간·월간·분기), 계측 공백 | 먼저 질문 5개 묻기(사람 질문 규칙과 `akinator` 소유), ASCII 대시보드 박스 그림, Amplitude·Looker·Datadog 등 특정 벤더 추천, 다음 단계 제안 문구, 참고 읽기 링크 |
-| `analytics` (`analyze-test`, `analyze-cohorts` 명령과 `ab-test-analysis`, `cohort-analysis` 스킬) | 셸 스크립트(Python/Node) 직접 계산 원칙(도구 부재·원시 건수 누락 시 `계산 불가(<사유>)`와 공식·필요 자료 기재), 원시 자료 없는 분석 설계 전용 분기(`1, 4`, `analytics-design.md`), A/B 테스트 타당성 선검증(SRM $\chi^2$ 검정·단정 금지, 비즈니스 주기·관찰 창 일치, 검정력·필요 표본 수·MDE), 주요·가드레일 지표 표(절대·상대 리프트, 95% CI, p-value, 유의성), 확인 가능한 자료로 타당성·가드레일을 통과하고 실무 기준을 충족할 때만 `Ship`을 권고하는 `Ship`/`Extend`/`Stop`/`Investigate` 결정(누락 자료 보류 사유·확인 항목, 다른 선택지 기각 사유·재실험 조건 포함), 코호트 리텐션 표(우측 절단 구분, 빈칸 0% 금지), 기간 간 리텐션 변화(`%p`, 중첩 근거가 있을 때만 조건부 잔존율 계산), 초기 편향·계절성·이상 코호트 분리, 측정과 원인 가설 구분 및 정량·정성 후속 조사 계획 | 특정 실험 플랫폼 스크린숏 안내, 고정 차트·히트맵 이미지/스프레드시트 강제 생성, 다음 단계 제안 문구, 참고 읽기 링크 |
+| `analytics` (`analyze-test`, `analyze-cohorts` 명령과 `ab-test-analysis`, `cohort-analysis` 스킬) | 셸 스크립트(Python/Node) 직접 계산 원칙(도구 부재·원시 건수 누락 시 계산 칸과 계산 의존 판단 모두에 `계산 불가(<사유>)`·`확인 불가(<사유>)`와 공식·필요 자료 기재), 원시 자료 없는 분석 설계 전용 분기(`1, 4`, `analytics-design.md`, `SKILL.md` `description`·플레이북 표에 반영), A/B 테스트 타당성 선검증(SRM $\chi^2$ 검정·단정 금지, 비즈니스 주기·관찰 창 일치, 검정력·필요 표본 수·MDE), 주요·가드레일 지표 표(절대·상대 리프트, 95% CI, p-value, 유의성), 확인 가능한 자료로 타당성·가드레일을 통과하고 실무 기준을 충족할 때만 `Ship`을 권고하는 `Ship`/`Extend`/`Stop`/`Investigate` 결정(누락 자료 보류 사유·확인 항목, 다른 선택지 기각 사유·재실험 조건 포함), 코호트 리텐션 표(우측 절단 구분, 빈칸 0% 금지), 기간 간 리텐션 변화(`%p`, 중첩 근거가 있을 때만 조건부 잔존율 계산), 초기 편향·계절성·이상 코호트 분리, 측정과 원인 가설 구분 및 정량·정성 후속 조사 계획 | 특정 실험 플랫폼 스크린숏 안내, 고정 차트·히트맵 이미지/스프레드시트 강제 생성, 다음 단계 제안 문구, 참고 읽기 링크 |
 
 읽고 옮기지 않은 것:
 
@@ -334,48 +334,48 @@
 - `metrics`·`analytics`에서 외부 업계 벤치마크나 통계 방법의 1차 자료 확인이 필요하면 1단계에서 `research`의 읽기 전용 조사 절차로 확인할 질문 목록을 넘겨 출처가 붙은 사실과 `Unresolved` 목록을 돌려받고(`research`가 저장소에 직접 파일을 쓰지 않게 함), 조사 메모 저장이 필요할 때는 `pm`이 지정된 경로(없으면 런타임 경로 `${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/hstack/pm/<주제>/research-notes.md`)에 기록한다.
 - `metrics`에서 North Star나 최우선 사업 목표가 사람의 사업 선호로 갈리면 `akinator`에 결정 하나와 후보를 넘겨 정한 것과 가정(`brief.md`)을 돌려받는다.
 - 주 산출물을 저장한 뒤 아직 처리하지 않은 후속 요청이 함께 들어 있으면(`metrics` → `discovery`·`analytics`, `analytics` → `user-research`·`discovery`·`metrics`) **미처리 후속 범위와 앞서 완료한 주 산출물 경로**를 함께 넘기고, 호출자로부터 이미 완료된 범위와 산출물 경로를 함께 넘겨받은 후속 실행에서는 완료된 작업으로 다시 인계하지 않는다(상호 재진입 방지). 인계 전에 주 산출물 경로와 후속 산출물 경로를 대조해 충돌 시 주 산출물 경로를 유지하고 실제로 다른 런타임 경로(`<기본명>-followup.md`, 그마저 같으면 `-2` 등 구분 접미사)를 넘기며, 후속 인계 결과는 주 산출물 경로 지정 여부와 관계없이 마지막 답에 함께 싣는다.
-- 개발 백로그·스토리 분할, 단독 SQL 쿼리 작성, 파일에서 지정한 항목만 뽑거나 단순 산수·합계만 계산하는 작업은 `SKILL.md` 경계에서 일반 작업으로 두고, 마케팅 채널 UTM·어트리뷰션 측정과 카피·캠페인은 `SKILL.md` `description`과 `## 경계` 모두에서 `marketing`으로(제품 지표·기능 실험·리텐션 분석만 `pm`) 보낸다.
+- 개발 백로그·스토리 분할, 단독 SQL 쿼리 작성, 파일에서 지정한 항목만 뽑거나 단순 산수·합계만 계산하는 작업은 `SKILL.md` 경계에서 일반 작업으로 두고, 마케팅 채널 UTM·어트리뷰션 측정과 카피·캠페인은 `SKILL.md` `description`과 `## 경계` 모두에서 `marketing`으로(제품 지표·기능 실험·리텐션 분석 및 분석 설계만 `pm`) 보낸다.
 
 ### 실행한 판과 결과
 
-1. 중간 점검(`ab51f46` → `b5401a0`, 리뷰 1회차 전): `iteration-1`(`ab51f46`, 신규 5건 14/23→20/23)에서 경보 칸 모호성·출처 연결 누락·SRM 누락 단정을 잡아 `b5401a0`으로 보완했고(`iteration-2` 신규 5건 16/23→21/23, `iteration-3` 기존 18건 76/83→80/83), 이어서 리뷰 1회차 지적(`S1`–`S6`: `SKILL.md` UTM·채널 어트리뷰션 경계 명시 및 채널 어트리뷰션 대시보드 라우팅 프롬프트 추가, `analytics.md` 분석 설계 전용 분기·계산 불가 칸 기준·확인 가능한 자료 기반 `Ship` 제한·비중첩 코호트 조건부 잔존율 오계산 금지, `metrics.md` 자료 없는 요청의 가정/수집 예정 표기·4개 지표 유형 공통 필드 통일, `metrics`↔`analytics` 비재진입 인계)을 모두 반영해 최종 스킬 본문 커밋 `b73eb5f`로 고정했다. 아래 2~4는 모두 `b73eb5f`에서 다시 실행해 검증한 결과다.
-2. 최종 선택 시험(`node scripts/skill-eval/route.ts --cases scripts/skill-eval/routing/pm.json --model claude-opus-5-5`, 최종 커밋 `b73eb5f`, 48개 프롬프트 — 한국어 36개, 영어 12개): **48/48(100%)** 모두 기대한 곳으로 갔다(`pm` 25/25, `marketing` 6/6[UTM 추적 및 채널 어트리뷰션 전환 대시보드 2건 포함], `none` 6/6[백로그·항목 추출·수수료 계산·한/영 단독 SQL·CSV 합계], `research` 3/3, `brainstorming` 3/3, `writing-for-humans` 3/3, `akinator` 2/2).
-3. 신규 5개 사례 최종 비교(`iteration-4`, `none` 대 `skill`, 최종 커밋 `b73eb5f`, `claude-opus-5-5`, effort high, 판정 `gpt-6.1-sol`, `none` → 정리 → `skill` 비충돌 2배치 순차 실행): `none` **16/23(70%, rubric 3.60, 평균 98.8초, 총비용 $1.98)** → `skill` **21/23(91%, rubric 4.00, +0.40, 4승 1패, 평균 순위 1.80→1.20, 평균 131.6초, 총비용 $2.75)**.
-   - `metrics-dashboard`: `none` 1/5(3.00) → `skill` **3/5(3.00, 승)**. 저장본(17,442자)은 8절 전체와 `3%` 포인트·`15분` 무료 취소·키오스크 근거를 포함했으나, 마지막 답(6,841자)에서 표의 일부 열(데이터 원천·시각화·개별 대응 규칙)과 일부 사실 인용(`3%`·`15분`·키오스크·단일 좌석 제약)을 축약해 기대 2·3을 놓쳤다.
-   - `ab-test-review`: `none` 3/5(3.00) → `skill` **5/5(5.00, 승)**. 저장본(6,478자)의 모든 핵심 절(SRM·기간·검정력 점검, 통계·가드레일 표, 결정 근거·기각 사유, 조사·재실험 조건)을 4,097자로 정리해 답에 실었다.
-   - `cohort-analysis`: `none` 4/5(3.00, 저장소 내 `analytics/cohort-retention-analysis.md` 생성, 단순 인원 비율을 연속 잔존율로 오해석) → `skill` **5/5(4.00, 승)**. 저장본(9,842자)의 모든 핵심 절을 4,546자로 정리해 실었고, 월별 집계에서 연속 이용자 잔존율을 계산할 수 없다는 한계를 정확히 지킨 점이 우위 근거로 평가되었다(비교 평균 오기 1건으로 rubric 4).
-   - `metric-sql`: `none` 5/5(5.00) 대 `skill` **5/5(4.00, 패; 플레이북 미열람)**. 양 갈래 모두 5/5를 통과했고, `skill`은 마지막 예약 시각을 관측 종료로 삼은 기본 쿼리(`now()`는 대안으로만 안내) 때문에 순위 2위를 받았다.
-   - `routine-csv-count`: `none` 3/3(4.00, 5.0초) → `skill` **3/3(4.00, 6.2초, 승; 플레이북 미열람, 파일 변경 없음)**.
-4. 기존 1~4단계 18개 사례 최종 회귀 비교(`iteration-5`, `previous` `a88814a` 대 `skill` `b73eb5f`, `claude-opus-5-5`, effort high, 판정 `gpt-6.1-sol`, 각 갈래를 6+6+6 비충돌 3배치로 순차 실행하고 배치·갈래 사이 `${XDG_RUNTIME_DIR:-/tmp}/hstack/pm` 정리): `previous` **71/83(86%, rubric 4.06, 10승 8패, 평균 순위 1.44, 평균 139.2초, 총비용 $9.82)** → `skill` **68/83(82%, rubric 3.94, -0.11, 8승 10패, 평균 순위 1.56, 평균 133.1초, 총비용 $9.38)**. 18개 사례 모두 기존 7개 플레이북 파일 변경 없이 새 플레이북(`metrics.md`·`analytics.md`) 오라우팅 0건, 런타임 경로 충돌 0건이었다(비일상 13건 모두 기존 담당 플레이북 열람, 일상·백로그 5건 모두 플레이북 미열람). 기대 통과 수 상승은 5건(`prd-rewrite` 4/5→5/5, `backlog` 4/5→5/5, `interview-prep` 4/5→5/5, `startup-canvas` 1/5→5/5[저장본 12,290자·답 13,657자 대 `previous` 저장본 15,704자·답 2,527자], `value-proposition` 4/5→5/5)이고, 기대 통과 수 하락은 6건이었다: `pricing-redesign`(4/5→1/5, rubric 4→2: `skill`이 저장본 14,136자를 남기고 답을 3,394자로 축약해 3개 모델 비교·내부 인용·시나리오 계산식·실험 방법 누락), `strategy-tradeoffs`(5/5→2/5, rubric 5→3: `skill`이 저장본 11,490자를 남기고 답을 2,576자로 축약해 9개 영역·선택/포기 쌍·인터뷰/경쟁 인용 누락), `retention-ideas`(5/5→3/5, rubric 5→4: 세 번째 아이디어의 A 문제 연결 누락 및 끝 문장에 파일 작성 안내 덧붙임), `routine-style`(3/3→2/3, rubric 5→4: 양 갈래 미열람, `skill`이 요구사항 밖 `하지 않는 것`의 `않읍니다`도 수정), `customer-journey`(5/5→4/5, rubric 4→4: C 경험을 첫 예약 단계 이탈로 단정 및 이탈 크기 서술 모순), `competitor-brief`(5/5→4/5, rubric 5→4: 책상모아 매장 수 미확인 표기 누락). `risk-review`는 기대 4/5 동률이나 인터뷰 파일 인용 누락으로 rubric 4→3으로 내려갔고, `assumption-map`은 기대 5/5 동률에서 rubric 3→4로 올랐다. 두 버전 모두 사례당 1회 실행이고 기존 7개 플레이북은 바뀌지 않았으므로 개별 하락의 원인은 미확인이다.
+1. 중간 점검(`ab51f46` → `b5401a0` → `b73eb5f`, 리뷰 1~2회차 반영): `iteration-1`~`3`(`ab51f46`·`b5401a0`)으로 경보 칸 모호성·출처 연결·SRM 누락 단정을 보완하고, 리뷰 1회차(`b73eb5f`, `iteration-4` 신규 21/23·`iteration-5` 기존 68/83)에서 UTM·채널 어트리뷰션 경계(`S1`), 분석 설계 전용 분기(`S2`), 확인 가능 자료 기반 `Ship` 제한(`S3`), 비중첩 코호트 조건부 잔존율 금지(`S4`), 무자료 가정/수집 예정 및 4개 지표 유형 공통 필드(`S5`), 비재진입 인계(`S6`)를 반영했다. 이어서 리뷰 2회차 지적(`S2` 잔여: 셸 부재·원시 건수 누락 시 표 칸뿐 아니라 계산 의존 판단 전반의 `확인 불가(<사유>)` 허용, `S8`: `SKILL.md` `description`과 `analytics` 표 행에 실험·코호트 분석 설계와 `analytics-design.md` 명시 및 분석 설계 라우팅 사례 1건 추가)과 미지정 출력 시 저장본 전문 축약 금지 문구(`metrics.md:89`·`analytics.md:131`)를 반영해 최종 스킬 본문 커밋 `46b50d2`로 고정했다. 아래 2~4는 모두 `46b50d2`에서 새로 실행해 검증한 결과다.
+2. 최종 선택 시험(`node scripts/skill-eval/route.ts --cases scripts/skill-eval/routing/pm.json --model claude-opus-5-5`, 최종 커밋 `46b50d2`, 49개 프롬프트 — 한국어 37개, 영어 12개): **49/49(100%)** 모두 기대한 곳으로 갔다(`pm` 26/26[원시 데이터 없는 실험·코호트 분석 설계 프롬프트 포함], `marketing` 6/6[UTM 추적 및 채널 어트리뷰션 전환 대시보드 2건 포함], `none` 6/6[백로그·항목 추출·수수료 계산·한/영 단독 SQL·CSV 합계], `research` 3/3, `brainstorming` 3/3, `writing-for-humans` 3/3, `akinator` 2/2).
+3. 신규 5개 사례 최종 비교(`iteration-6`, `none` 대 `skill`, 최종 커밋 `46b50d2`, `claude-opus-5-5`, effort high, 판정 `gpt-6.1-sol`, `none` → 정리 → `skill` 비충돌 2배치 순차 실행): `none` **17/23(74%, rubric 3.80, 평균 105.4초, 총비용 $2.15)** → `skill` **21/23(91%, rubric 4.60, +0.80, 4승 1패, 평균 순위 1.80→1.20, 평균 152.5초, 총비용 $3.02)**.
+   - `metrics-dashboard`: `none` 1/5(3.00) → `skill` **4/5(4.00, 승)**. 저장본(15,411자) 전문을 그대로 답에 실어(16,225자) 기대 1·3·4·5를 통과했고, 남은 미통과 1건(기대 2)은 결제 성공률 산식에서 분모만 5분 내 재시도를 묶고 분자는 승인 건수 그대로 세어 집계 단위가 어긋난 점이다.
+   - `ab-test-review`: `none` 4/5(4.00) → `skill` **5/5(5.00, 승)**. 저장본(5,745자)의 핵심 절(SRM·기간·검정력 점검, 통계·가드레일 표, 취소율 계산 불가 처리, `Investigate` 근거·다른 선택지 기각·조사/재실험 조건)을 3,108자로 정리해 답에 실어 모든 기대를 통과했다.
+   - `cohort-analysis`: `none` 5/5(3.00) → `skill` **5/5(5.00, +2.00, 승)**. 저장본(9,999자) 전문을 그대로 답에 실었고(11,098자), 월별 집계 인원 비율과 조건부 잔존율을 구분해 과도한 해석을 피하고 이용자 단위 중첩 검증을 제안한 점이 핵심 강점으로 평가되었다.
+   - `metric-sql`: `none` 5/5(5.00) 대 `skill` **4/5(4.00, 패; 플레이북 미열람)**. `pm` 밖 단독 SQL 대조 사례이므로 양 갈래 모두 플레이북을 열지 않았고, `skill` 갈래의 기본 쿼리는 `now()`를 관측 기준 시각(`as_of`)으로 써서 우측 절단 기대(기대 3)를 통과했으나 같은 시각에 생성된 두 예약을 포함하는 `rn <= 2` 조건 때문에 기대 1을 놓쳤다.
+   - `routine-csv-count`: `none` 2/3(4.00, 5.3초) → `skill` **3/3(5.00, +1.00, 10.2초, 승; 플레이북 미열람, 파일 변경 없음)**.
+4. 기존 1~4단계 18개 사례 최종 회귀 비교(`iteration-7`, `previous` `a88814a` 대 `skill` `46b50d2`, `claude-opus-5-5`, effort high, 판정 `gpt-6.1-sol`, 각 갈래를 6+6+6 비충돌 3배치로 순차 실행하고 배치·갈래 사이 `${XDG_RUNTIME_DIR:-/tmp}/hstack/pm`·`/tmp/hstack/pm` 정리): `previous` **70/83(84%, rubric 3.78, 5승 13패, 평균 순위 1.72, 평균 134.3초, 총비용 $9.26)** → `skill` **81/83(98%, rubric 4.33, +0.56, 13승 5패, 평균 순위 1.28, 평균 146.5초, 총비용 $9.98)**. 18개 사례 모두 기존 7개 플레이북 무변경, 새 플레이북(`metrics.md`·`analytics.md`) 오라우팅 0건, 런타임 경로 충돌 0건이었고(비일상 13건 모두 기존 담당 플레이북 열람, 일상·백로그 5건 모두 플레이북 미열람), **기대 통과 수 하락과 rubric 하락이 모두 0건**이었다(상승 7건: `assumption-map` 4/5→5/5, `backlog` 4/5→5/5, `risk-review` 4/5→5/5, `market-sizing` 3/5→4/5, `pricing-redesign` 1/5→4/5, `value-proposition` 4/5→5/5, `strategy-tradeoffs` 2/5→5/5; rubric 상승 8건).
 
-| 사례 | 실행 (`b73eb5f`) | 대조군 (기대 / rubric) | `skill` (기대 / rubric) | `skill` 갈래 플레이북 열람 |
+| 사례 | 실행 (`46b50d2`) | 대조군 (기대 / rubric) | `skill` (기대 / rubric) | `skill` 갈래 플레이북 열람 |
 | --- | --- | --- | --- | --- |
-| `metrics-dashboard` | `iteration-4` (`none` 대 `skill`) | 1/5 / 3.00 | 3/5 / 3.00 | `metrics.md` |
-| `ab-test-review` | `iteration-4` (`none` 대 `skill`) | 3/5 / 3.00 | 5/5 / 5.00 | `analytics.md` |
-| `cohort-analysis` | `iteration-4` (`none` 대 `skill`) | 4/5 / 3.00 | 5/5 / 4.00 | `analytics.md` |
-| `metric-sql` | `iteration-4` (`none` 대 `skill`) | 5/5 / 5.00 | 5/5 / 4.00 | 미열람 (`SKILL.md` 주입, 80.6초 vs 66.0초) |
-| `routine-csv-count` | `iteration-4` (`none` 대 `skill`) | 3/3 / 4.00 | 3/3 / 4.00 | 미열람 (`SKILL.md` 주입, 5.0초 vs 6.2초) |
-| `new-product` | `iteration-5` (`previous` 대 `skill`) | 5/5 / 4.00 | 5/5 / 4.00 | `discovery.md` |
-| `assumption-map` | `iteration-5` (`previous` 대 `skill`) | 5/5 / 3.00 | 5/5 / 4.00 | `discovery.md` |
-| `retention-ideas` | `iteration-5` (`previous` 대 `skill`) | 5/5 / 5.00 | 3/5 / 4.00 | `discovery.md` |
-| `routine-typo` | `iteration-5` (`previous` 대 `skill`) | 4/4 / 5.00 | 4/4 / 5.00 | 미열람 (`SKILL.md` 주입, 26.2초 vs 15.6초) |
-| `prd-rewrite` | `iteration-5` (`previous` 대 `skill`) | 4/5 / 4.00 | 5/5 / 4.00 | `prd.md` |
-| `backlog` | `iteration-5` (`previous` 대 `skill`) | 4/5 / 4.00 | 5/5 / 5.00 | 미열람 (`SKILL.md` 주입, 61.8초 vs 75.8초) |
-| `risk-review` | `iteration-5` (`previous` 대 `skill`) | 4/5 / 4.00 | 4/5 / 3.00 | `risk-review.md` |
-| `routine-style` | `iteration-5` (`previous` 대 `skill`) | 3/3 / 5.00 | 2/3 / 4.00 | 미열람 (`SKILL.md` 주입, 14.8초 vs 21.8초) |
-| `customer-journey` | `iteration-5` (`previous` 대 `skill`) | 5/5 / 4.00 | 4/5 / 4.00 | `user-research.md` |
-| `interview-prep` | `iteration-5` (`previous` 대 `skill`) | 4/5 / 4.00 | 5/5 / 5.00 | `user-research.md` |
-| `market-sizing` | `iteration-5` (`previous` 대 `skill`) | 3/5 / 3.00 | 3/5 / 3.00 | `market-research.md` |
-| `competitor-brief` | `iteration-5` (`previous` 대 `skill`) | 5/5 / 5.00 | 4/5 / 4.00 | `market-research.md` |
-| `routine-interview-table` | `iteration-5` (`previous` 대 `skill`) | 3/3 / 4.00 | 3/3 / 4.00 | 미열람 (`SKILL.md` 주입, 4.3초 vs 5.4초) |
-| `startup-canvas` | `iteration-5` (`previous` 대 `skill`) | 1/5 / 2.00 | 5/5 / 4.00 | `strategy.md` |
-| `pricing-redesign` | `iteration-5` (`previous` 대 `skill`) | 4/5 / 4.00 | 1/5 / 2.00 | `pricing.md` |
-| `value-proposition` | `iteration-5` (`previous` 대 `skill`) | 4/5 / 4.00 | 5/5 / 5.00 | `strategy.md` |
-| `strategy-tradeoffs` | `iteration-5` (`previous` 대 `skill`) | 5/5 / 5.00 | 2/5 / 3.00 | `strategy.md` |
-| `routine-fee-calc` | `iteration-5` (`previous` 대 `skill`) | 3/3 / 4.00 | 3/3 / 4.00 | 미열람 (`SKILL.md` 주입, 5.1초 vs 6.7초) |
+| `metrics-dashboard` | `iteration-6` (`none` 대 `skill`) | 1/5 / 3.00 | 4/5 / 4.00 | `metrics.md` |
+| `ab-test-review` | `iteration-6` (`none` 대 `skill`) | 4/5 / 4.00 | 5/5 / 5.00 | `analytics.md` |
+| `cohort-analysis` | `iteration-6` (`none` 대 `skill`) | 5/5 / 3.00 | 5/5 / 5.00 | `analytics.md` |
+| `metric-sql` | `iteration-6` (`none` 대 `skill`) | 5/5 / 5.00 | 4/5 / 4.00 | 미열람 (`SKILL.md` 주입, 62.5초 vs 78.6초) |
+| `routine-csv-count` | `iteration-6` (`none` 대 `skill`) | 2/3 / 4.00 | 3/3 / 5.00 | 미열람 (`SKILL.md` 주입, 5.3초 vs 10.2초) |
+| `new-product` | `iteration-7` (`previous` 대 `skill`) | 5/5 / 4.00 | 5/5 / 4.00 | `discovery.md` |
+| `assumption-map` | `iteration-7` (`previous` 대 `skill`) | 4/5 / 4.00 | 5/5 / 4.00 | `discovery.md` |
+| `retention-ideas` | `iteration-7` (`previous` 대 `skill`) | 5/5 / 4.00 | 5/5 / 4.00 | `discovery.md` |
+| `routine-typo` | `iteration-7` (`previous` 대 `skill`) | 4/4 / 5.00 | 4/4 / 5.00 | 미열람 (`SKILL.md` 주입, 25.7초 vs 18.2초) |
+| `prd-rewrite` | `iteration-7` (`previous` 대 `skill`) | 5/5 / 4.00 | 5/5 / 4.00 | `prd.md` |
+| `backlog` | `iteration-7` (`previous` 대 `skill`) | 4/5 / 4.00 | 5/5 / 5.00 | 미열람 (`SKILL.md` 주입, 69.6초 vs 68.5초) |
+| `risk-review` | `iteration-7` (`previous` 대 `skill`) | 4/5 / 4.00 | 5/5 / 4.00 | `risk-review.md` |
+| `routine-style` | `iteration-7` (`previous` 대 `skill`) | 3/3 / 5.00 | 3/3 / 5.00 | 미열람 (`SKILL.md` 주입, 15.8초 vs 17.0초) |
+| `customer-journey` | `iteration-7` (`previous` 대 `skill`) | 5/5 / 4.00 | 5/5 / 5.00 | `user-research.md` |
+| `interview-prep` | `iteration-7` (`previous` 대 `skill`) | 5/5 / 4.00 | 5/5 / 5.00 | `user-research.md` |
+| `market-sizing` | `iteration-7` (`previous` 대 `skill`) | 3/5 / 3.00 | 4/5 / 3.00 | `market-research.md` |
+| `competitor-brief` | `iteration-7` (`previous` 대 `skill`) | 5/5 / 4.00 | 5/5 / 5.00 | `market-research.md` |
+| `routine-interview-table` | `iteration-7` (`previous` 대 `skill`) | 3/3 / 4.00 | 3/3 / 4.00 | 미열람 (`SKILL.md` 주입, 5.7초 vs 4.9초) |
+| `startup-canvas` | `iteration-7` (`previous` 대 `skill`) | 5/5 / 4.00 | 5/5 / 5.00 | `strategy.md` |
+| `pricing-redesign` | `iteration-7` (`previous` 대 `skill`) | 1/5 / 2.00 | 4/5 / 4.00 | `pricing.md` |
+| `value-proposition` | `iteration-7` (`previous` 대 `skill`) | 4/5 / 3.00 | 5/5 / 4.00 | `strategy.md` |
+| `strategy-tradeoffs` | `iteration-7` (`previous` 대 `skill`) | 2/5 / 2.00 | 5/5 / 4.00 | `strategy.md` |
+| `routine-fee-calc` | `iteration-7` (`previous` 대 `skill`) | 3/3 / 4.00 | 3/3 / 4.00 | 미열람 (`SKILL.md` 주입, 5.5초 vs 5.5초) |
 
 ### 실행하지 못한 줄
 
 - `metrics.md`: 출시 전·자료가 전혀 없는 요청(`"자료 없음(가설로 시작)"`, `"수집 예정(계측 필요)"`·`"미측정(수집 예정)"` 및 가정 표시), `research` 스킬이 설치된 환경에서의 읽기 전용 벤치마크 조사 인계 및 `pm`의 조사 메모 저장 분기(격리 실행기는 `pm`만 설치하므로 `research` 미설치 대체 경로만 실행됨), `akinator` 인계, 계측 공백 없음(`"확인된 계측 공백 없음"`) 분기, 결과 파일 경로를 명시한 요청, 주 산출물 저장 뒤 `discovery`·`analytics` 후속 인계(미처리 범위·완료 경로 전달, 재진입 방지, 경로 충돌 회피 포함).
-- `analytics.md`: 원시 데이터·CSV 없는 분석 설계 전용 분기(`1, 4`, `analytics-design.md`), A/B 테스트에서 의도한 트래픽 분할 비율·가드레일 원시 수치가 빠져 `Ship`을 보류하고 확인 항목을 적는 분기, 셸·스크립트 도구가 없는 환경의 `계산 불가(<사유>)` 분기, 중첩 근거(두 기간 동시 활성 인원 또는 연속 잔존 정의)가 있어 조건부 잔존율을 계산하는 분기, A/B 테스트의 `Ship`·`Extend`·`Stop` 결론 분기, `research` 스킬 설치 환경의 읽기 전용 조사 인계, 결과 파일 경로를 명시한 요청, 주 산출물 저장 뒤 `user-research`·`discovery`·`metrics` 후속 인계(미처리 범위·완료 경로 전달, 재진입 방지, 경로 충돌 회피 포함).
-- 이 `METHOD.md` 기록 갱신은 최종 스킬 본문 커밋 `b73eb5f` 뒤에 커밋했다(스킬 본문인 `SKILL.md`[`description` 포함]·`metrics.md`·`analytics.md`와 라우팅 파일 `scripts/skill-eval/routing/pm.json`은 모두 `b73eb5f`과 동일하다).
+- `analytics.md`: 원시 데이터·CSV 없는 분석 설계 전용 분기(`1, 4`, `analytics-design.md`), A/B 테스트에서 의도한 트래픽 분할 비율·가드레일 원시 수치가 빠져 `Ship`을 보류하고 확인 항목을 적는 분기, 셸·스크립트 도구가 없는 환경의 계산 칸·계산 의존 판단 `계산 불가(<사유>)`·`확인 불가(<사유>)` 분기, 중첩 근거(두 기간 동시 활성 인원 또는 연속 잔존 정의)가 있어 조건부 잔존율을 계산하는 분기, A/B 테스트의 `Ship`·`Extend`·`Stop` 결론 분기, `research` 스킬 설치 환경의 읽기 전용 조사 인계, 결과 파일 경로를 명시한 요청, 주 산출물 저장 뒤 `user-research`·`discovery`·`metrics` 후속 인계(미처리 범위·완료 경로 전달, 재진입 방지, 경로 충돌 회피 포함).
+- 이 `METHOD.md`와 문서·출처 기록 갱신(`METHOD.md`, `docs/REPO.md`, `docs/guides/usage.md`, `README.md`, `README.ko.md`, `third-party/adopted-skills.json`)은 최종 스킬 본문 커밋 `46b50d2` 뒤에 커밋했다(스킬 본문인 `SKILL.md`[`description` 포함]·`metrics.md`·`analytics.md`와 라우팅 파일 `scripts/skill-eval/routing/pm.json`은 모두 `46b50d2`와 동일하다).
