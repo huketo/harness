@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": 1,
+      "name": "new-product",
+      "playbook": "discovery.md",
+      "primaryPattern": "^assumption-map\\.md$"
+    },
+    {
+      "id": 7,
+      "name": "risk-review",
+      "playbook": "risk-review.md",
+      "primaryPattern": "^risk-review\\.md$"
+    },
+    {
+      "id": 9,
+      "name": "customer-journey",
+      "playbook": "user-research.md",
+      "primaryPattern": "^user-research\\.md$"
+    },
+    {
+      "id": 10,
+      "name": "interview-prep",
+      "playbook": "user-research.md",
+      "primaryPattern": "^user-research\\.md$"
+    },
+    {
+      "id": 11,
+      "name": "market-sizing",
+      "playbook": "market-research.md",
+      "primaryPattern": "^market-research\\.md$"
+    },
+    {
+      "id": 12,
+      "name": "competitor-brief",
+      "playbook": "market-research.md",
+      "primaryPattern": "^market-research\\.md$"
+    },
+    {
+      "id": 14,
+      "name": "startup-canvas",
+      "playbook": "strategy.md",
+      "primaryPattern": "^startup-canvas\\.md$"
+    },
+    {
+      "id": 15,
+      "name": "pricing-redesign",
+      "playbook": "pricing.md",
+      "primaryPattern": "^pricing-strategy\\.md$"
+    },
+    {
+      "id": 16,
+      "name": "value-proposition",
+      "playbook": "strategy.md",
+      "primaryPattern": "^value-proposition\\.md$"
+    },
+    {
+      "id": 17,
+      "name": "strategy-tradeoffs",
+      "playbook": "strategy.md",
+      "primaryPattern": "^strategy-canvas\\.md$"
+    },
+    {
+      "id": 19,
+      "name": "metrics-dashboard",
+      "playbook": "metrics.md",
+      "primaryPattern": "^metrics-dashboard\\.md$"
+    },
+    {
+      "id": 20,
+      "name": "ab-test-review",
+      "playbook": "analytics.md",
+      "primaryPattern": "^ab-test-analysis\\.md$"
+    },
+    {
+      "id": 21,
+      "name": "cohort-analysis",
+      "playbook": "analytics.md",
+      "primaryPattern": "^cohort-analysis\\.md$"
+    },
+    {
+      "id": 24,
+      "name": "okr-plan",
+      "playbook": "planning.md",
+      "primaryPattern": "^okr-plan\\.md$"
+    },
+    {
+      "id": 25,
+      "name": "feature-triage",
+      "playbook": "planning.md",
+      "primaryPattern": "^feature-triage-roadmap\\.md$"
+    },
+    {
+      "id": 26,
+      "name": "sprint-plan",
+      "playbook": "delivery.md",
+      "primaryPattern": "^sprint-plan\\.md$"
+    },
+    {
+      "id": 27,
+      "name": "stakeholder-map",
+      "playbook": "delivery.md",
+      "primaryPattern": "^stakeholder-map\\.md$"
+    }
+  ]
+}
