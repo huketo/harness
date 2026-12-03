@@ -50,29 +50,41 @@ verify=$(globfirst '.agents/skills/verify-*/SKILL.md' || globfirst '.claude/skil
 if [ -n "$verify" ]; then row verify verify-skill present "$verify"; else row verify verify-skill missing; fi
 
 cargo_formal() {
-  local f
-  while IFS= read -r f; do
-    [ -f "$f" ] || continue
-    if awk '
-      /^[[:space:]]*(#|$)/ { next }
-      /^[[:space:]]*\[/ {
-        sec = $0
-        sub(/^[[:space:]]*\[+/, "", sec)
-        sub(/\].*$/, "", sec)
-        gsub(/[[:space:]]/, "", sec)
-        in_dep = (sec ~ /^(dev-|build-|workspace\.)?dependencies$/ || sec ~ /^target\..*\.(dev-|build-)?dependencies$/)
-        if (sec ~ /^(workspace|package)\.metadata\.kani(\.|$)/) { found = 1; exit }
-        if (sec ~ /^((dev-|build-|workspace\.)?dependencies|target\..*\.(dev-|build-)?dependencies)\.["'\'']?(proptest|kani([_-]verifier)?)["'\'']?(\.|$)/) { found = 1; exit }
-        next
-      }
-      in_dep && /^[[:space:]]*["'\'']?(proptest|kani([_-]verifier)?)["'\'']?[[:space:]]*(=|\.)/ { found = 1; exit }
-      END { exit(found ? 0 : 1) }
-    ' "$f"; then
-      printf '%s' "$f"
-      return 0
-    fi
-  done < <(git ls-files ':(glob)**/Cargo.toml' 2>/dev/null)
-  return 1
+  local files=()
+  mapfile -t files < <(git ls-files ':(glob)**/Cargo.toml' 2>/dev/null)
+  [ "${#files[@]}" -gt 0 ] || return 1
+  python3 -c '
+import sys, tomllib
+KEYS = {"proptest", "kani", "kani-verifier", "kani_verifier"}
+def has_dep(tbl):
+    return isinstance(tbl, dict) and any(
+        k in KEYS or (isinstance(v, dict) and v.get("package") in KEYS)
+        for k, v in tbl.items()
+    )
+for path in sys.argv[1:]:
+    try:
+        with open(path, "rb") as fh:
+            data = tomllib.load(fh)
+    except (OSError, tomllib.TOMLDecodeError):
+        continue
+    tables = [data.get(k) for k in ("dependencies", "dev-dependencies", "build-dependencies")]
+    ws = data.get("workspace")
+    if isinstance(ws, dict):
+        tables.append(ws.get("dependencies"))
+        if isinstance(ws.get("metadata"), dict) and "kani" in ws["metadata"]:
+            print(path); sys.exit(0)
+    pkg = data.get("package")
+    if isinstance(pkg, dict) and isinstance(pkg.get("metadata"), dict) and "kani" in pkg["metadata"]:
+        print(path); sys.exit(0)
+    target = data.get("target")
+    if isinstance(target, dict):
+        for cfg in target.values():
+            if isinstance(cfg, dict):
+                tables.extend(cfg.get(k) for k in ("dependencies", "dev-dependencies", "build-dependencies"))
+    if any(has_dep(t) for t in tables):
+        print(path); sys.exit(0)
+sys.exit(1)
+' "${files[@]}" 2>/dev/null
 }
 
 formal=$(globfirst '.agents/skills/formal-*/SKILL.md' || globfirst '.claude/skills/formal-*/SKILL.md' || true)
