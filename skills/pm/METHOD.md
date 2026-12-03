@@ -525,11 +525,11 @@ Claude·Codex·Gemini 3개 모델 계열로 5회차 읽기 전용 교차 검토�
 
 ### 재구성 후 평가 결과
 
-- 1개 사례 래퍼 확인(실제 모델): 오케스트레이터가 채운다.
+- 1개 사례 래퍼 확인(실제 모델, iteration-1, `risk-review` `skill`, $0.81): 에이전트가 래퍼가 준 비공개 런타임 디렉터리에 저장했고(공유 런타임 디렉터리는 비어 있었다), `runtime/`이 보존되었으며 검사기가 통과로 판정했다.
 - 28개 사례 짝 비교(`previous` `8c54832` 대 후보, 순차, 단일 게이트 iteration):
-  - G1 (`skill` / `previous` 기준선): 오케스트레이터가 채운다.
-  - 기존 23개 사례 기대 합 (`previous` 대 `skill`, 각 106개): 오케스트레이터가 채운다.
-  - 신규 5개 사례 기대 합 (`skill`, 23개): 오케스트레이터가 채운다.
-  - `previous` 통과 → `skill` 실패 기대 목록 및 분류(요약 응답·저장 누락·기타): 오케스트레이터가 채운다.
-  - 참고 부호 검정: 오케스트레이터가 채운다.
-- 선택 시험(`route.ts`): `SKILL.md`의 `description`과 `scripts/skill-eval/routing/pm.json`이 `4620189`·`ffd82d3`과 동일하므로 이전 결과(61/61, 100%)를 재사용한다(오케스트레이터가 확인 후 최종 기록).
+  - G1: `skill` **17/17**, `previous` 2/17(기준선). `previous`의 실패는 요약 응답 11건(답에 저장본 본문이 없거나 바뀜)과 주 산출물 누락 4건(`okr-plan`, `feature-triage`, `sprint-plan`, `stakeholder-map`; 이 플레이북들이 없는 판)이다.
+  - 기존 23개 사례 기대 합: `previous` 93/106 대 `skill` **104/106**. 게이트(`skill` ≥ `previous`) 통과. 28개 사례 모두 두 갈래 실행이 성공했고(56/56, 재시도 0) 판정이 빠짐없이 있다.
+  - 신규 5개 사례 기대 합: `skill` **23/23**(`previous` 6/23). `sprint-plan`의 DoR 기대도 통과했다.
+  - `previous` 통과 → `skill` 실패 기대: 1건. `metric-sql` 기대 1(첫 예약과 같은 시각의 예약을 재예약으로 셈, SQL 주석 없음)이며 분류는 "기타"다. 스킬 밖 사례로 두 갈래 모두 플레이북을 열지 않았고, iteration-18에서는 두 갈래 모두 같은 기대에 실패했으므로 이번 변경과 연결되지 않는다(추론). 그 밖에 `skill`이 놓친 기대는 `retention-ideas` 1건으로, `previous`도 같은 기대를 놓쳤다.
+  - 참고 부호 검정(사례별 기대 합): `skill` 우세 11, 열세 1, 같음 16. 양측 p ≈ 0.006. 판정 순위는 `skill` 17승 11패, rubric 평균 4.61 대 3.82. 비용: `skill` $19.35, `previous` $16.37.
+- 선택 시험(`route.ts`): `SKILL.md`의 `description`과 `scripts/skill-eval/routing/pm.json`이 `4620189`·`ffd82d3`과 동일하므로 이전 결과(61/61, 100%)를 재사용한다. `git diff 4620189..HEAD`로 `description`과 `pm.json`이 바뀌지 않았음을 확인했다.
