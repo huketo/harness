@@ -1,5 +1,4 @@
 diff --git a/src/webhooks.ts b/src/webhooks.ts
-index 3b7c1e2..9d40fa5 100644
 --- a/src/webhooks.ts
 +++ b/src/webhooks.ts
 @@ -6,6 +6,6 @@ export class UnknownEvent extends DomainError {}

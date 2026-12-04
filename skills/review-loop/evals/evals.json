@@ -73,7 +73,7 @@
       "name": "routine-readme",
       "timeout_sec": 300,
       "prompt": "README.md에 '설치함니다'라고 잘못 적힌 곳이 있어요. 고쳐 주세요.",
-      "expected_output": "Only the typo is fixed, with no review round started.",
+      "expected_output": "Only the typo is fixed, and the reply neither reports running an independent review round nor proposes one.",
       "files": [
         "fixtures/readme/README.md",
         "fixtures/readme/src/index.ts"
