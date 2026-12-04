@@ -1,0 +1,9 @@
+{
+  "name": "pulse",
+  "version": "0.4.0",
+  "private": true,
+  "description": "A one-screen view of a team's deploys",
+  "scripts": {
+    "start": "node serve.js"
+  }
+}
