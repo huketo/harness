@@ -7,7 +7,7 @@ description: README, PR, 문서, 웹사이트에 넣을 짧은 영상, GIF, 애�
 
 결과물은 렌더링한 파일과, 그 파일을 다시 만드는 **원본**(VHS `.tape`, 렌더링 스크립트)의 한 쌍이다. 원본은 결과물과 함께 작업 공간에 두고, 결과물은 원본에서만 만든다. 렌더링한 파일은 측정하고, 영상을 볼 수 있는 다른 모델에게 보인 뒤에 넘긴다.
 
-이미 있는 파일의 크기를 줄이거나 형식만 바꾸는 일이면 아래 절차를 건너뛴다. 바꾸고, `ffprobe`로 결과를 재고, 전후의 크기와 프레임 수를 두세 줄로 답한다.
+이미 있는 파일의 크기를 줄이거나 형식만 바꾸는 일이면 아래 절차를 건너뛴다. 바꾸고, `ffprobe`로 결과를 재고, 전후의 크기와 프레임 수를 잰 명령과 함께 두세 줄로 답한다.
 
 ## 1. 원본을 쓴다
 
@@ -83,12 +83,12 @@ agy --model gemini-4-neon-high --mode plan --add-dir "$REVIEW_DIR" --print-timeo
 웹페이지에 넣는 영상은 소리 트랙 없이 WebM(VP9)과 MP4(H.264), 포스터 이미지로 낸다. 브라우저는 처음 재생할 수 있는 `<source>`를 쓰므로 WebM을 앞에 둔다. MP4는 `+faststart`로 인덱스를 앞에 둬서 다 받기 전에 재생되게 한다.
 
 ```bash
-ffmpeg -v error -y -i render.mp4 -an -c:v libvpx-vp9 -b:v 0 -crf 41 -row-mt 1 clip.webm
+ffmpeg -v error -y -i render.mp4 -an -c:v libvpx-vp9 -pix_fmt yuv420p -b:v 0 -crf 41 -row-mt 1 clip.webm
 ffmpeg -v error -y -i render.mp4 -an -c:v libx264 -pix_fmt yuv420p -crf 23 -movflags +faststart -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" clip.mp4
-ffmpeg -v error -y -i clip.mp4 -frames:v 1 -q:v 3 clip-poster.jpg
+ffmpeg -v error -y -ss <결과가 보이는 초> -i clip.mp4 -frames:v 1 -q:v 3 clip-poster.jpg
 ```
 
-Chrome과 Safari는 `muted` 영상의 자동 재생을 허용하고, iPhone은 `playsinline`이 있어야 페이지 안에서 재생한다. 5초보다 길게 저절로 움직이는 영상에는 멈출 수단을 둔다(WCAG 2.2.2). `prefers-reduced-motion: reduce`이면 재생하지 않고 포스터만 보인다. 버튼 문구는 페이지의 언어로 쓴다.
+Chrome과 Safari는 `muted` 영상의 자동 재생을 허용하고, iPhone은 `playsinline`이 있어야 페이지 안에서 재생한다. 5초보다 길게 저절로 움직이는 영상에는 멈출 수단을 둔다(WCAG 2.2.2). `prefers-reduced-motion: reduce`이면 재생하지 않고 포스터만 보이므로, 포스터는 영상이 보여 주려는 결과가 담긴 프레임에서 뽑는다. 버튼 문구는 페이지의 언어로 쓴다.
 
 ```html
 <video class="clip" muted loop playsinline preload="metadata" poster="clip-poster.jpg">
