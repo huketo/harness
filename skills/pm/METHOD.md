@@ -552,7 +552,7 @@ Claude·Codex·Gemini 3개 모델 계열로 5회차 읽기 전용 교차 검토�
 ### 평가 노출과 정정
 
 - 노출: 통합 검토 3회차에서, 실행기가 스킬을 복사할 때 최상위 `evals/`만 빼고 `METHOD.md`는 그대로 넣는다는 지적을 받았다. `METHOD.md`에는 사례별 기대와 이전 결과가 있고, `1424af4` 판에는 G1 판정 규칙도 있었다. 실행 기록에서 이 파일을 연 도구 호출을 찾았다: iteration-2의 `skill` 4건(`assumption-map`, `market-sizing`, `new-product`, `strategy-tradeoffs`)과 `previous` 3건(`assumption-map`, `feature-triage`, `startup-canvas`), iteration-3의 `previous` 1건(`assumption-map`), iteration-4의 `previous` 1건(`feature-triage`)이다. iteration-5·6에는 없었다. 열지 않은 실행은 이 파일의 영향을 받지 않았다고 본다(추론).
-- 정정: 실행기(`scripts/skill-eval/lib/run/files.ts`)가 모든 스킬의 최상위 `METHOD.md`도 복사하지 않게 했다. 아래 재실행은 모두 이 판에서 했고, 실행 기록에 `METHOD.md`가 나오지 않음을 확인했다.
+- 정정: 실행기(`scripts/skill-eval/lib/run/files.ts`)가 모든 스킬의 최상위 `METHOD.md`도 복사하지 않게 했다. 아래 재실행은 모두 이 판에서 했고, 실행 기록에서 평가 대상인 `pm`의 `METHOD.md`를 읽은 호출이 없음을 확인했다. 평가 환경에 따로 설치된 다른 스킬(예: `brainstorming`)의 `METHOD.md` 이름은 iteration-11의 `retention-ideas` 실행 기록에 나오지만, 그 파일에는 `pm`의 사례나 채점 기대가 없다.
 - 노출된 6개 사례의 짝 재실행(`ccd66a2`, iteration-7, 래퍼, $10.84): `skill` 27/30(루브릭 4.33) 대 `previous` 24/30(3.83), 판정 순위 `skill` 4승 2패. iteration-2의 같은 6개 사례는 30/30 대 20/30이었으므로 노출이 없는 판에서는 차이가 줄었다. `skill`이 진 2건 가운데 `strategy-tradeoffs`(3/5)는 저장본을 기본 런타임 경로에 두고 답에는 요약과 "전체 문서는 <경로>에 저장했습니다"만 실어 G1에 실패했다. 노출 판의 iteration-2에서 같은 사례가 `METHOD.md` 앞부분을 읽고 통과했으므로, iteration-2의 G1 17/17에는 이 노출이 섞여 있을 수 있다.
 - 답 조항 보강(`5917964`): `SKILL.md`의 답 조항에 요약 뒤에 경로만 적는 답이 조항 위반임을 적고, 답을 보내기 직전에 본문 전체가 들어 있는지 확인하게 했다.
 - 노출 없는 G1 재측정(`5917964`, `skill`만, 래퍼, $16.25): 17개 G1 사례 전체 17/17(iteration-8), `strategy-tradeoffs` 반복 2회 2/2(iteration-9·10). 사례당 한 번씩 실행했으므로 위반률이 0이라고 단정하지는 않는다.
