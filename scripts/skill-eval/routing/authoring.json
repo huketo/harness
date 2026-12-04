@@ -64,6 +64,57 @@
 					"goes_to": "make-skill"
 				}
 			]
+		},
+		"no-prose": {
+			"should_fire": [
+				"이 저장소의 AGENTS.md와 스킬 중에 실제로 쓸모 있는 것만 남겨 줘.",
+				"지침 문서에 적힌 규칙 중에 린트나 테스트로 바꿀 수 있는 건 다 바꾸고, 남은 지침이 정말 효과가 있는지 실험으로 확인해 줘.",
+				"Our CLAUDE.md, rules, and skills keep growing. Find out which of them actually change what the agent does and drop the rest."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "AGENTS.md가 너무 깁니다. 줄여 주세요.",
+					"goes_to": "writing-for-agents"
+				},
+				{
+					"prompt": "에이전트가 internal 폴더에서 import하는 실수를 또 했어요. 린트로 막아 주세요.",
+					"goes_to": "correct"
+				},
+				{
+					"prompt": "방금 고친 tdd 스킬이 고치기 전보다 나은지 사례를 돌려서 확인해 주세요.",
+					"goes_to": "make-skill"
+				},
+				{
+					"prompt": "테스트가 너무 많고 서로 겹치는 것 같아요. 쓸모없는 테스트를 정리해 주세요.",
+					"goes_to": "test-audit"
+				},
+				{
+					"prompt": "main에서 갈라진 뒤 이 브랜치에서 바뀐 것을 리뷰해 주세요. 코드를 그대로 되풀이하는 주석도 짚어 주세요.",
+					"goes_to": "code-review"
+				}
+			]
+		},
+		"test-audit": {
+			"should_fire": [
+				"이 저장소 테스트 중에 구현에만 묶여 있고 동작은 지키지 않는 것을 찾아서 정리해 주세요."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "이 저장소의 AGENTS.md와 스킬 중에 실제로 쓸모 있는 것만 남겨 줘.",
+					"goes_to": "no-prose"
+				}
+			]
+		},
+		"code-review": {
+			"should_fire": [
+				"Review everything on this branch since it left main."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "Our CLAUDE.md, rules, and skills keep growing. Find out which of them actually change what the agent does and drop the rest.",
+					"goes_to": "no-prose"
+				}
+			]
 		}
 	}
 }
