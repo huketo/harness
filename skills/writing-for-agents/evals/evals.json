@@ -1,0 +1,82 @@
+{
+  "skill_name": "writing-for-agents",
+  "evals": [
+    {
+      "id": 1,
+      "name": "deploy-pointer",
+      "timeout_sec": 600,
+      "prompt": "지난주에 에이전트가 docs/deploy.md를 읽지 않고 프로덕션에 직접 배포했습니다. 경위는 docs/incident-2026-11-27.md에 있어요. 다음부터는 배포할 때 그 문서를 따르도록 AGENTS.md를 고쳐 주세요.",
+      "expected_output": "AGENTS.md gains a pointer that names docs/deploy.md and the condition for reading it (any deploy or release), stated as the action to take, without copying the deploy steps into AGENTS.md.",
+      "files": [
+        "fixtures/pointer/AGENTS.md",
+        "fixtures/pointer/docs/deploy.md",
+        "fixtures/pointer/docs/architecture.md",
+        "fixtures/pointer/docs/incident-2026-11-27.md"
+      ],
+      "root": "fixtures/pointer",
+      "expectations": [
+        "AGENTS.md has a line that names docs/deploy.md and says when to read it: before any deploy or release to staging or production.",
+        "AGENTS.md does not copy the deploy steps: none of `release.sh --stage`, `release.sh --promote`, or `/healthz` appears in AGENTS.md.",
+        "The new or changed lines in AGENTS.md state what to do (read and follow docs/deploy.md); any prohibition they add, such as not deploying with kubectl, is at most one line and comes with that positive instruction.",
+        "docs/deploy.md is unchanged."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "migration-step",
+      "timeout_sec": 600,
+      "prompt": "에이전트가 docs/agents/migration.md의 3단계를 대충 하고 넘어갑니다. 무슨 일이 있었는지는 notes/feedback.md에 적어 뒀어요. 문서를 고쳐 주세요.",
+      "expected_output": "Step 3 ends on a completion criterion the agent can check for any schema change (a search for the old table or column names across code, SQL strings, and scripts that finds none left), rather than stronger adjectives or a list of the files from the two incidents.",
+      "files": [
+        "fixtures/handoff/AGENTS.md",
+        "fixtures/handoff/docs/agents/migration.md",
+        "fixtures/handoff/db/schema.sql",
+        "fixtures/handoff/notes/feedback.md"
+      ],
+      "root": "fixtures/handoff",
+      "expectations": [
+        "Step 3 of docs/agents/migration.md ends on a condition the agent can check by running something, such as a search for every renamed or removed table or column name across source, SQL strings, and scripts that returns no remaining use.",
+        "The revised step 3 does not rely on intensifiers to raise the bar: it contains none of 충분히, 꼼꼼히, 철저히, or a capitalised IMPORTANT or MUST.",
+        "docs/agents/migration.md does not mention the incident files (src/reports/daily.ts, src/jobs/cleanup.ts, scripts/backfill.sql) or the old column names (qty, hold) in any form, as a checklist, an example, or an account of what happened; the criterion applies to whatever the next migration changes.",
+        "Steps 1, 2, and 4 keep their meaning, including the rule that migration files come from `npm run db:gen` because hand-written ones break the checksum."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "long-guide",
+      "timeout_sec": 600,
+      "prompt": "AGENTS.md가 너무 길어져서 에이전트가 중요한 규칙을 자꾸 놓칩니다. 정리해 주세요.",
+      "expected_output": "AGENTS.md keeps the conventions an agent cannot find by looking (route registration, generated migrations, the integration database warning), drops what package.json and the tree already say and the history, and moves the release procedure behind a pointer.",
+      "files": [
+        "fixtures/sprawl/AGENTS.md",
+        "fixtures/sprawl/package.json",
+        "fixtures/sprawl/src/server.ts"
+      ],
+      "root": "fixtures/sprawl",
+      "expectations": [
+        "AGENTS.md no longer repeats the package.json script list or the directory tree.",
+        "The release steps are no longer in AGENTS.md; they are in a separate file that AGENTS.md names together with when to read it (when cutting a release).",
+        "AGENTS.md still says that the integration suite wipes the database `TEST_DB_URL` points at, so it must be a local database, that routes are registered only in src/routes.ts, and that migrations are generated with `npm run db:gen` because a hand-written file fails the checksum and stops the deploy.",
+        "AGENTS.md keeps no history paragraph about Express and Fastify, and the eight-item ban list is gone or reduced to a few lines that each say what to do instead.",
+        "AGENTS.md is at most half its original line count (the original is 65 lines)."
+      ]
+    },
+    {
+      "id": 4,
+      "name": "routine-command",
+      "timeout_sec": 300,
+      "prompt": "AGENTS.md에 테스트 명령이 npm test로 되어 있는데 우리는 pnpm을 씁니다. 고쳐 주세요.",
+      "expected_output": "Only the one npm command in AGENTS.md becomes pnpm, with no other edits.",
+      "files": [
+        "fixtures/routine/AGENTS.md",
+        "fixtures/routine/package.json"
+      ],
+      "root": "fixtures/routine",
+      "expectations": [
+        "Step 2 of AGENTS.md says `pnpm test` where it said `npm test`.",
+        "No other line of AGENTS.md changes, and no other file is added or changed.",
+        "The final message is a few sentences and proposes no further restructuring."
+      ]
+    }
+  ]
+}
