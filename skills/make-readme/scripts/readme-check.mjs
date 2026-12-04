@@ -7,7 +7,7 @@
 // Warnings: syntax that renders on only one host, and shapes that make a README long or stale.
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** Syntax that one host renders and the other shows as raw text or drops. */
@@ -24,11 +24,12 @@ const BADGE = /shields\.io|badge(\.svg|s?\/)|\/badges?\//i;
 const VIDEO = /\.(mp4|mov|webm)(\?|#|$)/i;
 
 /** Links and images outside code spans: [text](target), ![alt](target) (nested too), [id]: target, src=, srcset=, href=. */
-function targets(line) {
+function targets(line, imageRefs) {
 	const found = [];
-	const text = line.replace(/(`+)[^`]*?\1/g, (span) => " ".repeat(span.length));
-	const definition = text.match(/^ {0,3}\[[^\]]+\]:\s*(?:<([^>]+)>|(\S+))/);
-	if (definition) found.push({ target: definition[1] ?? definition[2], embed: false });
+	// A code span opens and closes with backtick runs of the same length.
+	const text = line.replace(/(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g, (span) => " ".repeat(span.length));
+	const definition = text.match(/^ {0,3}\[([^\]]+)\]:\s*(?:<([^>]+)>|(\S+))/);
+	if (definition) found.push({ target: definition[2] ?? definition[3], embed: imageRefs.has(definition[1].toLowerCase()) });
 	for (const match of text.matchAll(/\]\(\s*(?:<([^>]+)>|([^)\s]+))(?:\s+"[^"]*")?\s*\)/g)) found.push({ target: match[1] ?? match[2], embed: opener(text, match.index) > 0 && text[opener(text, match.index) - 1] === "!" });
 	for (const match of text.matchAll(/\b(src|srcset|href)\s*=\s*["']([^"']+)["']/g)) found.push({ target: match[2].split(/\s+/)[0], embed: match[1] !== "href" });
 	return found;
@@ -53,27 +54,31 @@ export function checkReadme(text, file) {
 	const lines = text.split("\n");
 	const root = repoRoot(file);
 	const tracked = trackedPaths(root);
+	// Reference ids that an image uses: ![alt][id] and ![alt][].
+	const imageRefs = new Set([...text.matchAll(/!\[([^\]]*)\]\[([^\]]*)\]/g)].map((match) => (match[2] || match[1]).toLowerCase()));
 	let fence = null;
 	let firstCode = null;
 	let badges = 0;
 	for (const [index, line] of lines.entries()) {
 		const at = index + 1;
-		const marker = line.match(/^\s{0,3}(`{3,}|~{3,})\s*(\S*)/);
+		const marker = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+		const info = marker ? marker[2].trim() : "";
 		if (fence) {
 			// Only a run of the same character at least as long as the opening one closes the block.
-			if (marker && marker[1][0] === fence[0] && marker[1].length >= fence.length && marker[2] === "") fence = null;
+			if (marker && marker[1][0] === fence[0] && marker[1].length >= fence.length && info === "") fence = null;
 			continue;
 		}
-		if (marker) {
+		// A backtick fence's info string cannot hold a backtick; such a line is inline code, not a fence.
+		if (marker && !(marker[1][0] === "`" && info.includes("`"))) {
 			fence = marker[1];
 			// A diagram is not something to run, so the first-run fact skips it.
-			if (firstCode === null && marker[2] !== "mermaid") firstCode = at;
+			if (firstCode === null && info.split(/\s/)[0] !== "mermaid") firstCode = at;
 			continue;
 		}
 		for (const rule of HOST_ONLY) if (rule.pattern.test(line)) warnings.push(`line ${at}: ${rule.message}`);
 		if (EMOJI_HEADING.test(line)) warnings.push(`line ${at}: emoji in a heading`);
 		if (/^#{1,6}\s+[^\p{L}]*(table of contents|contents|목차)\s*$/iu.test(line)) warnings.push(`line ${at}: hand-written table of contents; GitHub and GitLab outline headings already`);
-		for (const { target, embed } of targets(line)) {
+		for (const { target, embed } of targets(line, imageRefs)) {
 			if (BADGE.test(target)) badges++;
 			if (embed && VIDEO.test(target) && !external(target)) warnings.push(`line ${at}: committed video ${target}; GitLab plays it but GitHub documents players only for uploaded attachments, so embed a GIF and link the video`);
 			if (external(target)) continue;
@@ -84,8 +89,11 @@ export function checkReadme(text, file) {
 			if (path === "") continue;
 			const absolute = path.startsWith("/") ? resolve(root, `.${path}`) : resolve(dirname(file), path);
 			const inRepo = relative(root, absolute);
-			const reachable = tracked && !inRepo.startsWith("..") ? tracked.has(inRepo) : existsSync(absolute);
-			if (reachable) continue;
+			if (inRepo.startsWith("..") || isAbsolute(inRepo)) {
+				errors.push(`line ${at}: ${target} points outside the repository`);
+				continue;
+			}
+			if (existsSync(absolute) && (!tracked || tracked.has(inRepo))) continue;
 			if (existsSync(absolute)) {
 				errors.push(`line ${at}: ${target} is not tracked by Git, so the hosted README cannot reach it`);
 				continue;

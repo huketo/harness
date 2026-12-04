@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -129,4 +129,31 @@ test("in a Git repository a target must be tracked, and only a tracked tape excu
 	const { errors, warnings } = checkReadme(text, join(dir, "README.md"));
 	assert.deepEqual(errors, ["line 4: child/README.md is not tracked by Git, so the hosted README cannot reach it", "line 5: scratch.md is not tracked by Git, so the hosted README cannot reach it", "line 6: demo.gif does not exist"]);
 	assert.deepEqual(warnings, ["line 7: tracked.gif is not rendered yet; render it with: vhs tracked.tape"]);
+});
+
+test("a backtick fence cannot carry backticks in its info string, and code spans match equal delimiter runs", () => {
+	const dir = repo({});
+	const text = "# x\n\n``` a`b\n[one](missing-one.md)\n\nUse ``[two](missing-two.md) ` here`` inline.\n";
+	assert.deepEqual(checkReadme(text, join(dir, "README.md")).errors, ["line 4: missing-one.md does not exist"]);
+});
+
+test("a reference definition used by an image counts as an embed", () => {
+	const dir = repo({ "demo.mp4": "" });
+	const { warnings } = checkReadme("# x\n\n![Demo][d]\n\n[d]: demo.mp4\n", join(dir, "README.md"));
+	assert.equal(warnings.length, 1);
+	assert.match(warnings[0], /^line 5: committed video/);
+});
+
+test("a target outside the repository, or tracked but deleted from the work tree, is an error", () => {
+	const parent = mkdtempSync(join(tmpdir(), "readme-check-outside-"));
+	writeFileSync(join(parent, "outside.md"), "");
+	const dir = join(parent, "repo");
+	mkdirSync(dir);
+	const git = (...args) => execFileSync("git", ["-C", dir, ...args], { stdio: "ignore" });
+	git("init", "-q");
+	writeFileSync(join(dir, "gone.md"), "");
+	git("add", "gone.md");
+	rmSync(join(dir, "gone.md"));
+	const { errors } = checkReadme("# x\n\n[Out](../outside.md)\n[Gone](gone.md)\n", join(dir, "README.md"));
+	assert.deepEqual(errors, ["line 3: ../outside.md points outside the repository", "line 4: gone.md does not exist"]);
 });
