@@ -590,7 +590,7 @@
       "local_changes": [
         "2026-11-04: Port the standards-file search sentence from upstream 3da8c01 (not its foreground-subagent or setup sentences); fetch issues through docs/agents/issue-tracker.md when it exists.",
         "2026-12-04: Add the comment baseline to the Standards axis (comment and suppression kinds that may stay, and the fix each finding names), adapted from pstack's comment-sicko agent; the persona and its delete-when-unsure default are not adopted.",
-        "2026-12-04: Review a scope of a few changed lines with no new logic directly, without sub-agents, in two or three sentences."
+        "2026-12-04: Review a scope of a few changed lines with no new logic directly, without sub-agents or the aggregation step, in two or three sentences."
       ],
       "upstreams": [
         {
@@ -1542,7 +1542,7 @@
         "Rewrite in Korean as a model-invoked skill other skills can hand off to.",
         "Count a mistake as a class only after two occurrences with cited evidence; add the ratchet rule for patterns already spread; require a red run on a real past mistake and a green run on current code.",
         "Keep the rule table in AGENTS.md under Rules and enforcement with three values: a check, judgment, or unenforced.",
-        "2026-12-04: A request with one mistake to fix gets the fix and no proposed mechanism; the report carries the check's failing and passing output verbatim."
+        "2026-12-04: A request to fix a mistake that happened once gets the fix and no proposed mechanism; the report carries the check's failing and passing output verbatim."
       ],
       "excluded_sources": []
     },
