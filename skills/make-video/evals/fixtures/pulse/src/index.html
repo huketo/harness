@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pulse</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Pulse</h1>
+      <button id="open-settings" type="button">Settings</button>
+    </header>
+    <main>
+      <section id="metrics" aria-label="This week"></section>
+      <section class="chart" aria-label="Deploys per week">
+        <h2>Deploys per week</h2>
+        <svg id="spark" viewBox="0 0 320 80" preserveAspectRatio="none" role="img"></svg>
+      </section>
+      <section aria-label="Services">
+        <h2>Services</h2>
+        <ul id="services"></ul>
+      </section>
+    </main>
+    <dialog id="settings">
+      <h2>Settings</h2>
+      <label class="switch">
+        <input id="dark-mode" type="checkbox" />
+        <span>Dark mode</span>
+      </label>
+      <button id="close-settings" type="button">Done</button>
+    </dialog>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

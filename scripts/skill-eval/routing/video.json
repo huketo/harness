@@ -7,7 +7,10 @@
 				"notekeep을 처음 써 보는 흐름을 보여 주는 데모 GIF를 만들어 주세요. PR 설명에 붙일 거예요.",
 				"재시도 간격이 어떻게 늘어나는지 보여 주는 6초 정도의 애니메이션을 GIF와 MP4로 만들어 주세요.",
 				"Record a short terminal demo of our CLI with VHS for the docs page.",
-				"README 데모 GIF가 CLI 출력이 바뀌어도 그대로 남아서 자꾸 낡아요. CI에서 잡아낼 수 있게 해 주세요."
+				"README 데모 GIF가 CLI 출력이 바뀌어도 그대로 남아서 자꾸 낡아요. CI에서 잡아낼 수 있게 해 주세요.",
+				"설정에서 다크 모드를 켜는 흐름을 짧은 영상으로 만들어 주세요. 랜딩 페이지 기능 소개 섹션에 GIF 대신 넣을 거예요.",
+				"Pulse 출시를 알리는 20초 안팎의 소개 영상을 만들어 주세요. 배경음은 가볍게 깔아 주세요.",
+				"랜딩 페이지 히어로 배경에 깔 영상이 필요해요. 대시보드 그래프가 천천히 그려지는 느낌으로요."
 			],
 			"should_not_fire": [
 				{
@@ -33,6 +36,18 @@
 				{
 					"prompt": "설정 화면의 토글 전환 애니메이션이 뚝뚝 끊겨요. 부드럽게 다듬어 주세요.",
 					"goes_to": "awesome-interface"
+				},
+				{
+					"prompt": "다음 달 출시 공지 글과 소셜 게시물 문구를 써 주세요.",
+					"goes_to": "marketing"
+				},
+				{
+					"prompt": "랜딩 페이지 히어로 섹션의 레이아웃과 타이포그래피를 다듬어 주세요.",
+					"goes_to": "awesome-interface"
+				},
+				{
+					"prompt": "Windows 메모장 창을 캡처해서 지금 어떤 상태인지 알려 주세요.",
+					"goes_to": "computer-use"
 				}
 			]
 		},
@@ -87,6 +102,28 @@
 			"should_not_fire": [
 				{
 					"prompt": "Record a short terminal demo of our CLI with VHS for the docs page.",
+					"goes_to": "make-video"
+				}
+			]
+		},
+		"marketing": {
+			"should_fire": [
+				"다음 달 출시 공지 글과 소셜 게시물 문구를 써 주세요."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "Pulse 출시를 알리는 20초 안팎의 소개 영상을 만들어 주세요. 배경음은 가볍게 깔아 주세요.",
+					"goes_to": "make-video"
+				}
+			]
+		},
+		"computer-use": {
+			"should_fire": [
+				"Windows 메모장 창을 캡처해서 지금 어떤 상태인지 알려 주세요."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "설정에서 다크 모드를 켜는 흐름을 짧은 영상으로 만들어 주세요. 랜딩 페이지 기능 소개 섹션에 GIF 대신 넣을 거예요.",
 					"goes_to": "make-video"
 				}
 			]
