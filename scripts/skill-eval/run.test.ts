@@ -868,6 +868,14 @@ describe("runner", () => {
 		assert.deepEqual(left, [[]]);
 	});
 
+	test("staging is removed when the runner stops after setup, before any run", async () => {
+		const t = setup();
+		assert.equal(await t.run("--arm", "local", "--runs", "1"), 0);
+		mkdirSync(join(t.iterDir(1), "c1", "judge.json"), { recursive: true });
+		await t.run("--iteration", "1", "--arm", "local", "--runs", "1", "--force").catch(() => 1);
+		assert.deepEqual(readdirSync(t.deps.tmpRoot), []);
+	});
+
 	test("an instruction path outside the repository or missing at the commit is refused", async () => {
 		const outside = setup((s) => {
 			s.arms.none.instructions = ["../secret.md"];
