@@ -210,7 +210,7 @@ UI 작업은 산출물에 따라 네 진입점 중 필요한 것만 사용합니
 
 ### 짧은 영상과 GIF
 
-[`make-video`](../../skills/make-video/SKILL.md)는 README, PR, 문서에 넣을 짧은 영상, GIF, 애니메이션을 만듭니다. 결과물은 그 파일을 다시 만드는 원본(VHS `.tape`, 렌더링 스크립트)과 함께 작업 공간에 둡니다. 터미널 데모는 `mktemp -d`로 만든 `HOME`에서 녹화하고, 마지막 출력을 기다리는 `Wait+Screen`을 두어 출력이 바뀌면 렌더링이 실패하게 합니다. 렌더링한 영상은 `ffprobe`로 측정하고, Antigravity CLI(`agy`)의 Gemini 4 Neon에게 MP4로 보여 검토받습니다. 측정 결과와 참고한 공개 스킬은 스킬의 `METHOD.md`에 있습니다.
+[`make-video`](../../skills/make-video/SKILL.md)는 README, PR, 문서에 넣을 짧은 영상, GIF, 애니메이션을 만듭니다. 결과물은 그 파일을 다시 만드는 원본(VHS `.tape`, 렌더링 스크립트)과 함께 작업 공간에 둡니다. 터미널 데모는 `mktemp -d`로 만든 `HOME`에서 녹화하고, 데모한 출력을 기다리는 `Wait+Screen`을 두어 그 출력이 나오지 않으면 렌더링이 실패하게 합니다. 렌더링한 영상은 `ffprobe`로 측정하고, Antigravity CLI(`agy`)의 Gemini 4 Neon에게 MP4로 보여 검토받습니다. 측정 결과와 참고한 공개 스킬은 스킬의 `METHOD.md`에 있습니다.
 
 - “notekeep을 처음 써 보는 흐름을 보여 주는 데모 GIF를 만들어 주세요. PR 설명에 붙일 거예요.”
 - “재시도 간격이 어떻게 늘어나는지 보여 주는 6초 정도의 애니메이션을 GIF와 MP4로 만들어 주세요.”
