@@ -104,6 +104,22 @@
 - npm이 Mermaid와 `<picture>`를 렌더링하는지: npmjs.com이 자동 요청을 막아 확인하지 못했다.
 - vhs-action README는 `@v3`가 "VHS v2 이상"을 실행한다고 쓰지만, VHS의 최신 릴리스는 v0.12.1이고 v2 태그가 없다. CI 예시를 쓸 때는 버전을 고정하고 실제 릴리스를 확인한다.
 
+## 비교 결과 (2026-12-04, `claude-opus-5-5`, effort high, 갈래마다 run 1회, 판정 `gpt-6.1-sol` 블라인드)
+
+| 사례 | iteration, 스킬 커밋 | 기대 통과 (없음 → 스킬) | README 줄 수 | 턴 |
+| --- | --- | --- | --- | --- |
+| `cli-readme-with-demo` | 4, `5a853f7` | 2/9 → 9/9 | 93 → 46 | 9 → 11 |
+| `stale-readme` | 5, `1352d29` | 3/5 → 4/5 | 51 → 36 | 4 → 6 |
+| `verbose-readme` | 3, `ccfa37d` | 6/6 → 6/6 (rubric 4 → 5) | 80 → 47 | 6 → 11 |
+| `service-overview` | 3, `ccfa37d` | 3/6 → 6/6 | 147 → 52 | 14 → 18 |
+| `readme-typo` | 3, `ccfa37d` | 2/2 → 2/2 (rubric 4 → 3) | 14 → 14 | 3 → 3 |
+
+- iteration 3의 `cli-readme-with-demo` 스킬 갈래는 `vhs`가 없는 환경에서 VHS Docker 이미지를 받아 렌더링하려다 900초 제한에 걸렸다. "`vhs`가 PATH에 있을 때만 렌더링한다"로 고치고, 검사 스크립트가 커밋된 `.tape`의 `Output`을 아직 렌더링하지 않은 데모로 보고하게 바꾼 뒤 iteration 4에서 통과했다.
+- iteration 3의 `stale-readme` 스킬 갈래는 요청하지 않은 `demo.tape`를 더했다. 기존 README를 고치는 일에는 표의 그림을 요청이 있을 때만 넣도록 고쳤다.
+- `stale-readme`의 남은 실패는 "근거는 `--help` 출력이나 파일과 줄"이라는 기대 문구를 판정자가 좁게 읽은 결과다. 스킬 갈래는 지운 옵션마다 실행 오류(`Unknown option '--out'`)를 근거로 달았다. 기대 문구를 실행 출력과 매니페스트 필드도 받도록 고쳤지만, 고친 문구로는 다시 실행하지 않았다(미실행).
+- `readme-typo`는 두 갈래 모두 오타 한 줄만 고쳤고 턴 수가 같다. 판정 차이는 스킬 갈래의 답이 깨진 `CHANGELOG.md` 링크를 어떻게 할지 사람에게 물었다는 점에서 나왔다.
+- 선택 시험(`scripts/skill-eval/routing/readme.json`, `claude-opus-5-5`): 13개 요청이 모두 기대한 스킬로 갔다.
+
 ## 실행하지 못한 부분
 
 실행기는 파일만 복사하고 한 턴만 돈다. GitLab에서 실제로 렌더링한 화면, `vhs`로 GIF를 렌더링하는 단계, 원격 CI에 검사를 붙이는 단계는 사례로 실행하지 못했다.

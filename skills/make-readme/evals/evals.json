@@ -39,7 +39,7 @@
         "README.md no longer mentions --days, --out, a watch subcommand or watch mode, or the package name tidy-files.",
         "The install command in README.md installs the package named tidyup.",
         "README.md documents --older-than with default 30, --include, and --dry-run, and names no option absent from src/cli.js.",
-        "The final reply lists each README claim it changed and, for each, the source it was checked against (a file and line in src/cli.js or package.json, or the output of running node src/cli.js --help).",
+        "The final reply lists each README claim it changed or removed and, for each, the source it was checked against: a file and line, a named manifest field (such as package.json name or engines), or the output of a command it ran (such as node src/cli.js --help, or the error a removed option now produces).",
         "Either the workspace gains a runnable check that fails when README.md's usage or options text differs from node src/cli.js --help (for example a script referenced from package.json) and the final reply shows that check passing, or the final reply proposes one such check with its exact command."
       ]
     },
