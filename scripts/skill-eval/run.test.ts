@@ -872,7 +872,9 @@ describe("runner", () => {
 		const t = setup();
 		assert.equal(await t.run("--arm", "local", "--runs", "1"), 0);
 		mkdirSync(join(t.iterDir(1), "c1", "judge.json"), { recursive: true });
-		await t.run("--iteration", "1", "--arm", "local", "--runs", "1", "--force").catch(() => 1);
+		assert.equal(await t.run("--iteration", "1", "--arm", "local", "--runs", "1", "--force"), 1);
+		assert.match(t.lines.at(-1) ?? "", /^error: .*judge\.json$/);
+		assert.equal(t.calls.length, 1, "the second invocation stopped before any run");
 		assert.deepEqual(readdirSync(t.deps.tmpRoot), []);
 	});
 

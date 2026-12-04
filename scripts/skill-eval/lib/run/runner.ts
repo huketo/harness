@@ -264,7 +264,6 @@ async function execute(opts: CliOptions, deps: Deps, managedDirs: readonly strin
 	};
 	writeFileSync(metaFile, json(meta));
 
-	// Staging and any workspace still listed go when the runs end or setup fails partway.
 	try {
 		// Materialize the skills of every arm that has work to do.
 		const todo = plan.filter((p) => !p.skip);
