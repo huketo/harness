@@ -29,7 +29,7 @@ import { collectText, exitStatus } from "../process.ts";
 import { which } from "../which.ts";
 import { decodeText, readJson, readText, runMeta, writeJson, type CaseRef } from "./layout.ts";
 
-export const DEFAULT_JUDGE_MODEL = "gpt-6.1-sol";
+export const DEFAULT_JUDGE_MODEL = "gpt-6.2-sol";
 /** Judge calls per packet; `--judge-passes 1` keeps only the shuffled order. */
 export const DEFAULT_JUDGE_PASSES = 2;
 export const JUDGE_EFFORT = "high";
