@@ -53,13 +53,13 @@
 
 ## 작은 변경을 직접 보게 고친 뒤 비교 (2026-12-05)
 
-4절 앞에 "몇 줄짜리이고 새 로직이 없는 변경은 하위 agent 없이 직접 보고, 머지 가능 여부와 확인한 것을 두세 문장으로 답한다"는 문장을 더했다. 처음 문구(`6c89bc8`, "a few sentences, without the two-heading report")와 좁힌 문구(`049e90e`, "two or three sentences: whether it can merge, and what you checked")를 고치기 전(`5532ffc`)과 비교했다. 조건은 `claude-opus-5-5`, effort high, 격리 실행, 갈래당 2회이고, 판정은 `gpt-6.2-sol`이 packet마다 라벨 순서를 바꿔 2회 했다. 결과는 `var/skill-eval/code-review-cases/iteration-1`(처음 문구)과 `iteration-2`(좁힌 문구, 고치기 전 run은 iteration-1에서 복사)에 있다.
+4절 앞에 "몇 줄짜리이고 새 로직이 없는 변경은 하위 agent와 5절 없이 직접 보고, 답 전체를 머지 가능 여부와 확인한 것의 두세 문장으로 한다"는 문장을 더했다. 세 문구를 차례로 고치기 전(`5532ffc`)과 비교했다. 처음 문구(`6c89bc8`, "a few sentences, without the two-heading report"), 좁힌 문구(`049e90e`, "two or three sentences: whether it can merge, and what you checked"), 리뷰 뒤 문구(`34dc6e5`, "skip the sub-agents and §5 … your whole answer is two or three sentences")다. 조건은 `claude-opus-5-5`, effort high, 격리 실행, 갈래당 2회이고, 판정은 `gpt-6.2-sol`이 packet마다 라벨 순서를 바꿔 2회 했다. 결과는 `var/skill-eval/code-review-cases/iteration-1`(처음 문구), `iteration-2`(좁힌 문구), `iteration-3`(리뷰 뒤 문구)에 있고, iteration 2·3의 고치기 전 run은 iteration 1에서 복사했다.
 
-| 사례 | 기대 통과 (고치기 전 → 처음 문구 → 좁힌 문구) | rubric | 하위 agent를 띄운 run | 평균 시간(초) |
+| 사례 | 기대 통과 (고치기 전 → 처음 → 좁힌 → 리뷰 뒤 문구) | rubric | 하위 agent를 띄운 run | 평균 시간(초) |
 | --- | --- | --- | --- | --- |
-| `one-line-patch` | 8/12 → 8/12 → 10/12 | 2.50 → 3.00 → 3.50 | 1/2 → 0/2 → 0/2 | 37.6 → 13.3 → 12.1 |
-| `order-limit` (회귀 확인) | 12/16 → 14/16 → 미실행 | 4.00 → 4.50 → 미실행 | - | 61.3 → 66.7 → 미실행 |
+| `one-line-patch` | 8/12 → 8/12 → 10/12 → 12/12 | 2.50 → 3.00 → 3.50 → 4.50 | 1/2 → 0/2 → 0/2 → 0/2 | 37.6 → 13.3 → 12.1 → 9.7 |
+| `order-limit` (회귀 확인) | 12/16 → 14/16 → 미실행 → 미실행 | 4.00 → 4.50 → 미실행 → 미실행 | - | 61.3 → 66.7 → 미실행 → 미실행 |
 
-- 하위 agent는 두 문구 모두에서 사라졌다. 기대 2("짧다")는 처음 문구에서 두 run 모두 실패했고(다섯 항목과 축별 요약), 좁힌 문구에서 run 1만 통과했다(79단어, 두 항목). run 2는 여전히 추가 확인 목록과 "Standards 0건, Spec 0건" 요약을 붙였다.
-- 모든 차이는 반복 간 범위 안이다(결론 보류). 비용은 두 사례 합계 $1.28(고치기 전) 대 $1.00(처음 문구)이다.
+- 하위 agent는 두 문구 모두에서 사라졌다. 기대 2("짧다")는 처음 문구에서 두 run 모두 실패했고(다섯 항목과 축별 요약), 좁힌 문구에서 run 1만 통과했다(79단어, 두 항목). run 2는 여전히 추가 확인 목록과 "Standards 0건, Spec 0건" 요약을 붙였는데, 리뷰어가 짚은 원인은 작은 변경의 경로에도 5절(취합과 축별 요약)이 그대로 남은 것이었다. 리뷰 뒤 문구에서 두 run 모두 기대 3개를 통과했다(90단어, 40단어). `order-limit`은 리뷰 뒤 문구로 다시 실행하지 않았다(작은 변경 경로만 바뀌었다).
+- rubric은 iteration마다 따로 판정한 값이다. 같은 고치기 전 run이 iteration 2에서는 2.50, iteration 3에서는 3.00을 받았다. 리뷰 뒤 문구의 `one-line-patch`는 두 run 모두 1위였지만 run이 2회뿐이다. 그 밖의 차이는 반복 간 범위 안이다(결론 보류). 비용은 두 사례 합계 $1.28(고치기 전) 대 $1.00(처음 문구)이다.
 - 처음 문구를 재려고 iteration 1을 이어서 4 run을 더 돌렸는데, 실행기는 iteration이 처음 기록한 커밋을 쓰므로 그 run들은 `6c89bc8`을 다시 쟀다. 결과는 `iteration-1-rerun-old-commit`에 두고 표에 넣지 않았다. 문구를 바꾼 뒤에는 새 iteration으로 돌린다.
