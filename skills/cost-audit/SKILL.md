@@ -24,6 +24,8 @@ description: Claude Code·Codex CLI 세션에서 버려지는 토큰과 명목 �
 
 사용자가 보고서 문서를 요청하면 분석기의 Markdown 또는 JSON을 근거 데이터로 만들고 `writing-for-humans` 스킬의 작성·검수 절차를 따릅니다. HTML 보고서는 그 스킬의 FORMATS.md HTML 절이 맡습니다.
 
+저장소의 에이전트용 문서 읽기와 관측 0회 목록이 필요하면 `--doc-reads --doc-root <저장소>`로 실행합니다. 후보 범위와 0회 해석은 [README.md](README.md#에이전트용-문서-읽기)를 따릅니다.
+
 ## 해석 원칙
 
 - 금액은 구독 계정 사용량에 카탈로그 단가를 적용한 명목 환산치이며 실제 청구액이 아닙니다.

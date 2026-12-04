@@ -60,6 +60,22 @@ Each smell reads *what it is* → *how to fix*; match it against the diff:
 - **Middle Man** — a class or function that mostly just delegates onward. → cut it, call the real target direct.
 - **Refused Bequest** — a subclass or implementer that ignores or overrides most of what it inherits. → drop the inheritance, use composition.
 
+The Standards axis also carries the **comment baseline**, under the same two rules. Every comment and suppression the diff adds or edits must fall in one of these kinds; anything else is a finding:
+
+- an invariant the code cannot express, such as an ordering guarantee another process relies on;
+- a license or legal header;
+- behavior forced by an external dependency, platform, vendor, or protocol the repo cannot change;
+- a doc comment that defines a public API contract;
+- an issue or RFC link for a constraint the code cannot express;
+- a formatter directive, or a lint or type suppression whose rule is wrong, pedantic, or style-only for that line.
+
+Each finding names the fix, not a shorter comment:
+
+- **Our own surprise** — the comment explains behavior of this repo's code. → name the exact symbol to rename, extract, or type so the behavior needs no prose.
+- **Correctness suppression** — the suppressed rule catches real bugs or protects safety. → name the symbol that has to change so the rule passes.
+- **Constraint comment** — "do not remove", "keep this wording", "ask X first". → check the claim at its call site or with `git log`, then propose the cheapest test, type, or lint that enforces it (the `correct` skill's procedure), and delete the comment once that check exists.
+- **Narration** — history, investigation notes, commented-out code, or a restatement of the next line. → delete it.
+
 ### 4. Spawn both sub-agents in parallel
 
 Dispatch both reviewers in one batch using the harness's available review/subagent capability. Give each the same captured changes and its own brief; skip builds, formatters, linters and tests in these read-only reviews. If subagents are unavailable, run the axes directly and disclose the lack of independent contexts.
@@ -67,8 +83,8 @@ Dispatch both reviewers in one batch using the harness's available review/subage
 **Standards sub-agent prompt** — include:
 
 - The diff command(s) and commit list for whichever scope(s) are in play (committed, uncommitted, or both).
-- The list of standards-source files you found in step 3, **plus the smell baseline from step 3** pasted in full — the sub-agent has no other access to it.
-- The brief: "Report — per file/hunk where relevant — (a) every place the diff violates a documented standard: cite the standard (file + the rule); and (b) any baseline smell you spot: name it and quote the hunk. Distinguish hard violations from judgement calls — documented-standard breaches can be hard, but baseline smells are always judgement calls, and a documented repo standard overrides the baseline. Skip anything tooling enforces. Under 400 words."
+- The list of standards-source files you found in step 3, **plus the smell baseline and the comment baseline from step 3** pasted in full — the sub-agent has no other access to them.
+- The brief: "Report — per file/hunk where relevant — (a) every place the diff violates a documented standard: cite the standard (file + the rule); (b) any baseline smell you spot: name it and quote the hunk; and (c) every added or edited comment or suppression outside the comment baseline's kinds, with the fix it names. Distinguish hard violations from judgement calls — documented-standard breaches can be hard, but baseline smells are always judgement calls, and a documented repo standard overrides the baseline. Skip anything tooling enforces. Under 400 words."
 
 **Spec sub-agent prompt** — include:
 

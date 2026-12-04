@@ -10,10 +10,11 @@
  */
 
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, renameSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type { Arm, GitSource, MaterializedSkill, SkillRef } from "../schema.ts";
+import type { Arm, GitSource, MaterializedInstruction, MaterializedSkill, SkillRef } from "../schema.ts";
 import { copyTree, listFiles, skillExclude, treeSha256 } from "./files.ts";
 
 const SAFE_GIT = ["-c", "core.hooksPath=/dev/null", "-c", "core.autocrlf=false", "-c", "advice.detachedHead=false"];
@@ -170,4 +171,31 @@ export function materializeArm(arm: Arm, stageDir: string, ctx: MaterializeConte
 		out.push({ meta: { name, source: ref.source, commit, path: ref.path, sha256: treeSha256(dir) }, dir });
 	}
 	return out;
+}
+
+export interface Instruction {
+	meta: MaterializedInstruction;
+	text: string;
+}
+
+/**
+ * Reads the instruction file `path` at `sha` from `repoRoot`; it must be a
+ * regular file at exactly that path, not a link or directory. The path is a
+ * literal pathspec: pathspec magic (`:docs/x.md`, `:(icase)…`) would read
+ * another path's bytes while the recorded path stays the one given.
+ */
+export function readInstruction(repoRoot: string, sha: string | undefined, path: string): Instruction {
+	if (!sha) throw new Error(`instruction ${path}: no resolved ref`);
+	const entries = git(["--literal-pathspecs", "ls-tree", "-z", sha, "--", path], repoRoot)
+		.toString()
+		.split("\0")
+		.filter(Boolean);
+	const entry = entries.length === 1 ? /^(\d+) (\w+) ([0-9a-f]+)\t([\s\S]*)$/.exec(entries[0]) : null;
+	if (!entry || entry[4] !== path || entry[2] !== "blob" || (entry[1] !== "100644" && entry[1] !== "100755"))
+		throw new Error(`instruction ${path} is not a regular file at ${sha}`);
+	const bytes = git(["cat-file", "blob", entry[3]], repoRoot);
+	return {
+		meta: { path, commit: sha, sha256: createHash("sha256").update(bytes).digest("hex") },
+		text: bytes.toString("utf8"),
+	};
 }
