@@ -590,7 +590,7 @@
       "local_changes": [
         "2026-11-04: Port the standards-file search sentence from upstream 3da8c01 (not its foreground-subagent or setup sentences); fetch issues through docs/agents/issue-tracker.md when it exists.",
         "2026-12-04: Add the comment baseline to the Standards axis (comment and suppression kinds that may stay, and the fix each finding names), adapted from pstack's comment-sicko agent; the persona and its delete-when-unsure default are not adopted.",
-        "2026-12-04: Review a scope of a few changed lines with no new logic directly, without sub-agents or the two-heading report."
+        "2026-12-04: Review a scope of a few changed lines with no new logic directly, without sub-agents, in two or three sentences."
       ],
       "upstreams": [
         {
