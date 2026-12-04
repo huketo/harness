@@ -222,3 +222,225 @@ test("notes come and go in any number; everything else must keep its entries and
 	assert.deepEqual(configChanges([["branch.x.remote", "origin"]], [["branch.x.remote", "origin"], ["branch.x.remote", "fork"]]).failures, ["entries of branch.x.remote differ"]);
 	assert.deepEqual(configChanges([["core.flag", null]], [["core.flag", ""]]).failures, ["entries of core.flag differ"]);
 });
+
+function makeCleanupFixture(defaultBranch = "main", { setOriginHead = true, withBareOrigin = true } = {}) {
+	const dir = mkdtempSync(join(tmpdir(), "tree-cleanup-"));
+	const mainRepo = join(dir, "repo");
+	git(dir, "init", "-q", "-b", defaultBranch, mainRepo);
+	writeFileSync(join(mainRepo, "a"), "a\n");
+	git(mainRepo, "add", "-A");
+	git(mainRepo, "commit", "-qm", "base");
+	const head = git(mainRepo, "rev-parse", "HEAD");
+	if (withBareOrigin) {
+		const bare = join(dir, "origin.git");
+		git(dir, "init", "-q", "--bare", "-b", defaultBranch, bare);
+		git(mainRepo, "remote", "add", "origin", bare);
+		git(mainRepo, "push", "-q", "-u", "origin", defaultBranch);
+		if (setOriginHead) {
+			git(mainRepo, "symbolic-ref", "refs/remotes/origin/HEAD", `refs/remotes/origin/${defaultBranch}`);
+		}
+	}
+	const addT3 = (id8, branch, start = head, parentDir = dir) => {
+		const wtDir = join(parentDir, `${id8}-0123456789abcdef`);
+		git(mainRepo, "worktree", "add", "-q", wtDir, "-b", id8, start);
+		git(mainRepo, "branch", "-m", id8, branch);
+		git(mainRepo, "config", "--local", `branch.${branch}.t3-merge-base`, defaultBranch);
+		return wtDir;
+	};
+	return { dir, mainRepo, head, addT3 };
+}
+
+test("cleanup verifies unchanged, resolves relative paths canonically, and removes a T3 linked worktree and its unmoved branch", () => {
+	const fx = makeCleanupFixture();
+	try {
+		const cleanWt = fx.addT3("a1b2c3d4", "rev-clean");
+		// S1: put a second linked worktree inside `mainRepo` with the same basename to ensure relative path
+		// from caller cwd removes ONLY caller's verified worktree, never mainRepo's sibling.
+		const decoyWt = join(fx.mainRepo, "a1b2c3d4-0123456789abcdef");
+		writeFileSync(join(fx.mainRepo, ".git/info/exclude"), "a1b2c3d4-0123456789abcdef/\n");
+		git(fx.mainRepo, "worktree", "add", "-q", decoyWt, "-b", "decoy-branch", fx.head);
+		const snap = join(fx.dir, "before-clean.json");
+		writeFileSync(snap, run("snapshot", fx.mainRepo).stdout);
+		const res = spawnSync(process.execPath, [SCRIPT, "cleanup", "./a1b2c3d4-0123456789abcdef", fx.head, snap], { cwd: fx.dir, encoding: "utf8", env });
+		assert.equal(res.status, 0, res.stdout + res.stderr);
+		assert.match(res.stdout, /UNCHANGED head /);
+		assert.match(res.stdout, /CLEANED worktree .* \(branch rev-clean, nested 0\)/);
+		assert.equal(existsSync(cleanWt), false);
+		assert.equal(git(fx.mainRepo, "branch", "--list", "rev-clean"), "");
+		assert.equal(existsSync(decoyWt), true, "sibling worktree inside main repo must stay untouched");
+		assert.equal(git(fx.mainRepo, "for-each-ref", "--format=%(refname:short)", "refs/heads/decoy-branch"), "decoy-branch");
+	} finally {
+		rmSync(fx.dir, { recursive: true, force: true });
+	}
+});
+
+test("cleanup removes nested T3 child worktrees in postorder and refuses when nested child is dirty, deep repo, or non-T3", async () => {
+	const fx = makeCleanupFixture();
+	const childFx = makeCleanupFixture();
+	try {
+		const id8 = "b2c3d4e5";
+		const parentWt = fx.addT3(id8, "rev-nested");
+		writeFileSync(join(fx.mainRepo, ".git/info/exclude"), "sub-repo/\ndeps/\n");
+		const nestedChild = join(parentWt, "sub-repo");
+		git(childFx.mainRepo, "worktree", "add", "-q", nestedChild, "-b", id8, "main");
+		git(childFx.mainRepo, "branch", "-m", id8, "rev-nested");
+		git(childFx.mainRepo, "config", "--local", "branch.rev-nested.t3-merge-base", "main");
+
+		// Dirty nested child blocks cleanup.
+		writeFileSync(join(nestedChild, "unsaved.txt"), "x\n");
+		const snap = join(fx.dir, "before-nested.json");
+		writeFileSync(snap, run("snapshot", fx.mainRepo).stdout);
+		const refusedDirty = run("cleanup", parentWt, fx.head, snap);
+		assert.equal(refusedDirty.status, 1, refusedDirty.stdout);
+		assert.match(refusedDirty.stdout, /REFUSED cleanup: nested worktree \(sub-repo\) has modified or untracked files/);
+		assert.equal(existsSync(parentWt), true);
+		rmSync(join(nestedChild, "unsaved.txt"));
+
+		// S2: deep ignored independent repo under deps/cache/child blocks cleanup.
+		const deepRepo = join(parentWt, "deps", "cache", "child");
+		mkdirSync(deepRepo, { recursive: true });
+		git(deepRepo, "init", "-q");
+		const refusedDeep = run("cleanup", parentWt, fx.head, snap);
+		assert.equal(refusedDeep.status, 1, refusedDeep.stdout);
+		assert.match(refusedDeep.stdout, /REFUSED cleanup: contains a nested git repository \(deps\/cache\/child\)/);
+		rmSync(join(parentWt, "deps"), { recursive: true, force: true });
+
+		// S2: ignored bare repository under deps/cache/bare.git (including symlinked objects/) blocks cleanup.
+		const { renameSync } = await import("node:fs");
+		const deepBare = join(parentWt, "deps", "cache", "bare.git");
+		mkdirSync(deepBare, { recursive: true });
+		git(deepBare, "init", "-q", "--bare");
+		const refusedBare = run("cleanup", parentWt, fx.head, snap);
+		assert.equal(refusedBare.status, 1, refusedBare.stdout);
+		assert.match(refusedBare.stdout, /REFUSED cleanup: contains a nested bare git repository \(deps\/cache\/bare\.git\)/);
+		assert.equal(existsSync(deepBare), true);
+		const extObj = join(fx.dir, "ext-bare-objects");
+		renameSync(join(deepBare, "objects"), extObj);
+		symlinkSync(extObj, join(deepBare, "objects"));
+		const refusedBareLink = run("cleanup", parentWt, fx.head, snap);
+		assert.equal(refusedBareLink.status, 1, refusedBareLink.stdout);
+		assert.match(refusedBareLink.stdout, /REFUSED cleanup: contains a nested bare git repository \(deps\/cache\/bare\.git\)/);
+		assert.equal(existsSync(deepBare), true);
+		rmSync(join(parentWt, "deps"), { recursive: true, force: true });
+		rmSync(extObj, { recursive: true, force: true });
+
+		// Clean nested T3 child: cleanup removes child first, then parent, leaving zero prunable entries.
+		const cleaned = run("cleanup", parentWt, fx.head, snap);
+		assert.equal(cleaned.status, 0, cleaned.stdout + cleaned.stderr);
+		assert.match(cleaned.stdout, /CLEANED worktree .* \(branch rev-nested, nested 1\)/);
+		assert.equal(existsSync(parentWt), false);
+		assert.equal(git(fx.mainRepo, "branch", "--list", "rev-nested"), "");
+		assert.equal(git(childFx.mainRepo, "branch", "--list", "rev-nested"), "");
+		assert.doesNotMatch(git(childFx.mainRepo, "worktree", "list", "--porcelain"), /prunable/);
+	} finally {
+		rmSync(fx.dir, { recursive: true, force: true });
+		rmSync(childFx.dir, { recursive: true, force: true });
+	}
+});
+
+test("cleanup refuses main, locked, dirty, detached, non-T3, default-unknown/trunk, and assume-unchanged/skip-worktree worktrees", () => {
+	const fx = makeCleanupFixture();
+	const trunkFx = makeCleanupFixture("trunk", { setOriginHead: false, withBareOrigin: false });
+	try {
+		const snap = join(fx.dir, "before.json");
+		writeFileSync(snap, run("snapshot", fx.mainRepo).stdout);
+
+		// Main worktree refused.
+		const mainRes = run("cleanup", fx.mainRepo, fx.head, snap);
+		assert.equal(mainRes.status, 1);
+		assert.match(mainRes.stdout, /REFUSED cleanup: refusing to remove the main worktree/);
+
+		// S3: detached worktree (even after commit + reset back to base) refused.
+		const detachedWt = join(fx.dir, "c3d4e5f6-0123456789abcdef");
+		git(fx.mainRepo, "worktree", "add", "-q", "--detach", detachedWt, fx.head);
+		git(detachedWt, "commit", "-q", "--allow-empty", "-m", "secret");
+		git(detachedWt, "reset", "-q", "--hard", fx.head);
+		writeFileSync(snap, run("snapshot", fx.mainRepo).stdout);
+		const detachedRes = run("cleanup", detachedWt, fx.head, snap);
+		assert.equal(detachedRes.status, 1, detachedRes.stdout);
+		assert.match(detachedRes.stdout, /REFUSED cleanup: worktree is detached/);
+		assert.equal(existsSync(detachedWt), true);
+
+		// S5: manual non-T3 branch refused.
+		const manualWt = join(fx.dir, "manual-wt");
+		git(fx.mainRepo, "worktree", "add", "-q", manualWt, "-b", "manual-branch", fx.head);
+		writeFileSync(snap, run("snapshot", fx.mainRepo).stdout);
+		const manualRes = run("cleanup", manualWt, fx.head, snap);
+		assert.equal(manualRes.status, 1, manualRes.stdout);
+		assert.match(manualRes.stdout, /REFUSED cleanup: .*lacks T3 lifecycle proof/);
+		assert.equal(existsSync(manualWt), true);
+
+		// S6: repo with default branch `trunk` and no origin/HEAD refuses deletion when default cannot be established.
+		git(trunkFx.mainRepo, "checkout", "-q", "-b", "other");
+		const trunkWt = join(trunkFx.dir, "d4e5f601-0123456789abcdef");
+		git(trunkFx.mainRepo, "worktree", "add", "-q", trunkWt, "trunk");
+		git(trunkFx.mainRepo, "config", "--local", "branch.trunk.t3-merge-base", "trunk");
+		const trunkSnap = join(trunkFx.dir, "before-trunk.json");
+		writeFileSync(trunkSnap, run("snapshot", trunkFx.mainRepo).stdout);
+		const trunkRes = run("cleanup", trunkWt, trunkFx.head, trunkSnap);
+		assert.equal(trunkRes.status, 1, trunkRes.stdout);
+		assert.match(trunkRes.stdout, /REFUSED cleanup: default branch cannot be established/);
+		assert.equal(existsSync(trunkWt), true);
+
+		// S6: stale local origin/HEAD pointing to `main` after remote switched default to `trunk` still refuses deleting `trunk`.
+		const switchedFx = makeCleanupFixture("main", { setOriginHead: true, withBareOrigin: true });
+		try {
+			const switchedWt = switchedFx.addT3("778899aa", "trunk");
+			git(switchedFx.mainRepo, "push", "-q", "origin", "trunk");
+			git(join(switchedFx.dir, "origin.git"), "symbolic-ref", "HEAD", "refs/heads/trunk");
+			// Local refs/remotes/origin/HEAD still says main!
+			assert.equal(git(switchedFx.mainRepo, "symbolic-ref", "refs/remotes/origin/HEAD"), "refs/remotes/origin/main");
+			const swSnap = join(switchedFx.dir, "before-switched.json");
+			writeFileSync(swSnap, run("snapshot", switchedFx.mainRepo).stdout);
+			const swRes = run("cleanup", switchedWt, switchedFx.head, swSnap);
+			assert.equal(swRes.status, 1, swRes.stdout);
+			assert.match(swRes.stdout, /REFUSED cleanup: refusing to remove default branch trunk/);
+			assert.equal(existsSync(switchedWt), true);
+		} finally {
+			rmSync(switchedFx.dir, { recursive: true, force: true });
+		}
+
+		// Locked, dirty, and S10 (assume-unchanged & skip-worktree) on a T3 worktree.
+		const t3Wt = fx.addT3("e5f60102", "rev-guards");
+		writeFileSync(snap, run("snapshot", fx.mainRepo).stdout);
+
+		git(fx.mainRepo, "worktree", "lock", t3Wt);
+		const lockedRes = run("cleanup", t3Wt, fx.head, snap);
+		assert.equal(lockedRes.status, 1);
+		assert.match(lockedRes.stdout, /REFUSED cleanup: worktree is locked/);
+		git(fx.mainRepo, "worktree", "unlock", t3Wt);
+
+		writeFileSync(join(t3Wt, "stray.txt"), "x");
+		const dirtyRes = run("cleanup", t3Wt, fx.head, snap);
+		assert.equal(dirtyRes.status, 1);
+		assert.match(dirtyRes.stdout, /^CHANGED working tree/);
+		rmSync(join(t3Wt, "stray.txt"));
+
+		// S10: assume-unchanged hidden edit fails check and refuses cleanup.
+		git(t3Wt, "update-index", "--assume-unchanged", "a");
+		writeFileSync(join(t3Wt, "a"), "hidden-edit\n");
+		const assumeRes = run("cleanup", t3Wt, fx.head, snap);
+		assert.equal(assumeRes.status, 1, assumeRes.stdout);
+		assert.match(assumeRes.stdout, /^CHANGED working tree index flags/);
+		assert.equal(existsSync(t3Wt), true);
+		git(t3Wt, "update-index", "--no-assume-unchanged", "a");
+		git(t3Wt, "checkout", "--", "a");
+
+		// S10: skip-worktree hidden edit fails check and refuses cleanup.
+		git(t3Wt, "update-index", "--skip-worktree", "a");
+		writeFileSync(join(t3Wt, "a"), "skip-edit\n");
+		const skipRes = run("cleanup", t3Wt, fx.head, snap);
+		assert.equal(skipRes.status, 1, skipRes.stdout);
+		assert.match(skipRes.stdout, /^CHANGED working tree index flags/);
+		assert.equal(existsSync(t3Wt), true);
+		git(t3Wt, "update-index", "--no-skip-worktree", "a");
+		git(t3Wt, "checkout", "--", "a");
+
+		// Clean T3 worktree removes cleanly once all guards clear.
+		assert.equal(run("cleanup", t3Wt, fx.head, snap).status, 0);
+		assert.equal(existsSync(t3Wt), false);
+	} finally {
+		rmSync(fx.dir, { recursive: true, force: true });
+		rmSync(trunkFx.dir, { recursive: true, force: true });
+	}
+});

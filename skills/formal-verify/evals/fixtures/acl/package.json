@@ -1,0 +1,8 @@
+{
+  "name": "acl-matcher",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "check": "node checks/smoke.mjs"
+  }
+}
