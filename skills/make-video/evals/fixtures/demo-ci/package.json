@@ -1,0 +1,8 @@
+{
+  "name": "wordtally",
+  "version": "2.1.0",
+  "description": "Count words per file",
+  "type": "module",
+  "bin": { "wordtally": "src/cli.js" },
+  "scripts": { "test": "node --test" }
+}
