@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -87,4 +88,45 @@ test("a missing GIF that a committed tape renders is a warning naming the render
 	const { errors, warnings } = checkReadme(text, join(dir, "README.md"));
 	assert.deepEqual(errors, ["line 4: demo/other.gif does not exist"]);
 	assert.deepEqual(warnings, ["line 3: demo/run.gif is not rendered yet; render it with: vhs demo/run.tape"]);
+});
+
+test("a longer fence holds a shorter one, and a four-backtick mermaid block is still a diagram", () => {
+	const dir = repo({});
+	const text = "# x\n\n````mermaid\nflowchart LR\n  a --> b\n````\n\n````markdown\n```\n[inside](missing.md)\n```\n````\n";
+	const { errors, facts } = checkReadme(text, join(dir, "README.md"));
+	assert.deepEqual([errors, facts.firstCode], [[], 8]);
+});
+
+test("reference definitions are checked; inline code spans are not", () => {
+	const dir = repo({ "docs/a b.md": "" });
+	const text = "# x\n\n[Guide][g] and `[not](missing.md)`\n[Spaced](<docs/a b.md>)\n\n[g]: docs/gone.md\n";
+	assert.deepEqual(checkReadme(text, join(dir, "README.md")).errors, ["line 6: docs/gone.md does not exist"]);
+});
+
+test("a malformed percent escape is an error, not a crash", () => {
+	const dir = repo({});
+	const { errors } = checkReadme("# x\n\n[Rate](docs/success%rate.md)\n[Next](missing.md)\n", join(dir, "README.md"));
+	assert.equal(errors.length, 2);
+});
+
+test("only an embedded video is warned; a link to one is the advice itself", () => {
+	const dir = repo({ "demo.mp4": "" });
+	const { warnings } = checkReadme("# x\n\n[Watch the demo](demo.mp4)\n![Demo](demo.mp4)\n", join(dir, "README.md"));
+	assert.equal(warnings.length, 1);
+	assert.match(warnings[0], /^line 4: /);
+});
+
+test("in a Git repository a target must be tracked, and only a tracked tape excuses a missing demo", () => {
+	const dir = mkdtempSync(join(tmpdir(), "readme-check-git-"));
+	const git = (...args) => execFileSync("git", ["-C", dir, ...args], { stdio: "ignore" });
+	git("init", "-q");
+	for (const [path, body] of Object.entries({ "docs/guide.md": "", ".gitignore": "child/\n", "child/README.md": "", "scratch.md": "", "demo.tape": "Output demo.gif\n", "tracked.tape": "Output tracked.gif\n" })) {
+		mkdirSync(join(dir, path, ".."), { recursive: true });
+		writeFileSync(join(dir, path), body);
+	}
+	git("add", "docs/guide.md", ".gitignore", "tracked.tape");
+	const text = "# x\n\n[Guide](docs/guide.md) [Docs](docs/)\n[Child](child/README.md)\n[Scratch](scratch.md)\n![Demo](demo.gif)\n![Tracked](tracked.gif)\n";
+	const { errors, warnings } = checkReadme(text, join(dir, "README.md"));
+	assert.deepEqual(errors, ["line 4: child/README.md is not tracked by Git, so the hosted README cannot reach it", "line 5: scratch.md is not tracked by Git, so the hosted README cannot reach it", "line 6: demo.gif does not exist"]);
+	assert.deepEqual(warnings, ["line 7: tracked.gif is not rendered yet; render it with: vhs tracked.tape"]);
 });

@@ -1,7 +1,9 @@
 # Renders the README demo and its text copy. From the repository root: vhs docs/media/plan.tape
-# The GIF bytes differ on every render; check the demo with: git diff --exit-code docs/media/plan.txt
-# It clones the committed HEAD into /tmp/harness-demo and runs the plan against an empty HOME there, so the GIF
-# shows no real home directory and the plan writes nothing.
+# Check the demo with: git diff --exit-code docs/media/plan.txt (GIF bytes differ on every render). The .txt
+# holds what fits on screen, so the demo output must fit in one screen.
+# It clones the committed HEAD into a new /tmp/harness-demo (the render stops if that path exists) and runs the
+# plan with an empty HOME and no inherited agent or XDG directories, so no real path reaches the GIF. It removes
+# only that directory at the end.
 Output docs/media/plan.gif
 Output docs/media/plan.txt
 
@@ -11,14 +13,20 @@ Set Width 1200
 Set Height 640
 Set Padding 16
 Set TypingSpeed 50ms
+Set CursorBlink false
 
 Hide
-Type "export MISE_DATA_DIR=${MISE_DATA_DIR:-$HOME/.local/share/mise} && rm -rf /tmp/harness-demo && mkdir -p /tmp/harness-demo/home && git clone -q . /tmp/harness-demo/harness && cd /tmp/harness-demo/harness && export HOME=/tmp/harness-demo/home PS1='$ ' && mise trust -q && clear"
+Type "export MISE_DATA_DIR=${MISE_DATA_DIR:-$HOME/.local/share/mise} && mkdir /tmp/harness-demo && mkdir /tmp/harness-demo/home && git clone -q . /tmp/harness-demo/harness && cd /tmp/harness-demo/harness && unset CLAUDE_CONFIG_DIR CODEX_HOME XDG_CONFIG_HOME XDG_STATE_HOME XDG_DATA_HOME XDG_CACHE_HOME && export HOME=/tmp/harness-demo/home PS1='$ ' && mise trust -q && clear"
 Enter
 Sleep 3s
 Show
 
-Type "mise run plan"
+Type "mise run plan | grep -v ' skill: '"
 Sleep 500ms
 Enter
 Sleep 6s
+
+Hide
+Type "cd / && rm -rf /tmp/harness-demo"
+Enter
+Sleep 1s

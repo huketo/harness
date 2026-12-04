@@ -344,6 +344,63 @@
 
 
 ────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
 $
 
 
@@ -382,7 +439,7 @@ $
 
 
 ────────────────────────────────────────────────────────────────────────────────
-$ mise run plan
+$ mise run plan | grep -v ' skill: '
 
 
 
@@ -420,7 +477,7 @@ $ mise run plan
 
 
 ────────────────────────────────────────────────────────────────────────────────
-$ mise run plan
+$ mise run plan | grep -v ' skill: '
 
 
 
@@ -458,7 +515,7 @@ $ mise run plan
 
 
 ────────────────────────────────────────────────────────────────────────────────
-$ mise run plan
+$ mise run plan | grep -v ' skill: '
 [plan] $ node scripts/install.ts
 
 
@@ -496,41 +553,41 @@ $ mise run plan
 
 
 ────────────────────────────────────────────────────────────────────────────────
-$ mise run plan
+$ mise run plan | grep -v ' skill: '
 [plan] $ node scripts/install.ts
 would create directory: /tmp/harness-demo/home/.agents/skills
-would link skill: /tmp/harness-demo/home/.agents/skills/akinator -> /tmp/harness-demo/harness/skills/akinator
-would link skill: /tmp/harness-demo/home/.agents/skills/awesome-interface -> /tmp/harness-demo/harness/skills/awesome-interface
-would link skill: /tmp/harness-demo/home/.agents/skills/awesome-slides -> /tmp/harness-demo/harness/skills/awesome-slides
-would link skill: /tmp/harness-demo/home/.agents/skills/babysit-mr -> /tmp/harness-demo/harness/skills/babysit-mr
-would link skill: /tmp/harness-demo/home/.agents/skills/brainstorming -> /tmp/harness-demo/harness/skills/brainstorming
-would link skill: /tmp/harness-demo/home/.agents/skills/code-review -> /tmp/harness-demo/harness/skills/code-review
-would link skill: /tmp/harness-demo/home/.agents/skills/codebase-design -> /tmp/harness-demo/harness/skills/codebase-design
-would link skill: /tmp/harness-demo/home/.agents/skills/computer-use -> /tmp/harness-demo/harness/skills/computer-use
-would link skill: /tmp/harness-demo/home/.agents/skills/correct -> /tmp/harness-demo/harness/skills/correct
-would link skill: /tmp/harness-demo/home/.agents/skills/cost-audit -> /tmp/harness-demo/harness/skills/cost-audit
-would link skill: /tmp/harness-demo/home/.agents/skills/council -> /tmp/harness-demo/harness/skills/council
-would link skill: /tmp/harness-demo/home/.agents/skills/design-md -> /tmp/harness-demo/harness/skills/design-md
-would link skill: /tmp/harness-demo/home/.agents/skills/diagnosing-bugs -> /tmp/harness-demo/harness/skills/diagnosing-bugs
-would link skill: /tmp/harness-demo/home/.agents/skills/diagram-design -> /tmp/harness-demo/harness/skills/diagram-design
-would link skill: /tmp/harness-demo/home/.agents/skills/domain-modeling -> /tmp/harness-demo/harness/skills/domain-modeling
-would link skill: /tmp/harness-demo/home/.agents/skills/file-mr -> /tmp/harness-demo/harness/skills/file-mr
-would link skill: /tmp/harness-demo/home/.agents/skills/formal-verify -> /tmp/harness-demo/harness/skills/formal-verify
-would link skill: /tmp/harness-demo/home/.agents/skills/full-send -> /tmp/harness-demo/harness/skills/full-send
-would link skill: /tmp/harness-demo/home/.agents/skills/full-stop -> /tmp/harness-demo/harness/skills/full-stop
-would link skill: /tmp/harness-demo/home/.agents/skills/git-commit -> /tmp/harness-demo/harness/skills/git-commit
-would link skill: /tmp/harness-demo/home/.agents/skills/handoff -> /tmp/harness-demo/harness/skills/handoff
-would link skill: /tmp/harness-demo/home/.agents/skills/hard-oracle -> /tmp/harness-demo/harness/skills/hard-oracle
-would link skill: /tmp/harness-demo/home/.agents/skills/harness-flow -> /tmp/harness-demo/harness/skills/harness-flow
-would link skill: /tmp/harness-demo/home/.agents/skills/image-to-code -> /tmp/harness-demo/harness/skills/image-to-code
-would link skill: /tmp/harness-demo/home/.agents/skills/imagegen -> /tmp/harness-demo/harness/skills/imagegen
-would link skill: /tmp/harness-demo/home/.agents/skills/issue-doctor -> /tmp/harness-demo/harness/skills/issue-doctor
-would link skill: /tmp/harness-demo/home/.agents/skills/leaving-mr-comments -> /tmp/harness-demo/harness/skills/leaving-mr-comm
-ents
-would link skill: /tmp/harness-demo/home/.agents/skills/make-font -> /tmp/harness-demo/harness/skills/make-font
-would link skill: /tmp/harness-demo/home/.agents/skills/make-logo -> /tmp/harness-demo/harness/skills/make-logo
-would link skill: /tmp/harness-demo/home/.agents/skills/make-readme -> /tmp/harness-demo/harness/skills/make-readme
-would link skill: /tmp/harness-demo/home/.agents/skills/make-skill -> /tmp/harness-demo/harness/skills/make-skill
-would link skill: /tmp/harness-demo/home/.agents/skills/marketing -> /tmp/harness-demo/harness/skills/marketing
-would link skill: /tmp/harness-demo/home/.agents/skills/modernize -> /tmp/harness-demo/harness/skills/modernize
+would create directory: /tmp/harness-demo/home/.claude/skills
+would create directory: /tmp/harness-demo/home/.gemini/config
+would link asset: /tmp/harness-demo/home/.gemini/config/skills -> /tmp/harness-demo/home/.agents/skills
+skipped: source missing: /tmp/harness-demo/home/.claude/CLAUDE.md; /tmp/harness-demo/home/.gemini/config/rules/AGENTS.md not li
+nked
+would create directory: /tmp/harness-demo/home/.codex/rules
+would link asset: /tmp/harness-demo/home/.codex/rules/harness.rules -> /tmp/harness-demo/harness/codex/harness.rules
+would create directory: /tmp/harness-demo/home/.codex
+would link asset: /tmp/harness-demo/home/.codex/AGENTS.md -> /tmp/harness-demo/harness/plugin/rules/common.md
+skipped: claudecode not installed; its permissions left as is
+skipped: antigravity-cli not installed; its permissions left as is
+unchanged permissions: every agent settings file already holds the .rulesync denies
+would register Claude marketplace: hstack -> github:huketo/harness
+would install Claude plugin: hstack@hstack (user scope)
+would turn on Claude marketplace auto-update: hstack in /tmp/harness-demo/home/.claude/settings.json
+would build artifact: /tmp/harness-demo/home/.local/state/hstack/plugins/agy (5 file change(s))
+would install agy plugin copy: /tmp/harness-demo/home/.local/state/hstack/plugins/agy
+
+plan only: run `mise run install` to apply
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 ────────────────────────────────────────────────────────────────────────────────

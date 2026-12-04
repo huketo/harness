@@ -7,7 +7,7 @@ Version-controlled setup for coding agents on a [T3 Code](https://github.com/pin
 > [!WARNING]
 > This is one person's workstation setup, published as a showcase. Installing it links into your agent configuration and merges permission rules into your settings. Run `mise run plan` and read [the installation guide](docs/guides/installation.md) before `mise run install`.
 
-![Terminal running mise run plan against an empty home directory: it lists the skill links, Codex rules, and plugin installs it would make, then writes nothing](docs/media/plan.gif)
+![Terminal running mise run plan against an empty home directory, with the per-skill links filtered out: it lists the directories, Codex rules, and plugin installs it would make, then writes nothing](docs/media/plan.gif)
 
 ## Install
 
@@ -17,7 +17,12 @@ Requires Linux or WSL2 with [mise](https://mise.jdx.dev), and T3 Code, Claude Co
 git clone https://github.com/huketo/harness.git
 cd harness
 mise trust && mise install
-mise run plan      # prints every change, writes nothing
+mise run plan      # prints the planned changes, writes nothing
+```
+
+Read the plan, then apply it:
+
+```bash
 mise run install
 ```
 

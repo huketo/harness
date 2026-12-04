@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // Mechanical checks for a README that must render on GitHub and GitLab.
 // Usage: node readme-check.mjs [README.md]   (exit 1 when an error is found)
-// Errors: a relative link or image whose target file is missing, unless a committed VHS .tape
-// names it in an Output line (a demo not rendered yet is a warning).
+// Errors: a relative link or image whose target is missing, or, in a Git repository, not tracked (the hosted
+// README cannot reach an ignored or uncommitted file), unless a tracked VHS .tape names it in an Output line
+// (a demo not rendered yet is a warning).
 // Warnings: syntax that renders on only one host, and shapes that make a README long or stale.
+import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,12 +23,25 @@ const EMOJI_HEADING = /^#{1,6}\s.*\p{Extended_Pictographic}/u;
 const BADGE = /shields\.io|badge(\.svg|s?\/)|\/badges?\//i;
 const VIDEO = /\.(mp4|mov|webm)(\?|#|$)/i;
 
-/** Links and images: [text](target), ![alt](target) (nested too), src=, srcset=, href=. */
+/** Links and images outside code spans: [text](target), ![alt](target) (nested too), [id]: target, src=, srcset=, href=. */
 function targets(line) {
 	const found = [];
-	for (const match of line.matchAll(/\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g)) found.push(match[1]);
-	for (const match of line.matchAll(/\b(?:src|srcset|href)\s*=\s*["']([^"']+)["']/g)) found.push(match[1].split(/\s+/)[0]);
+	const text = line.replace(/(`+)[^`]*?\1/g, (span) => " ".repeat(span.length));
+	const definition = text.match(/^ {0,3}\[[^\]]+\]:\s*(?:<([^>]+)>|(\S+))/);
+	if (definition) found.push({ target: definition[1] ?? definition[2], embed: false });
+	for (const match of text.matchAll(/\]\(\s*(?:<([^>]+)>|([^)\s]+))(?:\s+"[^"]*")?\s*\)/g)) found.push({ target: match[1] ?? match[2], embed: opener(text, match.index) > 0 && text[opener(text, match.index) - 1] === "!" });
+	for (const match of text.matchAll(/\b(src|srcset|href)\s*=\s*["']([^"']+)["']/g)) found.push({ target: match[2].split(/\s+/)[0], embed: match[1] !== "href" });
 	return found;
+}
+
+/** Index of the `[` that the `]` at `close` ends. */
+function opener(text, close) {
+	let depth = 0;
+	for (let index = close - 1; index >= 0; index--) {
+		if (text[index] === "]") depth++;
+		else if (text[index] === "[" && depth-- === 0) return index;
+	}
+	return -1;
 }
 
 const external = (target) => /^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(target);
@@ -36,31 +51,47 @@ export function checkReadme(text, file) {
 	const errors = [];
 	const warnings = [];
 	const lines = text.split("\n");
-	let inFence = false;
+	const root = repoRoot(file);
+	const tracked = trackedPaths(root);
+	let fence = null;
 	let firstCode = null;
 	let badges = 0;
 	for (const [index, line] of lines.entries()) {
 		const at = index + 1;
-		if (/^\s*(```|~~~)/.test(line)) {
-			// A diagram is not something to run, so the first-run fact skips it.
-			if (!inFence && firstCode === null && !/^\s*(```|~~~)\s*mermaid\b/.test(line)) firstCode = at;
-			inFence = !inFence;
+		const marker = line.match(/^\s{0,3}(`{3,}|~{3,})\s*(\S*)/);
+		if (fence) {
+			// Only a run of the same character at least as long as the opening one closes the block.
+			if (marker && marker[1][0] === fence[0] && marker[1].length >= fence.length && marker[2] === "") fence = null;
 			continue;
 		}
-		if (inFence) continue;
+		if (marker) {
+			fence = marker[1];
+			// A diagram is not something to run, so the first-run fact skips it.
+			if (firstCode === null && marker[2] !== "mermaid") firstCode = at;
+			continue;
+		}
 		for (const rule of HOST_ONLY) if (rule.pattern.test(line)) warnings.push(`line ${at}: ${rule.message}`);
 		if (EMOJI_HEADING.test(line)) warnings.push(`line ${at}: emoji in a heading`);
 		if (/^#{1,6}\s+[^\p{L}]*(table of contents|contents|목차)\s*$/iu.test(line)) warnings.push(`line ${at}: hand-written table of contents; GitHub and GitLab outline headings already`);
-		for (const target of targets(line)) {
+		for (const { target, embed } of targets(line)) {
 			if (BADGE.test(target)) badges++;
-			if (VIDEO.test(target) && !external(target)) warnings.push(`line ${at}: committed video ${target}; GitLab plays it but GitHub documents players only for uploaded attachments, so embed a GIF and link the video`);
+			if (embed && VIDEO.test(target) && !external(target)) warnings.push(`line ${at}: committed video ${target}; GitLab plays it but GitHub documents players only for uploaded attachments, so embed a GIF and link the video`);
 			if (external(target)) continue;
-			const path = decodeURIComponent(target.replace(/[?#].*$/, ""));
+			let path = target.replace(/[?#].*$/, "");
+			try {
+				path = decodeURIComponent(path);
+			} catch {}
 			if (path === "") continue;
-			const absolute = path.startsWith("/") ? resolve(repoRoot(file), `.${path}`) : resolve(dirname(file), path);
-			if (existsSync(absolute)) continue;
-			const tape = tapes(repoRoot(file)).get(absolute);
-			if (tape) warnings.push(`line ${at}: ${target} is not rendered yet; render it with: vhs ${relative(repoRoot(file), tape)}`);
+			const absolute = path.startsWith("/") ? resolve(root, `.${path}`) : resolve(dirname(file), path);
+			const inRepo = relative(root, absolute);
+			const reachable = tracked && !inRepo.startsWith("..") ? tracked.has(inRepo) : existsSync(absolute);
+			if (reachable) continue;
+			if (existsSync(absolute)) {
+				errors.push(`line ${at}: ${target} is not tracked by Git, so the hosted README cannot reach it`);
+				continue;
+			}
+			const tape = tapes(root, tracked).get(absolute);
+			if (tape) warnings.push(`line ${at}: ${target} is not rendered yet; render it with: vhs ${relative(root, tape)}`);
 			else errors.push(`line ${at}: ${target} does not exist`);
 		}
 	}
@@ -68,15 +99,28 @@ export function checkReadme(text, file) {
 	return { errors, warnings, facts: { lines: lines.length - (text.endsWith("\n") ? 1 : 0), firstCode } };
 }
 
-/** Absolute output path -> .tape file, for every VHS tape under `root` (Output paths resolve from `root`). */
-function tapes(root) {
+/** Tracked files and their parent directories relative to `root`, or null outside a Git work tree. */
+function trackedPaths(root) {
+	let listing;
+	try {
+		listing = execFileSync("git", ["-C", root, "ls-files", "-z"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+	} catch {
+		return null;
+	}
+	const paths = new Set([""]);
+	for (const path of listing.split("\0").filter(Boolean)) for (let part = path; part !== "."; part = dirname(part)) paths.add(part);
+	return paths;
+}
+
+/** Absolute output path -> .tape file, for every tracked VHS tape under `root` (Output paths resolve from `root`). */
+function tapes(root, tracked) {
 	const found = new Map();
 	const walk = (dir) => {
 		for (const entry of readdirSync(dir, { withFileTypes: true })) {
 			if (entry.name === ".git" || entry.name === "node_modules") continue;
 			const path = join(dir, entry.name);
 			if (entry.isDirectory()) walk(path);
-			else if (entry.name.endsWith(".tape"))
+			else if (entry.name.endsWith(".tape") && (!tracked || tracked.has(relative(root, path))))
 				for (const match of readFileSync(path, "utf8").matchAll(/^\s*Output\s+["']?([^"'\s]+)/gm)) found.set(resolve(root, match[1]), path);
 		}
 	};

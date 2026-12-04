@@ -69,7 +69,7 @@ README에 남긴 사본마다 저장소의 도구에 맞는 방법 하나를 고
 | Python 예시 | `>>>` 예시 블록 | `python -m doctest README.md` 또는 `pytest --doctest-glob='*.md'` |
 | Terraform 입력·출력 | terraform-docs의 `<!-- BEGIN_TF_DOCS -->` 주입 | `terraform-docs markdown table --output-file README.md --output-check .` |
 | 그 밖의 생성 블록 | cog의 `[[[cog ]]]` 블록 | `cog --check README.md` |
-| 터미널 데모 GIF | 커밋한 VHS `.tape`와, 같은 tape의 두 번째 `Output` 줄로 만들어 함께 커밋한 `demo.txt`. GIF는 렌더링할 때마다 바이트가 달라서 비교하지 않는다 | `vhs demo.tape && git diff --exit-code demo.txt` |
+| 터미널 데모 GIF | 커밋한 VHS `.tape`와, 같은 tape의 두 번째 `Output` 줄로 만들어 함께 커밋한 `demo.txt`. GIF는 렌더링할 때마다 바이트가 달라서 비교하지 않는다. `.txt`는 화면에 보이는 줄만 담으므로 데모 출력이 한 화면에 들어가야 한다 | `vhs demo.tape && git diff --exit-code demo.txt` |
 
 저장소에 검사 진입점(`package.json`의 scripts, Makefile, `mise.toml`, CI)이 있으면 거기에 붙이고 실행한다. 새 도구나 CI 설정을 들여와야 하면 붙이지 않고 명령으로 제안한다.
 
@@ -80,7 +80,7 @@ README에 남긴 사본마다 저장소의 도구에 맞는 방법 하나를 고
 GitHub와 GitLab에서 똑같이 보이는 문법만 쓴다.
 
 - **구성도:** ` ```mermaid ` 블록으로 쓴다. 노드는 compose나 매니페스트에 있는 구성 요소만, 화살표는 코드에서 확인한 호출만 그린다. PlantUML과 Kroki는 GitHub가 렌더링하지 않고, GitLab에서는 관리자가 켜야 한다. 두 호스트는 Mermaid 판과 테마가 달라서 같은 블록도 배치와 색이 다르게 나오므로, 색이나 위치에 뜻을 싣지 않는다. 원본 여럿이 대상 여럿에 서로 엇갈려 이어지는 관계는 선이 겹치므로 표로 쓴다.
-- **터미널 데모:** VHS `.tape`를 커밋하고, `Output` 줄이 README가 넣는 GIF 경로를 가리키게 한다. 녹화는 빈 임시 디렉터리에서 스스로 만든 파일만 다룬다. `vhs`가 PATH에 있을 때만 렌더링해서 GIF를 함께 커밋한다. 없으면 설치하거나 이미지를 받지 않고, 답에 `vhs <파일>.tape` 명령과 아직 렌더링하지 않았다는 사실을 적는다. 반복 재생이 5초 안팎인 10MB 이하의 GIF로 만든다.
+- **터미널 데모:** VHS `.tape`를 커밋하고, `Output` 줄이 README가 넣는 GIF 경로를 가리키게 한다. 녹화는 새로 만든 임시 디렉터리에서 스스로 만든 파일만 다루고, 끝에서 그 디렉터리만 지운다. 설치기처럼 설정 디렉터리를 읽는 명령은 `HOME`과 함께 그 명령이 읽는 다른 설정 경로 변수(`XDG_*`, 도구별 `*_CONFIG_DIR`)도 비워서 실제 경로가 녹화에 들어가지 않게 한다. `/`로 시작하는 `Output` 경로는 따옴표로 감싼다. 텍스트 `Output`은 첫 줄 하나만 쓰인다. `vhs publish`는 GIF를 공개 URL에 올리므로 쓰지 않는다. `vhs`가 PATH에 있을 때만 렌더링해서 GIF를 함께 커밋한다. 없으면 설치하거나 이미지를 받지 않고, 답에 `vhs <파일>.tape` 명령과 아직 렌더링하지 않았다는 사실을 적는다. 반복 재생이 5초 안팎인 10MB 이하의 GIF로 만든다.
 - **영상:** README에는 GIF를 넣고, 영상은 링크로 건다. 커밋한 mp4는 GitLab에서만 재생되고, `<video>` 태그는 GitLab이 지운다.
 - **테마별 이미지:** 밝은 테마와 어두운 테마에서 모두 읽히는 이미지 하나를 쓴다. `<picture>`를 쓰면 GitLab에는 안쪽 `<img>`만 남는다.
 - **alt 텍스트:** 그림이 보여 주는 것을 한 문장으로 쓴다. 예: `Terminal running tidyup --dry-run on a logs folder`.
@@ -94,7 +94,7 @@ GitHub와 GitLab에서 똑같이 보이는 문법만 쓴다.
 node <이 스킬의 디렉터리>/scripts/readme-check.mjs README.md
 ```
 
-오류(없는 파일을 가리키는 링크와 이미지)는 모두 고친다. 경고는 고치거나, 남긴 이유를 답에 적는다. 아직 렌더링하지 않은 데모는 경고로 나오며, 스크립트가 알려 주는 렌더링 명령을 답에 옮긴다. README에 적은 명령은 실행해 보고, 실행하지 못한 명령은 답에 적는다.
+오류(없는 파일을 가리키는 링크와 이미지)는 모두 고친다. 경고는 고치거나, 남긴 이유를 답에 적는다. 아직 렌더링하지 않은 데모는 경고로 나오며, 스크립트가 알려 주는 렌더링 명령을 답에 옮긴다. README에 적은 명령은 실행해 보고, 실행하지 못한 명령은 답에 적는다. 설치·배포·삭제처럼 시스템을 바꾸는 명령은 그 명령의 dry-run 진입점이나 임시 `HOME`·임시 디렉터리에서 실행한다. 미리 보기 명령과 적용 명령은 서로 다른 코드 블록에 둔다.
 
 답에는 아래를 싣는다.
 

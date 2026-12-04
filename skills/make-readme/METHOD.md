@@ -126,6 +126,8 @@
 - GIF 비교 검사가 성립하지 않았다: 같은 `.tape`를 두 번 렌더링하니 GIF의 SHA-256이 달랐고, 같은 tape의 두 번째 `Output`으로 만든 `.txt`는 `cmp`로 같았다. 3절 표의 GIF 행을 `.txt` 비교로 고쳤다.
 - 검사 스크립트가 Mermaid 블록을 첫 코드 블록으로 셌다. 구성도를 설치 절 앞에 둔 초안의 첫 실행 명령은 32행이었는데, 스크립트는 16행이라고 보고했다. 다이어그램 블록을 건너뛰게 고쳤고, 초안은 구성도를 설치 절 뒤로 옮겼다.
 - `vhs` 0.12.1은 `/`로 시작하는 `Output` 경로를 따옴표 없이 받지 않는다(`Invalid command`). 저장소 상대 경로는 따옴표 없이 동작했다.
+- `.txt` 출력은 명령마다 화면에 보이는 줄만 덧붙이고 스크롤을 따라가지 않는다(charmbracelet/vhs `testing.go:32-65`@v0.12.1, 이슈 #657). 처음 만든 `plan.txt`는 스킬 링크 목록 중간에서 끝났고, 마지막 단계가 바뀌어도 비교를 통과할 수 있었다(독립 리뷰가 지적). 데모를 한 화면에 들어가는 출력으로 줄였다. 같은 tape의 두 번째 텍스트 `Output`은 쓰이지 않는다(이슈 #424).
+- VHS v2.0.0이 2026-12-04에 나왔다. ttyd와 Chrome 없이 렌더링하며, `vhs-action@v3`는 v2 이상만 설치한다. 위 측정은 0.12.1에서 했다.
 - 렌더링(같은 README, 같은 커밋): 두 호스트 모두 `[!WARNING]` 알림, 브랜치 경로의 GIF(1200×640, 1.1MB), Mermaid 구성도, 표를 보여 주었다. GitHub는 Mermaid를 `viewscreen.githubusercontent.com` iframe에서 밝은 테마로, GitLab은 `/-/sandbox/mermaid_v12` iframe에서 사용자의 다크 테마와 세리프 글꼴로 그렸고 노드 배치도 달랐다. 구성도의 원본 4개와 에이전트 3개를 잇는 화살표는 배치를 세 번 바꿔도 교차했다.
 - 기존 README에서 소스와 어긋난 명령 하나를 찾았다: 플러그인만 설치하는 명령이 슬래시 명령 형태(`/plugin install ... --marketplace ...`)로 적혀 있었고, `claude plugin install --help`가 문서화한 형태는 `claude plugin install <plugin> --marketplace <source>`다.
 

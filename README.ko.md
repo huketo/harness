@@ -7,7 +7,7 @@
 > [!WARNING]
 > 한 사람의 워크스테이션 설정을 쇼케이스로 공개한 저장소입니다. 설치하면 에이전트 설정 디렉터리에 링크를 만들고, 설정 파일에 권한 규칙을 병합합니다. `mise run install`을 실행하기 전에 `mise run plan`의 출력과 [설치 안내서](docs/guides/installation.md)를 먼저 확인하세요.
 
-![빈 홈 디렉터리를 대상으로 mise run plan을 실행한 터미널. 만들 스킬 링크, Codex 규칙, 플러그인 설치를 나열하고 아무것도 쓰지 않습니다](docs/media/plan.gif)
+![빈 홈 디렉터리를 대상으로 mise run plan을 실행하고 스킬별 링크 줄을 거른 터미널. 만들 디렉터리, Codex 규칙, 플러그인 설치를 나열하고 아무것도 쓰지 않습니다](docs/media/plan.gif)
 
 ## 설치
 
@@ -17,7 +17,12 @@ Linux 또는 WSL2와 [mise](https://mise.jdx.dev)가 필요합니다. T3 Code, C
 git clone https://github.com/huketo/harness.git
 cd harness
 mise trust && mise install
-mise run plan      # 바꿀 내용을 모두 출력하고, 아무것도 쓰지 않습니다
+mise run plan      # 바꿀 내용을 출력하고, 아무것도 쓰지 않습니다
+```
+
+계획을 읽은 뒤에 적용합니다.
+
+```bash
 mise run install
 ```
 
