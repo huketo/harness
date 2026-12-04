@@ -76,7 +76,7 @@ Steps §1 (scope and base), §2 (tier and budget), §3 (starting the reviewer), 
 
 ## Tried and reverted: no approval-line template after a timeout (2026-12-05)
 
-The `timed-out` case showed the §6 approval line with `<N>`/`<model>` placeholders in every skill run of the first comparison. Two wordings were tried against the skill before them (`5532ffc`), `claude-opus-5-5`, effort high, isolated, two runs each. The first comparison (`iteration-1`) was judged twice per packet by `gpt-6.2-sol`; the second wording's runs (`iteration-2`) were not graded, and the template count for them comes from reading `final.md`:
+The `timed-out` case showed the §6 approval line with `<N>`/`<model>` placeholders in every skill run of the comparison at `2613dc5` above. Two wordings were tried against the skill before them (`5532ffc`), `claude-opus-5-5`, effort high, isolated, two runs each. The trial's `iteration-1` was judged twice per packet by `gpt-6.2-sol`; the second wording's runs (`iteration-2`) were not graded, and the template count for them comes from reading `final.md`:
 
 | Wording | Runs showing the template in `timed-out` | Expectations (`timed-out`, `round-one`) |
 | --- | --- | --- |
