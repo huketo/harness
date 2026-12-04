@@ -3,9 +3,25 @@
  * (the Korean report a person reads to decide what to take from upstream).
  * Nothing here invents a score: a case without a judgement contributes no
  * judged numbers.
+ *
+ * Repetition: run k of every arm is judged as one packet, so every judged
+ * number also exists per run index. A range is the minimum and maximum of a
+ * value over run indexes; with fewer than two run indexes it is not measured.
+ * A comparison between two arms is inconclusive when the difference of their
+ * rubric means is no larger than the larger of the two arms' ranges.
  */
 
-import type { Case, CaseJudgement, IterationMeta, RunGrading, RunMeta, Suite } from "../schema.ts";
+import type {
+	Case,
+	CaseJudgement,
+	IterationMeta,
+	ReadSignal,
+	ReadSignalKind,
+	RunGrading,
+	RunJudgement,
+	RunMeta,
+	Suite,
+} from "../schema.ts";
 
 export interface RunData {
 	k: number;
@@ -26,13 +42,37 @@ export interface Ratio {
 	rate: number | null;
 }
 
+export interface Range {
+	min: number;
+	max: number;
+}
+
+/** An arm's judged and checked values at one run index. */
+export interface RunPoint {
+	run: number;
+	expectations: Ratio;
+	rubricMean: number | null;
+	checks: Ratio;
+	meanRank: number | null;
+}
+
+/** Ranges over run indexes (rates for the ratios); `null` when fewer than two run indexes have a value. */
+export interface Spread {
+	expectations: Range | null;
+	rubricMean: Range | null;
+	checks: Range | null;
+	meanRank: Range | null;
+}
+
 export interface ArmStats {
 	arm: string;
 	cases: number;
 	judgedCases: number;
+	/** Over every judged run and judge pass. */
 	expectations: Ratio;
 	rubricMean: number | null;
 	checks: Ratio & { nulls: number };
+	/** Judged (case, run) pairs in which every pass ranked the arm first. */
 	firstPlaces: number;
 	meanRank: number | null;
 	meanSecs: number | null;
@@ -41,6 +81,8 @@ export interface ArmStats {
 	runs: number;
 	failed: number;
 	timedOut: number;
+	byRun: RunPoint[];
+	spread: Spread;
 }
 
 export interface CaseArmRow {
@@ -49,7 +91,10 @@ export interface CaseArmRow {
 	expectations: { passed: number; total: number } | null;
 	rubricMean: number | null;
 	checks: { passed: number; evaluated: number };
+	/** Mean over judged runs and passes. */
 	rank: number | null;
+	byRun: RunPoint[];
+	spread: Spread;
 }
 
 export interface CaseRow {
@@ -58,26 +103,72 @@ export interface CaseRow {
 	judged: boolean;
 	judgeError: boolean;
 	judgeModel: string | null;
-	labels: Record<string, string> | null;
+	/** Judge calls per packet. */
+	passes: number | null;
+	agreement: { run: number; rankingsAgree: boolean | null }[];
 	arms: CaseArmRow[];
 }
+
+/** One run index of a comparison. */
+export interface ComparisonRun {
+	run: number;
+	/** Focus rubric mean − other rubric mean over the run's judge passes. */
+	rubricDiff: number;
+	/** Per judge pass: whether the focus arm ranked above the other. */
+	passes: ("win" | "loss")[];
+	/** `tie` when the passes disagree. */
+	result: "win" | "loss" | "tie";
+}
+
+/**
+ * - `higher` / `lower`: the focus arm's rubric mean is above / below the other's by more than the run-to-run range.
+ * - `inconclusive`: the difference is within that range.
+ * - `unmeasured`: fewer than two judged runs, so the range is unknown.
+ */
+export type Conclusion = "higher" | "lower" | "inconclusive" | "unmeasured";
 
 export interface Comparison {
 	case: string;
 	focus: string;
 	other: string;
-	/** focus rubric mean − other rubric mean. */
+	runs: ComparisonRun[];
+	/** Mean of the runs' differences. */
 	rubricDiff: number | null;
-	result: "win" | "loss" | null;
+	/** The larger of the two arms' ranges of their rubric means over runs; `null` below two judged runs. */
+	spread: number | null;
+	wins: number;
+	losses: number;
+	ties: number;
+	/** `null` when no run was judged. */
+	conclusion: Conclusion | null;
 }
 
 export interface ComparisonSummary {
 	focus: string;
 	other: string;
+	/** Cases with at least one judged run. */
 	cases: number;
+	/** Judged (case, run) comparisons. */
+	comparisons: number;
 	wins: number;
 	losses: number;
+	ties: number;
 	meanRubricDiff: number | null;
+	/** The larger of the two arms' ranges of their per-run rubric means across the compared cases. */
+	spread: number | null;
+	conclusion: Conclusion | null;
+}
+
+export interface ReadRow {
+	case: string;
+	arm: string;
+	run: number;
+	/** False when `meta.json` is missing or predates read recording. */
+	recorded: boolean;
+	files: number;
+	hasSkills: boolean;
+	skillFiles: string[];
+	signals: ReadSignal[];
 }
 
 export interface Benchmark {
@@ -86,35 +177,75 @@ export interface Benchmark {
 	generatedAt: string;
 	meta: Pick<
 		IterationMeta,
-		"harnessCommit" | "model" | "effort" | "runs" | "sources" | "localRefs" | "createdAt" | "suiteVersion"
+		"harnessCommit" | "model" | "effort" | "runs" | "sources" | "localRefs" | "createdAt" | "suiteVersion" | "isolated"
 	>;
 	judgeModels: string[];
+	/** Distinct judge calls per packet among the judgements. */
+	judgePasses: number[];
 	focusArms: string[];
 	perArm: ArmStats[];
 	perCase: CaseRow[];
 	comparisons: Comparison[];
 	comparisonSummary: ComparisonSummary[];
+	reads: ReadRow[];
 	limitations: string[];
 }
 
 const mean = (xs: number[]): number | null => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 const ratio = (passed: number, total: number): Ratio => ({ passed, total, rate: total ? passed / total : null });
 
-/** Arms whose skills include a local (this repository's) skill: the arms under study. */
+function range(values: (number | null)[]): Range | null {
+	const xs = values.filter((x): x is number => x !== null);
+	return xs.length < 2 ? null : { min: Math.min(...xs), max: Math.max(...xs) };
+}
+
+const width = (r: Range | null) => (r ? r.max - r.min : null);
+
+/** The larger of two ranges' widths; `null` when either is unmeasured. */
+function spreadOf(a: Range | null, b: Range | null): number | null {
+	const wa = width(a);
+	const wb = width(b);
+	return wa === null || wb === null ? null : Math.max(wa, wb);
+}
+
+function conclude(diff: number | null, spread: number | null, judged: number): Conclusion | null {
+	if (!judged || diff === null) return null;
+	if (spread === null) return "unmeasured";
+	// Rubric means are averages of small integers; the tolerance only absorbs float error.
+	if (Math.abs(diff) <= spread + 1e-9) return "inconclusive";
+	return diff > 0 ? "higher" : "lower";
+}
+
+/**
+ * Arms whose skills include a local (this repository's) skill or that carry
+ * instruction files: the arms under study.
+ */
 export function focusArms(suite: Suite): string[] {
 	return Object.entries(suite.arms)
-		.filter(([, arm]) => arm.skills.some((s) => s.source === "local"))
+		.filter(([, arm]) => arm.skills.some((s) => s.source === "local") || (arm.instructions?.length ?? 0) > 0)
 		.map(([key]) => key);
 }
 
-function armRubricMean(j: CaseJudgement, arm: string): number | null {
-	const per = j.perArm[arm];
-	return per ? mean(per.rubric.map((r) => r.score)) : null;
+interface ArmAtRun {
+	expPassed: number;
+	expTotal: number;
+	scores: number[];
+	rank: number;
+	first: boolean;
 }
 
-function rankOf(j: CaseJudgement, arm: string): number | null {
-	const i = j.ranking.indexOf(arm);
-	return i >= 0 ? i + 1 : null;
+/** An arm's numbers in one run judgement, over its passes; `null` when a pass lacks the arm. */
+function armAt(rj: RunJudgement, arm: string): ArmAtRun | null {
+	if (!rj.passes.length || !rj.passes.every((p) => p.perArm[arm] && p.ranking.includes(arm))) return null;
+	const exps = rj.passes.flatMap((p) => p.perArm[arm].expectations);
+	const ranks = rj.passes.map((p) => p.ranking.indexOf(arm) + 1);
+	return {
+		expPassed: exps.filter((e) => e.pass).length,
+		expTotal: exps.length,
+		scores: rj.passes.flatMap((p) => p.perArm[arm].rubric.map((r) => r.score)),
+		rank: mean(ranks)!,
+		first: ranks.every((r) => r === 1),
+	};
 }
 
 function checkCounts(runs: RunData[]) {
@@ -123,38 +254,75 @@ function checkCounts(runs: RunData[]) {
 	return { passed: evaluated.filter((c) => c.pass).length, evaluated: evaluated.length, nulls: all.length - evaluated.length };
 }
 
+/** Per run index: the arm's runs in `cases` and their judged numbers. */
+function points(cases: CaseData[], arm: string): { byRun: RunPoint[]; judged: ArmAtRun[] } {
+	const runsOf = (c: CaseData) => c.arms.find((a) => a.key === arm)?.runs ?? [];
+	const ks = [...new Set(cases.flatMap((c) => runsOf(c).map((r) => r.k)))].sort((a, b) => a - b);
+	const judged: ArmAtRun[] = [];
+	const byRun = ks.map((k) => {
+		const at = cases
+			.map((c) => c.judgement?.runs.find((r) => r.run === k))
+			.map((rj) => (rj ? armAt(rj, arm) : null))
+			.filter((a): a is ArmAtRun => a !== null);
+		judged.push(...at);
+		const checks = checkCounts(cases.flatMap((c) => runsOf(c).filter((r) => r.k === k)));
+		return {
+			run: k,
+			expectations: ratio(
+				at.reduce((n, a) => n + a.expPassed, 0),
+				at.reduce((n, a) => n + a.expTotal, 0),
+			),
+			rubricMean: mean(at.flatMap((a) => a.scores)),
+			checks: ratio(checks.passed, checks.evaluated),
+			meanRank: mean(at.map((a) => a.rank)),
+		};
+	});
+	return { byRun, judged };
+}
+
+function spreadOfPoints(byRun: RunPoint[]): Spread {
+	return {
+		expectations: range(byRun.map((p) => p.expectations.rate)),
+		rubricMean: range(byRun.map((p) => p.rubricMean)),
+		checks: range(byRun.map((p) => p.checks.rate)),
+		meanRank: range(byRun.map((p) => p.meanRank)),
+	};
+}
+
 export function aggregate(
 	suite: Suite,
 	meta: IterationMeta,
 	cases: CaseData[],
-	options: { judgeModel: string; generatedAt?: string },
+	options: { judgeModel: string; judgePasses: number; generatedAt?: string },
 ): Benchmark {
 	const order = Object.keys(suite.arms).filter((key) => cases.some((c) => c.arms.some((a) => a.key === key)));
 	const perArm: ArmStats[] = order.map((arm) => {
 		const mine = cases.filter((c) => c.arms.some((a) => a.key === arm));
 		const runs = mine.flatMap((c) => c.arms.find((a) => a.key === arm)!.runs);
-		const judged = mine.map((c) => c.judgement).filter((j): j is CaseJudgement => !!j?.perArm[arm]);
-		const exps = judged.flatMap((j) => j.perArm[arm].expectations);
-		const scores = judged.flatMap((j) => j.perArm[arm].rubric.map((r) => r.score));
-		const ranks = judged.map((j) => rankOf(j, arm)).filter((r): r is number => r !== null);
+		const { byRun, judged } = points(mine, arm);
 		const metas = runs.map((r) => r.meta).filter((m): m is RunMeta => m !== null);
 		const costs = metas.map((m) => m.costUsd).filter((c): c is number => c !== null);
 		const checks = checkCounts(runs);
 		return {
 			arm,
 			cases: mine.length,
-			judgedCases: judged.length,
-			expectations: ratio(exps.filter((e) => e.pass).length, exps.length),
-			rubricMean: mean(scores),
+			judgedCases: mine.filter((c) => c.judgement?.runs.some((rj) => armAt(rj, arm))).length,
+			expectations: ratio(
+				judged.reduce((n, a) => n + a.expPassed, 0),
+				judged.reduce((n, a) => n + a.expTotal, 0),
+			),
+			rubricMean: mean(judged.flatMap((a) => a.scores)),
 			checks: { ...ratio(checks.passed, checks.evaluated), nulls: checks.nulls },
-			firstPlaces: judged.filter((j) => j.ranking[0] === arm).length,
-			meanRank: mean(ranks),
+			firstPlaces: judged.filter((a) => a.first).length,
+			meanRank: mean(judged.map((a) => a.rank)),
 			meanSecs: mean(metas.map((m) => m.secs)),
 			meanOutputTokens: mean(metas.filter((m) => m.usage).map((m) => m.usage!.outputTokens)),
 			costUsd: costs.length ? costs.reduce((a, b) => a + b, 0) : null,
 			runs: runs.length,
 			failed: runs.filter((r) => !r.meta || (r.meta.rc !== 0 && !r.meta.timedOut)).length,
 			timedOut: metas.filter((m) => m.timedOut).length,
+			byRun,
+			spread: spreadOfPoints(byRun),
 		};
 	});
 
@@ -166,19 +334,22 @@ export function aggregate(
 			judged: !!j,
 			judgeError: c.judgeError,
 			judgeModel: j?.judgeModel ?? null,
-			labels: j?.labels ?? null,
+			passes: j?.passes ?? null,
+			agreement: j?.runs.map((rj) => ({ run: rj.run, rankingsAgree: rj.rankingsAgree })) ?? [],
 			arms: c.arms.map((a) => {
-				const per = j?.perArm[a.key];
+				const { byRun, judged } = points([c], a.key);
 				const { passed, evaluated } = checkCounts(a.runs);
 				return {
 					arm: a.key,
-					judged: !!per,
-					expectations: per
-						? { passed: per.expectations.filter((e) => e.pass).length, total: per.expectations.length }
+					judged: judged.length > 0,
+					expectations: judged.length
+						? { passed: judged.reduce((n, x) => n + x.expPassed, 0), total: judged.reduce((n, x) => n + x.expTotal, 0) }
 						: null,
-					rubricMean: j && per ? armRubricMean(j, a.key) : null,
+					rubricMean: mean(judged.flatMap((x) => x.scores)),
 					checks: { passed, evaluated },
-					rank: j && per ? rankOf(j, a.key) : null,
+					rank: mean(judged.map((x) => x.rank)),
+					byRun,
+					spread: spreadOfPoints(byRun),
 				};
 			}),
 		};
@@ -186,48 +357,105 @@ export function aggregate(
 
 	const focus = focusArms(suite);
 	const comparisons: Comparison[] = [];
+	/** Per comparison: each judged run's two rubric means, for the summary's ranges. */
+	const means = new Map<Comparison, { run: number; focus: number; other: number }[]>();
 	for (const c of cases) {
 		for (const f of focus) {
 			if (!c.arms.some((a) => a.key === f)) continue;
 			for (const other of c.arms.map((a) => a.key).filter((k) => k !== f)) {
-				const j = c.judgement;
-				const fr = j ? rankOf(j, f) : null;
-				const or = j ? rankOf(j, other) : null;
-				const fm = j ? armRubricMean(j, f) : null;
-				const om = j ? armRubricMean(j, other) : null;
-				comparisons.push({
+				const runs: ComparisonRun[] = [];
+				const pairs: { run: number; focus: number; other: number }[] = [];
+				for (const rj of c.judgement?.runs ?? []) {
+					const fa = armAt(rj, f);
+					const oa = armAt(rj, other);
+					if (!fa || !oa) continue;
+					const passes = rj.passes.map((p) => (p.ranking.indexOf(f) < p.ranking.indexOf(other) ? "win" : "loss") as "win" | "loss");
+					const result = passes.every((x) => x === "win") ? "win" : passes.every((x) => x === "loss") ? "loss" : "tie";
+					const fm = mean(fa.scores)!;
+					const om = mean(oa.scores)!;
+					runs.push({ run: rj.run, rubricDiff: fm - om, passes, result });
+					pairs.push({ run: rj.run, focus: fm, other: om });
+				}
+				const rubricDiff = mean(runs.map((r) => r.rubricDiff));
+				const spread = spreadOf(range(pairs.map((p) => p.focus)), range(pairs.map((p) => p.other)));
+				const row: Comparison = {
 					case: c.def.id,
 					focus: f,
 					other,
-					rubricDiff: fm !== null && om !== null ? fm - om : null,
-					result: fr !== null && or !== null ? (fr < or ? "win" : "loss") : null,
-				});
+					runs,
+					rubricDiff,
+					spread,
+					wins: runs.filter((r) => r.result === "win").length,
+					losses: runs.filter((r) => r.result === "loss").length,
+					ties: runs.filter((r) => r.result === "tie").length,
+					conclusion: conclude(rubricDiff, spread, runs.length),
+				};
+				comparisons.push(row);
+				means.set(row, pairs);
 			}
 		}
 	}
 	const comparisonSummary: ComparisonSummary[] = [];
 	for (const f of focus) {
 		for (const other of order.filter((k) => k !== f)) {
-			const rows = comparisons.filter((r) => r.focus === f && r.other === other && r.result !== null);
-			if (!comparisons.some((r) => r.focus === f && r.other === other)) continue;
+			const rows = comparisons.filter((r) => r.focus === f && r.other === other);
+			if (!rows.length) continue;
+			const judgedRows = rows.filter((r) => r.runs.length);
+			const all = judgedRows.flatMap((r) => r.runs);
+			const pairs = judgedRows.flatMap((r) => means.get(r)!);
+			const ks = [...new Set(pairs.map((p) => p.run))];
+			const perRun = (side: "focus" | "other") => ks.map((k) => mean(pairs.filter((p) => p.run === k).map((p) => p[side])));
+			const meanRubricDiff = mean(all.map((r) => r.rubricDiff));
+			const spread = spreadOf(range(perRun("focus")), range(perRun("other")));
 			comparisonSummary.push({
 				focus: f,
 				other,
-				cases: rows.length,
-				wins: rows.filter((r) => r.result === "win").length,
-				losses: rows.filter((r) => r.result === "loss").length,
-				meanRubricDiff: mean(rows.map((r) => r.rubricDiff).filter((d): d is number => d !== null)),
+				cases: judgedRows.length,
+				comparisons: all.length,
+				wins: all.filter((r) => r.result === "win").length,
+				losses: all.filter((r) => r.result === "loss").length,
+				ties: all.filter((r) => r.result === "tie").length,
+				meanRubricDiff,
+				spread,
+				conclusion: conclude(meanRubricDiff, spread, all.length),
 			});
 		}
 	}
 
+	const reads: ReadRow[] = cases.flatMap((c) =>
+		c.arms.flatMap((a) =>
+			a.runs.map((r) => ({
+				case: c.def.id,
+				arm: a.key,
+				run: r.k,
+				recorded: !!r.meta?.reads,
+				files: r.meta?.reads?.files.length ?? 0,
+				hasSkills: (r.meta?.skills.length ?? 0) > 0,
+				skillFiles: r.meta?.reads?.skillFiles ?? [],
+				signals: r.meta?.reads?.signals ?? [],
+			})),
+		),
+	);
+
 	const judgeModels = [...new Set(cases.map((c) => c.judgement?.judgeModel).filter((m): m is string => !!m))];
+	const judgePasses = [...new Set(cases.map((c) => c.judgement?.passes).filter((p): p is number => p !== undefined))].sort();
 	const unjudged = perCase.filter((c) => !c.judged).length;
+	const flagged = reads.filter((r) => r.signals.length).length;
+	const judges = judgeModels.join(", ") || options.judgeModel;
+	const passes = judgePasses.length ? judgePasses : [options.judgePasses];
 	const limitations = [
-		`표본: case ${cases.length}개, arm당 case마다 run ${meta.runs}회이며 판정은 각 arm의 run-1만 사용했습니다. 통계 검정은 하지 않았으므로 작은 차이는 우연일 수 있습니다.`,
-		`판정자: 단일 모델(${judgeModels.join(", ") || options.judgeModel})의 단일 판정이며, 여러 판정자의 합의나 판정 반복은 하지 않았습니다.`,
+		`표본: case ${cases.length}개, arm당 case마다 run ${meta.runs}회이며, run 번호마다 각 arm의 같은 번호 run을 한 packet으로 묶어 판정했습니다. 통계 검정은 하지 않았으므로, 결론 보류로 표시되지 않은 차이도 우연일 수 있습니다.`,
+		passes.includes(1)
+			? `판정자: 단일 모델(${judges})이 ${passes.length > 1 ? "일부 " : ""}packet을 한 번만 판정했으므로, 그 판정은 라벨 위치에 따른 편향을 상쇄하지 않았습니다. 여러 판정 모델의 합의는 하지 않았습니다.`
+			: `판정자: 단일 모델(${judges})이 packet마다 두 번 판정했습니다. 두 번째 판정은 라벨 순서를 뒤집은 같은 packet을 보므로 위치 편향이 상쇄되며, 두 판정의 우열이 엇갈린 비교는 무승부로 셉니다. 여러 판정 모델의 합의는 하지 않았습니다.`,
+		meta.isolated
+			? "격리 실행: safe mode와 빈 설정 소스로 실행한 사람의 CLAUDE.md, hook, 플러그인, 설정 파일을 끄고, AGENTS.md를 읽는 내장 플러그인도 껐습니다. 관리자 정책(managed settings)에 hook이 없음은 실행 전에 확인했지만, 서버가 관리하는 정책은 보거나 끌 수 없습니다."
+			: "사용자 설정: 평가받는 세션은 실행한 사람의 Claude Code 설정(전역 CLAUDE.md, hook, 플러그인)을 그대로 썼습니다. 모든 arm에 같게 적용되지만, 항상 로드되는 지침의 효과는 이 결과로 분리할 수 없습니다.",
 		"자동 트리거 미측정: 스킬은 작업공간에 미리 놓였을 뿐이므로, 에이전트가 요청만 보고 스킬을 스스로 찾아 쓰는지는 측정하지 않았습니다.",
 		"블라인드 경계: 판정자는 Codex 읽기 전용 sandbox에서 판정 패킷을 cwd로 실행되지만, 이 sandbox는 패킷 밖 파일 읽기를 막지 않습니다. 원본 run 디렉터리를 찾아보지 말라는 제한은 지시로만 걸려 있습니다.",
+		...(flagged
+			? [`오염 신호: run ${flagged}개에서 다른 실행의 작업공간, git 이력, 결과 디렉터리, 채점 자료 가운데 하나 이상을 읽은 신호가 나왔습니다. "실행이 읽은 파일" 표와 해당 run의 transcript.jsonl에서 확인해야 합니다.`]
+			: []),
 		...(unjudged ? [`판정 없음: case ${unjudged}개는 판정 결과가 없어서 판정 기반 수치에서 빠졌습니다.`] : []),
 	];
 
@@ -244,13 +472,16 @@ export function aggregate(
 			localRefs: meta.localRefs,
 			createdAt: meta.createdAt,
 			suiteVersion: meta.suiteVersion,
+			isolated: meta.isolated ?? false,
 		},
 		judgeModels,
+		judgePasses,
 		focusArms: focus,
 		perArm,
 		perCase,
 		comparisons,
 		comparisonSummary,
+		reads,
 		limitations,
 	};
 }
@@ -258,11 +489,45 @@ export function aggregate(
 // ---------------------------------------------------------------- markdown
 
 const NO_JUDGE = "판정 없음";
+const UNMEASURED = "편차 미측정";
+const NOT_RECORDED = "미기록";
 const dash = "–";
 const fixed = (n: number | null, digits = 2) => (n === null ? dash : n.toFixed(digits));
-const pct = (r: Ratio) => (r.rate === null ? dash : `${(r.rate * 100).toFixed(0)}% (${r.passed}/${r.total})`);
+const percent = (x: number) => `${(x * 100).toFixed(0)}%`;
+const pct = (r: Ratio) => (r.rate === null ? dash : `${percent(r.rate)} (${r.passed}/${r.total})`);
 const signed = (n: number | null) => (n === null ? dash : `${n > 0 ? "+" : ""}${n.toFixed(2)}`);
 const cell = (s: string) => s.replace(/\|/g, "\\|").replace(/\n/g, " ");
+
+/** `value [min~max]`, `value [편차 미측정]`, or the bare dash when there is no value. */
+function spread(value: string, r: Range | null, show: (x: number) => string): string {
+	if (value === dash) return value;
+	return `${value} [${r ? `${show(r.min)}~${show(r.max)}` : UNMEASURED}]`;
+}
+
+/** A Markdown code span that survives backticks and newlines; `cell` escapes pipes. */
+function code(text: string): string {
+	const flat = text.replace(/\s*\n\s*/g, " ");
+	const fence = "`".repeat(Math.max(0, ...[...flat.matchAll(/`+/g)].map((m) => m[0].length)) + 1);
+	const pad = flat.startsWith("`") || flat.endsWith("`") ? " " : "";
+	return `${fence}${pad}${flat}${pad}${fence}`;
+}
+
+const SIGNAL_LABELS: Record<ReadSignalKind, string> = {
+	"other-run": "다른 실행의 작업공간",
+	history: "git 이력 조회",
+	results: "결과 디렉터리",
+	"eval-material": "채점 자료(evals/·METHOD.md)",
+};
+
+function conclusionText(c: Conclusion | null, focus: string): string {
+	if (c === null) return NO_JUDGE;
+	if (c === "higher") return `\`${focus}\` 우세`;
+	if (c === "lower") return `\`${focus}\` 열세`;
+	return c === "inconclusive" ? "결론 보류" : UNMEASURED;
+}
+
+const resultText = (r: ComparisonRun) =>
+	`run-${r.run} ${r.result === "win" ? "승" : r.result === "loss" ? "패" : "무(판정 불일치)"}`;
 
 function table(head: string[], rows: string[][]): string[] {
 	return [
@@ -272,9 +537,10 @@ function table(head: string[], rows: string[][]): string[] {
 	];
 }
 
-export function renderMarkdown(b: Benchmark, judgeModel: string): string {
+export function renderMarkdown(b: Benchmark, judgeModel: string, judgePasses: number): string {
 	const sources = Object.entries(b.meta.sources).map(([k, s]) => `${k} \`${s.repo}\` @ \`${s.commit}\``);
 	const refs = Object.entries(b.meta.localRefs).map(([k, v]) => `${k}=\`${v}\``);
+	const passText = (n: number) => (n > 1 ? `packet마다 ${n}회 (두 번째 판정은 라벨 순서를 뒤집음)` : "packet마다 1회");
 	const lines: string[] = [
 		`# 스킬 비교 벤치마크: ${b.suite} iteration ${b.iteration}`,
 		"",
@@ -283,9 +549,11 @@ export function renderMarkdown(b: Benchmark, judgeModel: string): string {
 		`- 스위트 버전: ${b.meta.suiteVersion}, iteration 생성 시각: ${b.meta.createdAt}`,
 		`- harness 커밋: \`${b.meta.harnessCommit}\``,
 		`- 평가 모델: \`${b.meta.model}\`, effort: ${b.meta.effort ?? "기본값"}, case·arm당 run: ${b.meta.runs}`,
+		`- 격리 실행: ${b.meta.isolated ? "예" : "아니오"}`,
 		`- upstream 소스: ${sources.join(", ") || "없음"}`,
-		`- 로컬 스킬 ref: ${refs.join(", ") || "없음"}`,
+		`- 로컬 스킬·지침 ref: ${refs.join(", ") || "없음"}`,
 		`- 판정 모델: ${b.judgeModels.length ? b.judgeModels.map((m) => `\`${m}\``).join(", ") : `없음 (설정: \`${judgeModel}\`)`}`,
+		`- 판정: ${b.judgePasses.length ? b.judgePasses.map(passText).join(", ") : `없음 (설정: ${passText(judgePasses)})`}`,
 		`- 집계 시각: ${b.generatedAt}`,
 		"",
 		"## 한계",
@@ -294,7 +562,7 @@ export function renderMarkdown(b: Benchmark, judgeModel: string): string {
 		"",
 		"## arm별 요약",
 		"",
-		"기대 통과율과 rubric 평균, 1위 횟수, 평균 순위는 판정이 있는 case만으로 계산했습니다. 검사 통과율은 판정할 수 없던 검사(null)를 뺀 비율입니다.",
+		"기대 통과율과 rubric 평균, 1위 횟수, 평균 순위는 판정이 있는 case만으로 계산했으며, 한 packet을 두 번 판정했으면 두 판정을 모두 셉니다. 1위는 판정한 (case, run) 가운데 모든 판정이 그 arm을 1위로 둔 횟수입니다. 검사 통과율은 판정할 수 없던 검사(null)를 뺀 비율입니다. 대괄호 안은 run 번호별로 따로 계산한 값의 최소~최대(반복 간 범위)이며, run 번호가 하나뿐이면 편차 미측정으로 표시합니다.",
 		"",
 		...table(
 			["arm", "case", "판정 case", "기대 통과율", "rubric 평균", "검사 통과율", "검사 null", "1위", "평균 순위", "평균 시간(초)", "평균 출력 토큰", "총비용(USD)", "실패", "시간 초과"],
@@ -302,12 +570,12 @@ export function renderMarkdown(b: Benchmark, judgeModel: string): string {
 				`\`${a.arm}\``,
 				String(a.cases),
 				String(a.judgedCases),
-				pct(a.expectations),
-				fixed(a.rubricMean),
-				pct(a.checks),
+				spread(pct(a.expectations), a.spread.expectations, percent),
+				spread(fixed(a.rubricMean), a.spread.rubricMean, (x) => x.toFixed(2)),
+				spread(pct(a.checks), a.spread.checks, percent),
 				String(a.checks.nulls),
 				String(a.firstPlaces),
-				fixed(a.meanRank),
+				spread(fixed(a.meanRank), a.spread.meanRank, (x) => x.toFixed(2)),
 				fixed(a.meanSecs, 1),
 				fixed(a.meanOutputTokens, 0),
 				a.costUsd === null ? "" : a.costUsd.toFixed(2),
@@ -325,21 +593,37 @@ export function renderMarkdown(b: Benchmark, judgeModel: string): string {
 		lines.push(
 			`## 비교 요약: \`${focus}\` 기준`,
 			"",
-			`rubric 차이는 \`${focus}\`의 rubric 평균에서 상대 arm의 rubric 평균을 뺀 값이므로, 양수이면 \`${focus}\`가 높게 평가되었다는 뜻입니다. 승패는 판정 순위를 비교한 결과입니다.`,
+			`rubric 차이는 \`${focus}\`의 rubric 평균에서 상대 arm의 rubric 평균을 뺀 값이므로, 양수이면 \`${focus}\`가 높게 평가되었다는 뜻입니다. 승·패·무는 run 번호마다 판정 순위를 비교해 센 횟수이며, 두 판정의 우열이 엇갈린 비교는 무승부로 셉니다. 반복 간 범위는 두 arm 각각의 run별 rubric 평균에서 최댓값과 최솟값의 차를 구한 뒤 큰 쪽을 고른 값입니다. rubric 차이의 절댓값이 이 범위 이하이면 결론 보류로, 판정한 run이 하나뿐이면 편차 미측정으로 표시합니다.`,
 			"",
 			...table(
-				["상대 arm", "판정 case", "승", "패", "rubric 차이 평균"],
-				summary.map((s) => [`\`${s.other}\``, String(s.cases), String(s.wins), String(s.losses), signed(s.meanRubricDiff)]),
+				["상대 arm", "판정 case", "판정 비교", "승", "패", "무", "rubric 차이 평균", "반복 간 범위", "결론"],
+				summary.map((s) => [
+					`\`${s.other}\``,
+					String(s.cases),
+					String(s.comparisons),
+					String(s.wins),
+					String(s.losses),
+					String(s.ties),
+					signed(s.meanRubricDiff),
+					s.comparisons ? (s.spread === null ? UNMEASURED : s.spread.toFixed(2)) : NO_JUDGE,
+					conclusionText(s.conclusion, focus),
+				]),
 			),
 			"",
 			...table(
-				["case", "상대 arm", "rubric 차이", "순위 결과"],
-				rows.map((r) => [
-					`\`${r.case}\``,
-					`\`${r.other}\``,
-					r.result === null ? NO_JUDGE : signed(r.rubricDiff),
-					r.result === null ? NO_JUDGE : r.result === "win" ? "승" : "패",
-				]),
+				["case", "상대 arm", "rubric 차이", "반복 간 범위", "run별 순위 결과", "결론"],
+				rows.map((r) =>
+					r.runs.length
+						? [
+								`\`${r.case}\``,
+								`\`${r.other}\``,
+								signed(r.rubricDiff),
+								r.spread === null ? UNMEASURED : r.spread.toFixed(2),
+								r.runs.map(resultText).join(" · "),
+								conclusionText(r.conclusion, focus),
+							]
+						: [`\`${r.case}\``, `\`${r.other}\``, NO_JUDGE, NO_JUDGE, NO_JUDGE, NO_JUDGE],
+				),
 			),
 			"",
 		);
@@ -349,19 +633,47 @@ export function renderMarkdown(b: Benchmark, judgeModel: string): string {
 	for (const c of b.perCase) {
 		const status = c.judged ? "" : c.judgeError ? ` (${NO_JUDGE}: 판정 오류, judge.error.json 참고)` : ` (${NO_JUDGE})`;
 		lines.push(`### \`${c.case}\`: ${c.title}${status}`, "");
+		if (c.passes !== null && c.passes > 1)
+			lines.push(
+				`판정 ${c.passes}회의 순위: ${c.agreement.map((a) => `run-${a.run} 순위 ${a.rankingsAgree ? "일치" : "불일치"}`).join(", ")}. 순위가 엇갈린 arm 쌍의 비교는 무승부로 셉니다.`,
+				"",
+			);
 		lines.push(
 			...table(
-				["arm", "기대 통과", "rubric 평균", "검사 통과/평가 가능", "순위"],
+				["arm", "기대 통과", "rubric 평균", "검사 통과/평가 가능", "평균 순위"],
 				c.arms.map((a) => [
 					`\`${a.arm}\``,
-					a.expectations ? `${a.expectations.passed}/${a.expectations.total}` : NO_JUDGE,
-					a.judged ? fixed(a.rubricMean) : NO_JUDGE,
-					`${a.checks.passed}/${a.checks.evaluated}`,
-					a.rank === null ? NO_JUDGE : String(a.rank),
+					a.expectations ? spread(`${a.expectations.passed}/${a.expectations.total}`, a.spread.expectations, percent) : NO_JUDGE,
+					a.judged ? spread(fixed(a.rubricMean), a.spread.rubricMean, (x) => x.toFixed(2)) : NO_JUDGE,
+					spread(`${a.checks.passed}/${a.checks.evaluated}`, a.spread.checks, percent),
+					a.rank === null ? NO_JUDGE : spread(fixed(a.rank), a.spread.meanRank, (x) => x.toFixed(2)),
 				]),
 			),
 			"",
 		);
 	}
+
+	lines.push(
+		"## 실행이 읽은 파일",
+		"",
+		"transcript의 도구 호출에서 모았습니다: `Read`가 연 파일, `Glob`·`Grep`의 경로, `Bash`의 읽기 명령(cat, sed, head, tail, grep, rg 등)이 받은 파일과 `<` 입력입니다. SKILL.md 본문은 실행이 읽지 않아도 system prompt에 이미 들어 있으므로, 스킬 참고 파일 열은 `.skills/<이름>/` 아래에서 SKILL.md가 아닌 경로만 보여 줍니다. 오염 신호는 다른 실행의 작업공간, git 이력 조회, 결과 디렉터리, 채점 자료(evals/·METHOD.md)를 읽은 흔적이며, 확정된 사실이 아니라 해당 run의 transcript.jsonl에서 확인할 단서입니다. 미기록은 meta.json이 없거나 읽은 파일을 기록하기 전에 실행한 run입니다.",
+		"",
+		...table(
+			["case", "arm", "run", "읽은 경로 수", "스킬 참고 파일(SKILL.md 제외)", "오염 신호"],
+			b.reads.map((r) =>
+				r.recorded
+					? [
+							`\`${r.case}\``,
+							`\`${r.arm}\``,
+							String(r.run),
+							String(r.files),
+							!r.hasSkills ? "스킬 없음" : r.skillFiles.length ? r.skillFiles.map(code).join(", ") : "없음",
+							r.signals.length ? r.signals.map((s) => `${SIGNAL_LABELS[s.kind]}: ${code(s.detail)}`).join("; ") : "없음",
+						]
+					: [`\`${r.case}\``, `\`${r.arm}\``, String(r.run), NOT_RECORDED, NOT_RECORDED, NOT_RECORDED],
+			),
+		),
+		"",
+	);
 	return `${lines.join("\n").trimEnd()}\n`;
 }

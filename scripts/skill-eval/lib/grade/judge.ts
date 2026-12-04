@@ -1,7 +1,9 @@
 /**
- * Blind comparison judging: one packet per case holding every judged arm under
- * a shuffled label, one judge call over the whole packet, and the label-keyed
- * answer mapped back to arm keys as a CaseJudgement.
+ * Blind comparison judging: for each run index of a case, one packet holding
+ * that run of every judged arm under a shuffled label, judged once with those
+ * labels and, by default, once more with the labels reversed so that every
+ * pair of arms appears in both orders. Each label-keyed answer is mapped back
+ * to arm keys; together they form the case's CaseJudgement.
  */
 
 import { spawn } from "node:child_process";
@@ -10,12 +12,26 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { DISABLED_FEATURES, REVIEW_APPROVAL_POLICY, REVIEW_SANDBOX } from "../../../../codex/review.ts";
-import type { ArmJudgement, Case, CaseJudgement, Changes, RunGrading, Suite } from "../schema.ts";
+import {
+	type ArmJudgement,
+	type Case,
+	type CaseJudgement,
+	type Changes,
+	JUDGE_ORDERS,
+	type JudgeOrder,
+	type JudgePass,
+	JUDGEMENT_VERSION,
+	type RunGrading,
+	type RunJudgement,
+	type Suite,
+} from "../schema.ts";
 import { collectText, exitStatus } from "../process.ts";
 import { which } from "../which.ts";
 import { decodeText, readJson, readText, runMeta, writeJson, type CaseRef } from "./layout.ts";
 
 export const DEFAULT_JUDGE_MODEL = "gpt-6.1-sol";
+/** Judge calls per packet; `--judge-passes 1` keeps only the shuffled order. */
+export const DEFAULT_JUDGE_PASSES = 2;
 export const JUDGE_EFFORT = "high";
 export const MAX_FILE_BYTES = 200 * 1024;
 /** Above this many screens in a packet, attach two per label instead of all. */
@@ -28,10 +44,10 @@ const FIXED_TERMS = ["awesome-interface", "emilkowalski", "Emil Kowalski", ".ski
 
 // ---------------------------------------------------------------- shuffle
 
-/** FNV-1a 32-bit over `<case>#<iteration>`. */
-export function judgeSeed(caseId: string, iteration: number): number {
+/** FNV-1a 32-bit over `<case>#<iteration>#<run>`. */
+export function judgeSeed(caseId: string, iteration: number, run: number): number {
 	let h = 0x811c9dc5;
-	for (const byte of new TextEncoder().encode(`${caseId}#${iteration}`)) {
+	for (const byte of new TextEncoder().encode(`${caseId}#${iteration}#${run}`)) {
 		h ^= byte;
 		h = Math.imul(h, 0x01000193) >>> 0;
 	}
@@ -70,10 +86,12 @@ export function labelName(index: number): string {
 	return s;
 }
 
-/** Label → arm, in label order. */
-export function assignLabels(arms: string[], seed: number): Record<string, string> {
+/** Label → arm, in label order; `reversed` labels the shuffled order back to front. */
+export function assignLabels(arms: string[], seed: number, order: JudgeOrder = "shuffled"): Record<string, string> {
+	const ordered = shuffled(arms, seed);
+	if (order === "reversed") ordered.reverse();
 	const labels: Record<string, string> = {};
-	shuffled(arms, seed).forEach((arm, i) => {
+	ordered.forEach((arm, i) => {
 		labels[labelName(i)] = arm;
 	});
 	return labels;
@@ -82,8 +100,8 @@ export function assignLabels(arms: string[], seed: number): Record<string, strin
 // ---------------------------------------------------------------- redaction
 
 /**
- * Terms hidden from the judge: every skill directory name in the suite, the
- * fixed source names, and arm keys. Arm keys of skill-less arms and keys
+ * Terms hidden from the judge: every skill directory name and instruction file
+ * path in the suite, the fixed source names, and arm keys. Arm keys of skill-less arms and keys
  * shorter than three characters (e.g. `none`, `ai`) are not redacted as words:
  * they are ordinary words that also appear in code (`display: none`), and an
  * agent only learns its arm key through its workspace path, which is redacted
@@ -97,6 +115,7 @@ export function redactionTerms(suite: Suite): string[] {
 			const name = skill.path.split("/").filter(Boolean).at(-1);
 			if (name) terms.add(name);
 		}
+		for (const path of arm.instructions ?? []) terms.add(path);
 	}
 	return [...terms].sort((a, b) => b.length - a.length || a.localeCompare(b));
 }
@@ -141,7 +160,6 @@ export interface PacketScreen {
 
 export interface Packet {
 	dir: string;
-	seed: number;
 	labels: Record<string, string>;
 	screens: PacketScreen[];
 	/** Packet-relative image paths to attach, in order. */
@@ -204,15 +222,10 @@ function representative(screens: PacketScreen[]): PacketScreen[] {
 export function buildPacket(
 	dir: string,
 	def: Case,
-	iteration: number,
+	labels: Record<string, string>,
 	arms: JudgedArm[],
 	redact: (text: string) => string,
 ): Packet {
-	const seed = judgeSeed(def.id, iteration);
-	const labels = assignLabels(
-		arms.map((a) => a.arm),
-		seed,
-	);
 	const byArm = new Map(arms.map((a) => [a.arm, a]));
 	mkdirSync(dir, { recursive: true });
 	writeFileSync(join(dir, "case.md"), redact(caseMarkdown(def, Object.keys(labels))));
@@ -252,7 +265,7 @@ export function buildPacket(
 			: Object.keys(labels).flatMap((label) =>
 					representative(screens.filter((s) => s.label === label)).map((s) => s.path),
 				);
-	return { dir, seed, labels, screens, attach };
+	return { dir, labels, screens, attach };
 }
 
 // ---------------------------------------------------------------- prompt and schema
@@ -341,6 +354,8 @@ function exactIndexes(items: { index: unknown }[], n: number): boolean {
 	return seen.length === n && Array.from({ length: n }, (_, i) => i + 1).every((x) => seen.includes(x));
 }
 
+type Parsed = Omit<JudgePass, "order" | "seed">;
+
 /**
  * Parses and validates the judge's raw answer against the case; returns the
  * arm-keyed judgement or the reason it does not fit.
@@ -348,9 +363,8 @@ function exactIndexes(items: { index: unknown }[], n: number): boolean {
 export function parseJudgeAnswer(
 	raw: string,
 	def: Case,
-	packet: Pick<Packet, "labels" | "seed">,
-	judgeModel: string,
-): { ok: true; judgement: CaseJudgement } | { ok: false; error: string } {
+	packet: Pick<Packet, "labels">,
+): { ok: true; judgement: Parsed } | { ok: false; error: string } {
 	let answer: JudgeAnswer;
 	try {
 		const body = raw.trim().replace(/^```(?:json)?\s*\n([\s\S]*?)\n```$/, "$1");
@@ -359,7 +373,7 @@ export function parseJudgeAnswer(
 		return { ok: false, error: `not JSON: ${(e as Error).message}` };
 	}
 	try {
-		return validateAnswer(answer, def, packet, judgeModel);
+		return validateAnswer(answer, def, packet);
 	} catch (e) {
 		return { ok: false, error: `malformed answer: ${(e as Error).message}` };
 	}
@@ -368,9 +382,8 @@ export function parseJudgeAnswer(
 function validateAnswer(
 	answer: JudgeAnswer,
 	def: Case,
-	packet: Pick<Packet, "labels" | "seed">,
-	judgeModel: string,
-): { ok: true; judgement: CaseJudgement } | { ok: false; error: string } {
+	packet: Pick<Packet, "labels">,
+): { ok: true; judgement: Parsed } | { ok: false; error: string } {
 	const labels = Object.keys(packet.labels);
 	const errors: string[] = [];
 	if (!answer || typeof answer !== "object" || !Array.isArray(answer.labels) || !Array.isArray(answer.ranking))
@@ -414,9 +427,6 @@ function validateAnswer(
 	return {
 		ok: true,
 		judgement: {
-			case: def.id,
-			judgeModel,
-			seed: packet.seed,
 			labels: packet.labels,
 			ranking: answer.ranking.map((l) => packet.labels[l]),
 			perArm,
@@ -532,9 +542,9 @@ export interface JudgeCaseOptions {
 	gradings: Map<string, RunGrading>;
 	model: string;
 	invoke: JudgeInvoker;
-	/** Which run of every arm is judged; the contract judges run 1. */
-	run?: number;
-	/** Called with the packet before the judge runs (tests inspect it here). */
+	/** Judge calls per packet, 1 or 2; default `DEFAULT_JUDGE_PASSES`. */
+	passes?: number;
+	/** Called with each packet before the judge runs (tests inspect it here). */
 	onPacket?: (packet: Packet) => void;
 }
 
@@ -543,30 +553,102 @@ export type JudgeCaseResult =
 	| { status: "error"; error: string }
 	| { status: "skipped"; reason: string };
 
+/** Run indexes at which at least two arms of the case have `meta.json`: the packets a judgement covers. */
+export function judgeableRuns(caseRef: CaseRef): number[] {
+	const ks = [...new Set(caseRef.arms.flatMap((a) => a.runs.map((r) => r.k)))].sort((a, b) => a - b);
+	return ks.filter((k) => caseRef.arms.filter((a) => a.runs.some((r) => r.k === k && runMeta(r.dir))).length >= 2);
+}
+
 /**
- * Judges one case: arms whose judged run has `meta.json`. Writes
- * `<case>/judge.json`, or `<case>/judge.error.json` after one retry.
+ * Reads `<case>/judge.json`. A file without `version` is version 1, one judge
+ * call over run 1, and is returned as a CaseJudgement with one pass.
+ */
+export function readJudgement(file: string): CaseJudgement | null {
+	const raw = readJson<Record<string, unknown>>(file);
+	if (!raw) return null;
+	if (raw.version === JUDGEMENT_VERSION) return raw as unknown as CaseJudgement;
+	if (raw.version !== undefined) throw new Error(`${file}: unknown judge.json version ${String(raw.version)}`);
+	const v1 = raw as unknown as Omit<JudgePass, "order"> & { case: string; judgeModel: string };
+	return {
+		version: JUDGEMENT_VERSION,
+		case: v1.case,
+		judgeModel: v1.judgeModel,
+		passes: 1,
+		runs: [
+			{
+				run: 1,
+				passes: [{ order: "shuffled", seed: v1.seed, labels: v1.labels, ranking: v1.ranking, perArm: v1.perArm, rationale: v1.rationale }],
+				rankingsAgree: null,
+			},
+		],
+	};
+}
+
+/**
+ * Judges one case: for each run index in `judgeableRuns`, the arms whose run
+ * at that index has `meta.json`, once per pass. Writes `<case>/judge.json`
+ * when every call gave a valid answer (each call is retried once), otherwise
+ * `<case>/judge.error.json` for the first packet that failed.
  */
 export async function judgeCase(options: JudgeCaseOptions): Promise<JudgeCaseResult> {
 	const { caseRef, suite, iteration, model, invoke } = options;
-	const k = options.run ?? 1;
-	const arms: JudgedArm[] = [];
-	for (const arm of caseRef.arms) {
-		const run = arm.runs.find((r) => r.k === k);
-		if (!run || !runMeta(run.dir)) continue;
-		arms.push({ arm: arm.key, runDir: run.dir, grading: options.gradings.get(`${arm.key}/${k}`)! });
-	}
+	const passes = options.passes ?? DEFAULT_JUDGE_PASSES;
+	if (passes < 1 || passes > JUDGE_ORDERS.length) throw new Error(`judge passes must be 1 to ${JUDGE_ORDERS.length}, got ${passes}`);
 	const judgeFile = join(caseRef.dir, "judge.json");
 	const errorFile = join(caseRef.dir, "judge.error.json");
-	if (arms.length < 2) return { status: "skipped", reason: `${arms.length} judgeable arm(s) at run-${k}` };
+	const ks = judgeableRuns(caseRef);
+	if (!ks.length) return { status: "skipped", reason: "fewer than two judgeable arms at every run" };
+	const redact = makeRedactor(redactionTerms(suite));
+	const runs: RunJudgement[] = [];
+	for (const k of ks) {
+		const arms: JudgedArm[] = [];
+		for (const arm of caseRef.arms) {
+			const run = arm.runs.find((r) => r.k === k);
+			if (!run || !runMeta(run.dir)) continue;
+			arms.push({ arm: arm.key, runDir: run.dir, grading: options.gradings.get(`${arm.key}/${k}`)! });
+		}
+		const seed = judgeSeed(caseRef.def.id, iteration, k);
+		const done: JudgePass[] = [];
+		for (const order of JUDGE_ORDERS.slice(0, passes)) {
+			const labels = assignLabels(
+				arms.map((a) => a.arm),
+				seed,
+				order,
+			);
+			const outcome = await judgePacket(caseRef.def, labels, arms, redact, model, invoke, options.onPacket);
+			if (!outcome.ok) {
+				rmSync(judgeFile, { force: true });
+				writeJson(errorFile, { case: caseRef.def.id, judgeModel: model, run: k, order, labels, attempts: outcome.attempts });
+				return { status: "error", error: `run-${k} ${order}: ${outcome.attempts.map((a) => a.error).join(" | ")}` };
+			}
+			done.push({ order, seed, ...outcome.judgement });
+		}
+		const rankings = new Set(done.map((p) => p.ranking.join("\n")));
+		runs.push({ run: k, passes: done, rankingsAgree: done.length > 1 ? rankings.size === 1 : null });
+	}
+	const judgement: CaseJudgement = { version: JUDGEMENT_VERSION, case: caseRef.def.id, judgeModel: model, passes, runs };
+	writeJson(judgeFile, judgement);
+	rmSync(errorFile, { force: true });
+	return { status: "judged", judgement };
+}
+
+async function judgePacket(
+	def: Case,
+	labels: Record<string, string>,
+	arms: JudgedArm[],
+	redact: (text: string) => string,
+	model: string,
+	invoke: JudgeInvoker,
+	onPacket?: (packet: Packet) => void,
+): Promise<{ ok: true; judgement: Parsed } | { ok: false; attempts: { raw: string | null; error: string }[] }> {
 	const packetDir = await mkdtemp(join(tmpdir(), "skill-eval-judge-"));
 	try {
-		const packet = buildPacket(packetDir, caseRef.def, iteration, arms, makeRedactor(redactionTerms(suite)));
-		options.onPacket?.(packet);
+		const packet = buildPacket(packetDir, def, labels, arms, redact);
+		onPacket?.(packet);
 		const request: JudgeRequest = {
 			packetDir,
 			prompt: judgePrompt(packet),
-			schema: judgeSchema(Object.keys(packet.labels), caseRef.def.expectations.length, caseRef.def.rubric.length),
+			schema: judgeSchema(Object.keys(packet.labels), def.expectations.length, def.rubric.length),
 			images: packet.attach.map((p) => join(packetDir, p)),
 			model,
 		};
@@ -579,17 +661,11 @@ export async function judgeCase(options: JudgeCaseOptions): Promise<JudgeCaseRes
 				attempts.push({ raw: null, error: (e as Error).message });
 				continue;
 			}
-			const parsed = parseJudgeAnswer(raw, caseRef.def, packet, model);
-			if (parsed.ok) {
-				writeJson(judgeFile, parsed.judgement);
-				rmSync(errorFile, { force: true });
-				return { status: "judged", judgement: parsed.judgement };
-			}
+			const parsed = parseJudgeAnswer(raw, def, packet);
+			if (parsed.ok) return { ok: true, judgement: parsed.judgement };
 			attempts.push({ raw, error: parsed.error });
 		}
-		rmSync(judgeFile, { force: true });
-		writeJson(errorFile, { case: caseRef.def.id, judgeModel: model, labels: packet.labels, attempts });
-		return { status: "error", error: attempts.map((a) => a.error).join(" | ") };
+		return { ok: false, attempts };
 	} finally {
 		await rm(packetDir, { recursive: true, force: true });
 	}

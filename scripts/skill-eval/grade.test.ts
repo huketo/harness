@@ -18,7 +18,7 @@ import {
 import { listFiles } from "./lib/grade/layout.ts";
 import type { Renderer } from "./lib/grade/render.ts";
 import type { Benchmark } from "./lib/grade/benchmark.ts";
-import type { CaseJudgement, IterationMeta, RunGrading, RunMeta, Suite } from "./lib/schema.ts";
+import type { CaseJudgement, IterationMeta, RunGrading, RunMeta, RunReads, Suite } from "./lib/schema.ts";
 
 const EMIL_COMMIT = "f1090bec277140d02ed202440185ad9d02ac1490";
 const ITERATION = 3;
@@ -191,28 +191,68 @@ function stubRenderer(calls: string[] = []): Renderer {
 	};
 }
 
-const c1Labels = () => assignLabels(["none", "ai", "emil-animate"], judgeSeed("c1", ITERATION));
+const c1Labels = () => assignLabels(["none", "ai", "emil-animate"], judgeSeed("c1", ITERATION, 1));
 
-/** A valid label-keyed answer for c1: ai best, then none, then emil-animate. */
-function c1Answer(): string {
-	const labels = c1Labels();
-	const labelOf = (arm: string) => Object.keys(labels).find((l) => labels[l] === arm)!;
-	const per: Record<string, { exp: boolean[]; scores: number[] }> = {
-		ai: { exp: [true, true], scores: [5, 4] },
-		none: { exp: [true, false], scores: [3, 3] },
-		"emil-animate": { exp: [false, false], scores: [1, 2] },
-	};
+type Spec = Record<string, { exp: boolean[]; scores: number[] }>;
+
+/** c1 run-1: ai best, then none, then emil-animate. */
+const C1: Spec = {
+	ai: { exp: [true, true], scores: [5, 4] },
+	none: { exp: [true, false], scores: [3, 3] },
+	"emil-animate": { exp: [false, false], scores: [1, 2] },
+};
+
+/** A label-keyed answer from an arm-keyed spec, for the arms present in `labels`. */
+function answer(labels: Record<string, string>, spec: Spec, ranking: string[]): string {
+	const labelOf = (arm: string) => Object.keys(labels).find((l) => labels[l] === arm);
 	return JSON.stringify({
-		labels: Object.entries(per).map(([arm, p]) => ({
-			label: labelOf(arm),
-			expectations: p.exp.map((pass, i) => ({ index: i + 1, pass, evidence: `files/index.html:${i + 1}` })),
-			rubric: p.scores.map((score, i) => ({ index: i + 1, score, reason: "이유" })),
-			summary: `${arm} 요약`,
-		})),
-		ranking: ["ai", "none", "emil-animate"].map(labelOf),
+		labels: Object.entries(spec)
+			.filter(([arm]) => labelOf(arm))
+			.map(([arm, p]) => ({
+				label: labelOf(arm),
+				expectations: p.exp.map((pass, i) => ({ index: i + 1, pass, evidence: `files/index.html:${i + 1}` })),
+				rubric: p.scores.map((score, i) => ({ index: i + 1, score, reason: "이유" })),
+				summary: `${arm} 요약`,
+			})),
+		ranking: ranking.filter((arm) => labelOf(arm)).map((arm) => labelOf(arm)),
 		rationale: "근거",
 	});
 }
+
+/** A valid label-keyed answer for c1's first (shuffled) pass. */
+const c1Answer = () => answer(c1Labels(), C1, ["ai", "none", "emil-animate"]);
+
+/** Which arm (and run) wrote each label directory of a packet, recognised by its final.md. */
+function packetArms(packetDir: string): { labels: Record<string, string>; run: number } {
+	const labels: Record<string, string> = {};
+	let run = 1;
+	for (const label of readdirSync(packetDir).filter((n) => /^[A-Z]+$/.test(n))) {
+		const final = readFileSync(join(packetDir, label, "final.md"), "utf8");
+		if (final.includes("(run 2)")) run = 2;
+		labels[label] = final.startsWith("Fixed the card in") ? "ai" : final.startsWith("Fixed the card") ? "none" : "emil-animate";
+	}
+	return { labels, run };
+}
+
+/**
+ * A judge that reads who is behind each label from the packet and answers from
+ * arm-keyed specs per run. `rank` orders the arms; by default the specs' order,
+ * so both passes agree.
+ */
+function armJudge(
+	specs: Record<number, Spec> = { 1: C1 },
+	calls: JudgeRequest[] = [],
+	rank: (labels: Record<string, string>, spec: Spec) => string[] = (_, spec) => Object.keys(spec),
+): JudgeInvoker {
+	return async (req) => {
+		calls.push(req);
+		const { labels, run } = packetArms(req.packetDir);
+		return answer(labels, specs[run], rank(labels, specs[run]));
+	};
+}
+
+/** Ranks the arms in label order: A first, whoever is behind it. */
+const byPosition = (labels: Record<string, string>) => Object.keys(labels).sort().map((l) => labels[l]);
 
 function stubJudge(answers: (string | Error)[], calls: JudgeRequest[] = []): JudgeInvoker {
 	return async (req) => {
@@ -230,7 +270,7 @@ function options(over: Partial<GradeOptions> = {}): GradeOptions {
 		judgeModel: "gpt-6.1-sol",
 		force: false,
 		renderer: stubRenderer(),
-		invokeJudge: stubJudge([c1Answer()]),
+		invokeJudge: armJudge(),
 		log: () => {},
 		now: "2026-11-04T01:00:00.000Z",
 		...over,
@@ -313,21 +353,22 @@ describe("blind judge", () => {
 	test("the packet redacts names, omits transcripts and meta, and shuffles labels deterministically", async () => {
 		const calls: JudgeRequest[] = [];
 		let packetFiles: Record<string, string> = {};
+		const judge = armJudge();
 		const invoke: JudgeInvoker = async (req) => {
-			calls.push(req);
-			packetFiles = Object.fromEntries(
-				listFiles(req.packetDir).map((p) => [p, readFileSync(join(req.packetDir, p), "utf8")]),
-			);
-			return c1Answer();
+			if (!calls.length)
+				packetFiles = Object.fromEntries(
+					listFiles(req.packetDir).map((p) => [p, readFileSync(join(req.packetDir, p), "utf8")]),
+				);
+			return judge(req).finally(() => calls.push(req));
 		};
 		await gradeIteration(options({ invokeJudge: invoke }));
-		assert.equal(calls.length, 1);
+		assert.equal(calls.length, 2);
 		const labels = c1Labels();
 		assert.deepEqual(Object.keys(labels), ["A", "B", "C"]);
 		assert.deepEqual(c1Labels(), labels);
 		const judgement = JSON.parse(readFileSync(join(iterDir, "c1/judge.json"), "utf8")) as CaseJudgement;
-		assert.deepEqual(judgement.labels, labels);
-		assert.equal(judgement.seed, judgeSeed("c1", ITERATION));
+		assert.deepEqual(judgement.runs[0].passes[0].labels, labels);
+		assert.equal(judgement.runs[0].passes[0].seed, judgeSeed("c1", ITERATION, 1));
 
 		const names = Object.keys(packetFiles);
 		assert.ok(names.includes("case.md"));
@@ -356,35 +397,127 @@ describe("blind judge", () => {
 		);
 	});
 
-	test("label seeds differ across cases and iterations", () => {
+	test("label seeds differ across cases, iterations, and runs", () => {
 		const orders = new Set(
-			["c1", "c2", "c3", "c4", "c5", "c6"].map((id) => JSON.stringify(assignLabels(["x", "y", "z"], judgeSeed(id, 1)))),
+			["c1", "c2", "c3", "c4", "c5", "c6"].map((id) => JSON.stringify(assignLabels(["x", "y", "z"], judgeSeed(id, 1, 1)))),
 		);
 		assert.ok(orders.size > 1);
-		assert.notEqual(judgeSeed("c1", 1), judgeSeed("c1", 2));
+		assert.notEqual(judgeSeed("c1", 1, 1), judgeSeed("c1", 2, 1));
+		assert.notEqual(judgeSeed("c1", 1, 1), judgeSeed("c1", 1, 2));
+	});
+
+	test("each packet is judged twice, the second time with the labels reversed", async () => {
+		const calls: JudgeRequest[] = [];
+		const seen: Record<string, string>[] = [];
+		const judge = armJudge(undefined, calls);
+		await gradeIteration(
+			options({
+				invokeJudge: (req) => {
+					seen.push(packetArms(req.packetDir).labels);
+					return judge(req);
+				},
+			}),
+		);
+		assert.equal(calls.length, 2);
+		const j = JSON.parse(readFileSync(join(iterDir, "c1/judge.json"), "utf8")) as CaseJudgement;
+		assert.equal(j.version, 2);
+		assert.equal(j.passes, 2);
+		assert.equal(j.runs.length, 1);
+		const [first, second] = j.runs[0].passes;
+		assert.deepEqual([first.order, second.order], ["shuffled", "reversed"]);
+		assert.equal(second.seed, first.seed);
+		assert.deepEqual(Object.values(second.labels), Object.values(first.labels).reverse());
+		assert.deepEqual(Object.keys(second.labels), ["A", "B", "C"]);
+		assert.deepEqual(first.ranking, ["ai", "none", "emil-animate"]);
+		assert.deepEqual(second.ranking, first.ranking);
+		assert.equal(j.runs[0].rankingsAgree, true);
+		// The same packet: only the label directories moved.
+		assert.deepEqual(seen, [first.labels, second.labels]);
+	});
+
+	test("a comparison whose two judgements disagree counts as a tie", async () => {
+		const { benchmark } = await gradeIteration(options({ invokeJudge: armJudge(undefined, [], byPosition) }));
+		const j = JSON.parse(readFileSync(join(iterDir, "c1/judge.json"), "utf8")) as CaseJudgement;
+		assert.equal(j.runs[0].rankingsAgree, false);
+		const row = benchmark.comparisons.find((c) => c.case === "c1" && c.other === "none")!;
+		assert.deepEqual(row.runs.map((r) => r.result), ["tie"]);
+		assert.deepEqual([...row.runs[0].passes].sort(), ["loss", "win"]);
+		assert.deepEqual([row.wins, row.losses, row.ties], [0, 0, 1]);
+		const summary = benchmark.comparisonSummary.find((c) => c.other === "none")!;
+		assert.deepEqual([summary.wins, summary.losses, summary.ties], [0, 0, 1]);
+		assert.equal(benchmark.perArm.find((a) => a.arm === "ai")!.firstPlaces, 0);
+		const md = readFileSync(join(iterDir, "benchmark.md"), "utf8");
+		assert.ok(md.includes("run-1 무(판정 불일치)"));
+		assert.ok(md.includes("run-1 순위 불일치"));
+	});
+
+	test("--judge-passes 1 judges each packet once", async () => {
+		const calls: JudgeRequest[] = [];
+		const { benchmark } = await gradeIteration(options({ judgePasses: 1, invokeJudge: armJudge(undefined, calls) }));
+		assert.equal(calls.length, 1);
+		const j = JSON.parse(readFileSync(join(iterDir, "c1/judge.json"), "utf8")) as CaseJudgement;
+		assert.equal(j.passes, 1);
+		assert.equal(j.runs[0].passes.length, 1);
+		assert.equal(j.runs[0].rankingsAgree, null);
+		assert.equal(benchmark.comparisons[0].runs[0].result, "win");
+	});
+
+	test("a judge.json without a version is one pass over run 1", async () => {
+		const labels = c1Labels();
+		const legacy = {
+			case: "c1",
+			judgeModel: "old-judge",
+			seed: 7,
+			labels,
+			ranking: ["ai", "none", "emil-animate"],
+			perArm: Object.fromEntries(
+				Object.entries(C1).map(([arm, p]) => [
+					arm,
+					{
+						expectations: p.exp.map((pass, i) => ({ text: suite.cases[0].expectations[i], pass, evidence: "e" })),
+						rubric: p.scores.map((score, i) => ({ criterion: suite.cases[0].rubric[i], score, reason: "r" })),
+						summary: "s",
+					},
+				]),
+			),
+			rationale: "r",
+		};
+		put(join(iterDir, "c1", "judge.json"), legacy);
+		const calls: JudgeRequest[] = [];
+		const kept = await gradeIteration(options({ judge: false, invokeJudge: armJudge(undefined, calls) }));
+		assert.equal(calls.length, 0);
+		assert.deepEqual(kept.reusedJudgements, ["c1"]);
+		assert.deepEqual(kept.benchmark.comparisons[0].runs, [{ run: 1, rubricDiff: 1.5, passes: ["win"], result: "win" }]);
+		assert.deepEqual(kept.benchmark.judgeModels, ["old-judge"]);
+		// One pass is fewer than the two asked for, so a judging run judges again.
+		const again = await gradeIteration(options({ invokeJudge: armJudge(undefined, calls) }));
+		assert.equal(calls.length, 2);
+		assert.deepEqual(again.judged, ["c1"]);
+		assert.equal((JSON.parse(readFileSync(join(iterDir, "c1/judge.json"), "utf8")) as CaseJudgement).version, 2);
 	});
 
 	test("the label-keyed answer is mapped back to arms", async () => {
 		await gradeIteration(options());
 		const j = JSON.parse(readFileSync(join(iterDir, "c1/judge.json"), "utf8")) as CaseJudgement;
-		assert.deepEqual(j.ranking, ["ai", "none", "emil-animate"]);
+		const pass = j.runs[0].passes[0];
+		assert.deepEqual(pass.ranking, ["ai", "none", "emil-animate"]);
 		assert.equal(j.judgeModel, "gpt-6.1-sol");
-		assert.deepEqual(j.perArm.ai.rubric, [
+		assert.deepEqual(pass.perArm.ai.rubric, [
 			{ criterion: "Visual quality", score: 5, reason: "이유" },
 			{ criterion: "Scope discipline", score: 4, reason: "이유" },
 		]);
-		assert.deepEqual(j.perArm.none.expectations.map((e) => [e.text, e.pass]), [
+		assert.deepEqual(pass.perArm.none.expectations.map((e) => [e.text, e.pass]), [
 			["The card fits a phone screen.", true],
 			["The card keeps its title.", false],
 		]);
-		assert.equal(j.perArm["emil-animate"].summary, "emil-animate 요약");
+		assert.equal(pass.perArm["emil-animate"].summary, "emil-animate 요약");
 		// c2 has one judgeable arm: no judge call, no file.
 		assert.equal(existsSync(join(iterDir, "c2/judge.json")), false);
 	});
 
 	test("a schema mismatch is retried once", async () => {
 		const calls: JudgeRequest[] = [];
-		await gradeIteration(options({ invokeJudge: stubJudge(["not json", c1Answer()], calls) }));
+		await gradeIteration(options({ judgePasses: 1, invokeJudge: stubJudge(["not json", c1Answer()], calls) }));
 		assert.equal(calls.length, 2);
 		assert.equal(existsSync(join(iterDir, "c1/judge.json")), true);
 		assert.equal(existsSync(join(iterDir, "c1/judge.error.json")), false);
@@ -393,7 +526,7 @@ describe("blind judge", () => {
 	test("two mismatches leave judge.error.json and grading continues", async () => {
 		const calls: JudgeRequest[] = [];
 		const wrong = JSON.stringify({ labels: [], ranking: [], rationale: "x" });
-		const summary = await gradeIteration(options({ invokeJudge: stubJudge(["not json", wrong], calls) }));
+		const summary = await gradeIteration(options({ judgePasses: 1, invokeJudge: stubJudge(["not json", wrong], calls) }));
 		assert.equal(calls.length, 2);
 		assert.equal(existsSync(join(iterDir, "c1/judge.json")), false);
 		const error = JSON.parse(readFileSync(join(iterDir, "c1/judge.error.json"), "utf8"));
@@ -423,6 +556,8 @@ describe("blind judge", () => {
 	test("redaction terms come from the suite", () => {
 		const terms = redactionTerms(suite);
 		assert.ok(terms.includes("emil-animate"));
+		const ablation = { ...suite, arms: { ...suite.arms, full: { skills: [], instructions: ["docs/agents/testing.md"] } } };
+		assert.equal(makeRedactor(redactionTerms(ablation))("per docs/agents/testing.md"), "per [redacted]");
 		assert.ok(terms.includes("animate"));
 		assert.ok(!terms.includes("none"));
 		assert.ok(!terms.includes("ai"));
@@ -445,7 +580,7 @@ describe("blind judge", () => {
 
 	test("a malformed answer is an error result, not an exception", () => {
 		const def = suite.cases[0];
-		const packet = { labels: { A: "none", B: "ai" }, seed: 1 };
+		const packet = { labels: { A: "none", B: "ai" } };
 		const raw = JSON.stringify({
 			labels: [
 				{ label: "A", expectations: [null], rubric: [null], summary: "s" },
@@ -454,7 +589,7 @@ describe("blind judge", () => {
 			ranking: ["A", "B"],
 			rationale: "r",
 		});
-		const result = parseJudgeAnswer(raw, def, packet, "m");
+		const result = parseJudgeAnswer(raw, def, packet);
 		assert.equal(result.ok, false);
 	});
 });
@@ -466,9 +601,7 @@ describe("reuse and --force", () => {
 		put(join(runDir("c1", "none"), "grading.json"), sentinelGrading);
 		const renders: string[] = [];
 		const calls: JudgeRequest[] = [];
-		const again = await gradeIteration(
-			options({ renderer: stubRenderer(renders), invokeJudge: stubJudge([c1Answer()], calls) }),
-		);
+		const again = await gradeIteration(options({ renderer: stubRenderer(renders), invokeJudge: armJudge(undefined, calls) }));
 		assert.deepEqual(renders, []);
 		assert.deepEqual(calls, []);
 		assert.equal(again.reusedGradings, 5);
@@ -476,12 +609,12 @@ describe("reuse and --force", () => {
 		assert.deepEqual(readGrading(runDir("c1", "none")), sentinelGrading);
 
 		const forced = await gradeIteration(
-			options({ force: true, renderer: stubRenderer(renders), invokeJudge: stubJudge([c1Answer()], calls) }),
+			options({ force: true, renderer: stubRenderer(renders), invokeJudge: armJudge(undefined, calls) }),
 		);
 		assert.equal(forced.graded, 5);
 		assert.deepEqual(forced.judged, ["c1"]);
 		assert.equal(renders.length, 2);
-		assert.equal(calls.length, 1);
+		assert.equal(calls.length, 2);
 		assert.equal(readGrading(runDir("c1", "none")).checks.length, 15);
 	});
 
@@ -501,11 +634,13 @@ describe("benchmark", () => {
 		assert.deepEqual(written, benchmark);
 		const arm = (key: string) => benchmark.perArm.find((a) => a.arm === key)!;
 		assert.deepEqual(benchmark.perArm.map((a) => a.arm), ["none", "ai", "emil-animate"]);
+		const unmeasured = { expectations: null, rubricMean: null, checks: null, meanRank: null };
+		// Two agreeing passes count every expectation twice.
 		assert.deepEqual(arm("none"), {
 			arm: "none",
 			cases: 1,
 			judgedCases: 1,
-			expectations: { passed: 1, total: 2, rate: 0.5 },
+			expectations: { passed: 2, total: 4, rate: 0.5 },
 			rubricMean: 3,
 			// 7 file checks + render pass; 7 file checks fail.
 			checks: { passed: 8, total: 15, rate: 8 / 15, nulls: 0 },
@@ -517,12 +652,14 @@ describe("benchmark", () => {
 			runs: 1,
 			failed: 0,
 			timedOut: 0,
+			byRun: [{ run: 1, expectations: { passed: 2, total: 4, rate: 0.5 }, rubricMean: 3, checks: { passed: 8, total: 15, rate: 8 / 15 }, meanRank: 2 }],
+			spread: unmeasured,
 		});
 		assert.deepEqual(arm("ai"), {
 			arm: "ai",
 			cases: 2,
 			judgedCases: 1,
-			expectations: { passed: 2, total: 2, rate: 1 },
+			expectations: { passed: 4, total: 4, rate: 1 },
 			rubricMean: 4.5,
 			// c1: 7 file checks pass, render fails; c2: mentions-menu passes.
 			checks: { passed: 8, total: 16, rate: 0.5, nulls: 0 },
@@ -534,12 +671,14 @@ describe("benchmark", () => {
 			runs: 2,
 			failed: 0,
 			timedOut: 0,
+			byRun: [{ run: 1, expectations: { passed: 4, total: 4, rate: 1 }, rubricMean: 4.5, checks: { passed: 8, total: 16, rate: 0.5 }, meanRank: 1 }],
+			spread: unmeasured,
 		});
 		assert.deepEqual(arm("emil-animate"), {
 			arm: "emil-animate",
 			cases: 2,
 			judgedCases: 1,
-			expectations: { passed: 0, total: 2, rate: 0 },
+			expectations: { passed: 0, total: 4, rate: 0 },
 			rubricMean: 1.5,
 			checks: { passed: 0, total: 0, rate: null, nulls: 16 },
 			firstPlaces: 0,
@@ -550,17 +689,37 @@ describe("benchmark", () => {
 			runs: 2,
 			failed: 1,
 			timedOut: 1,
+			byRun: [{ run: 1, expectations: { passed: 0, total: 4, rate: 0 }, rubricMean: 1.5, checks: { passed: 0, total: 0, rate: null }, meanRank: 3 }],
+			spread: unmeasured,
 		});
 		assert.deepEqual(benchmark.focusArms, ["ai"]);
+		const won = (rubricDiff: number) => ({
+			runs: [{ run: 1, rubricDiff, passes: ["win", "win"], result: "win" }],
+			rubricDiff,
+			spread: null,
+			wins: 1,
+			losses: 0,
+			ties: 0,
+			conclusion: "unmeasured",
+		});
 		assert.deepEqual(benchmark.comparisons, [
-			{ case: "c1", focus: "ai", other: "none", rubricDiff: 1.5, result: "win" },
-			{ case: "c1", focus: "ai", other: "emil-animate", rubricDiff: 3, result: "win" },
-			{ case: "c2", focus: "ai", other: "emil-animate", rubricDiff: null, result: null },
+			{ case: "c1", focus: "ai", other: "none", ...won(1.5) },
+			{ case: "c1", focus: "ai", other: "emil-animate", ...won(3) },
+			{ case: "c2", focus: "ai", other: "emil-animate", runs: [], rubricDiff: null, spread: null, wins: 0, losses: 0, ties: 0, conclusion: null },
 		]);
-		assert.deepEqual(benchmark.comparisonSummary, [
-			{ focus: "ai", other: "none", cases: 1, wins: 1, losses: 0, meanRubricDiff: 1.5 },
-			{ focus: "ai", other: "emil-animate", cases: 1, wins: 1, losses: 0, meanRubricDiff: 3 },
-		]);
+		const summarized = (other: string, meanRubricDiff: number) => ({
+			focus: "ai",
+			other,
+			cases: 1,
+			comparisons: 1,
+			wins: 1,
+			losses: 0,
+			ties: 0,
+			meanRubricDiff,
+			spread: null,
+			conclusion: "unmeasured",
+		});
+		assert.deepEqual(benchmark.comparisonSummary, [summarized("none", 1.5), summarized("emil-animate", 3)]);
 		const c2 = benchmark.perCase.find((c) => c.case === "c2")!;
 		assert.equal(c2.judged, false);
 		assert.deepEqual(c2.arms.map((a) => [a.arm, a.rubricMean, a.rank, a.checks]), [
@@ -576,9 +735,16 @@ describe("benchmark", () => {
 		assert.ok(md.includes(`emil \`https://github.com/emilkowalski/skills\` @ \`${EMIL_COMMIT}\``));
 		assert.ok(md.includes("판정 모델: `gpt-6.1-sol`"));
 		assert.ok(md.includes("자동 트리거 미측정"));
-		assert.ok(md.includes("| `ai` | 2 | 1 | 100% (2/2) | 4.50 | 50% (8/16) | 0 | 1 | 1.00 | 25.0 | 250 | 1.50 | 0 | 0 |"));
-		assert.ok(md.includes("| `c1` | `emil-animate` | +3.00 | 승 |"));
-		assert.ok(md.includes("| `c2` | `emil-animate` | 판정 없음 | 판정 없음 |"));
+		assert.ok(
+			md.includes(
+				"| `ai` | 2 | 1 | 100% (4/4) [편차 미측정] | 4.50 [편차 미측정] | 50% (8/16) [편차 미측정] | 0 | 1 | 1.00 [편차 미측정] | 25.0 | 250 | 1.50 | 0 | 0 |",
+			),
+			md,
+		);
+		assert.ok(md.includes("| `c1` | `emil-animate` | +3.00 | 편차 미측정 | run-1 승 | 편차 미측정 |"), md);
+		assert.ok(md.includes("| `c2` | `emil-animate` | 판정 없음 | 판정 없음 | 판정 없음 | 판정 없음 |"));
+		assert.ok(md.includes("| `emil-animate` | 1 | 1 | 1 | 0 | 0 | +3.00 | 편차 미측정 | 편차 미측정 |"), md);
+		assert.ok(md.includes("판정: packet마다 2회"));
 		assert.ok(md.includes("### `c2`: Menu (판정 없음)"));
 		const html = readFileSync(join(iterDir, "viewer.html"), "utf8");
 		assert.ok(!html.includes("/*__DATA__*/"));
@@ -589,6 +755,83 @@ describe("benchmark", () => {
 	});
 });
 
+describe("repeated runs", () => {
+	/** c1 run-2 for none and ai, with scores that swap the order of run 1. */
+	function addRun2(): void {
+		for (const arm of ["none", "ai"]) {
+			const dir = runDir("c1", arm, 2);
+			put(join(dir, "meta.json"), meta("c1", arm, { run: 2, secs: 5, usage: usage(10) }));
+			put(join(dir, "changes.json"), { added: [], modified: [], deleted: [] });
+			put(join(dir, "final.md"), `${arm === "ai" ? "Fixed the card in place" : "Fixed the card"} (run 2).\n`);
+		}
+	}
+	const RUN2: Spec = { none: { exp: [true, true], scores: [4, 4] }, ai: { exp: [true, false], scores: [3, 3] } };
+
+	test("each run index is judged as its own packet, and ranges and conclusions come from the runs", async () => {
+		addRun2();
+		const calls: JudgeRequest[] = [];
+		const { benchmark } = await gradeIteration(options({ invokeJudge: armJudge({ 1: C1, 2: RUN2 }, calls) }));
+		// Run 1: three arms, two passes; run 2: emil-animate has no run-2, so two arms, two passes.
+		assert.equal(calls.length, 4);
+		const j = JSON.parse(readFileSync(join(iterDir, "c1/judge.json"), "utf8")) as CaseJudgement;
+		assert.deepEqual(j.runs.map((r) => [r.run, r.passes.length, Object.keys(r.passes[0].labels).length]), [
+			[1, 2, 3],
+			[2, 2, 2],
+		]);
+		assert.notEqual(j.runs[0].passes[0].seed, j.runs[1].passes[0].seed);
+		const ai = benchmark.perArm.find((a) => a.arm === "ai")!;
+		assert.equal(ai.rubricMean, 3.75);
+		assert.deepEqual(ai.spread.rubricMean, { min: 3, max: 4.5 });
+		const none = benchmark.comparisons.find((c) => c.case === "c1" && c.other === "none")!;
+		assert.deepEqual(none.runs.map((r) => [r.run, r.rubricDiff, r.result]), [
+			[1, 1.5, "win"],
+			[2, -1, "loss"],
+		]);
+		assert.equal(none.rubricDiff, 0.25);
+		assert.equal(none.spread, 1.5);
+		assert.equal(none.conclusion, "inconclusive");
+		const emil = benchmark.comparisons.find((c) => c.case === "c1" && c.other === "emil-animate")!;
+		assert.equal(emil.conclusion, "unmeasured");
+		const md = readFileSync(join(iterDir, "benchmark.md"), "utf8");
+		assert.ok(md.includes("3.75 [3.00~4.50]"), md);
+		assert.ok(md.includes("| `c1` | `none` | +0.25 | 1.50 | run-1 승 · run-2 패 | 결론 보류 |"), md);
+		assert.ok(md.includes("| `c1` | `emil-animate` | +3.00 | 편차 미측정 | run-1 승 | 편차 미측정 |"), md);
+	});
+
+	test("a clear difference beyond the run-to-run range is a conclusion", async () => {
+		addRun2();
+		const better: Spec = { ai: { exp: [true, true], scores: [5, 5] }, none: { exp: [true, false], scores: [3, 2] } };
+		const { benchmark } = await gradeIteration(options({ invokeJudge: armJudge({ 1: C1, 2: better }) }));
+		const none = benchmark.comparisons.find((c) => c.case === "c1" && c.other === "none")!;
+		// Diffs 1.5 and 2.5 (mean 2); ranges ai 4.5~5, none 2.5~3: 2 > 0.5.
+		assert.equal(none.conclusion, "higher");
+		assert.ok(readFileSync(join(iterDir, "benchmark.md"), "utf8").includes("`ai` 우세"));
+	});
+});
+
+describe("reads", () => {
+	test("benchmark.md lists what each run read, the skill files besides SKILL.md, and contamination signals", async () => {
+		const reads: RunReads = {
+			files: ["index.html", ".skills/awesome-interface/SKILL.md", ".skills/awesome-interface/references/motion.md"],
+			skillFiles: [".skills/awesome-interface/references/motion.md"],
+			signals: [{ kind: "history", tool: "Bash", detail: "git log -3" }],
+		};
+		const aiMeta = JSON.parse(readFileSync(join(runDir("c1", "ai"), "meta.json"), "utf8")) as RunMeta;
+		put(join(runDir("c1", "ai"), "meta.json"), { ...aiMeta, skills: [{ name: "awesome-interface", source: "local", commit: "x", path: "skills/awesome-interface", sha256: "y" }], reads });
+		const { benchmark } = await gradeIteration(options({ judge: false }));
+		const row = benchmark.reads.find((r) => r.case === "c1" && r.arm === "ai")!;
+		assert.equal(row.files, 3);
+		assert.deepEqual(row.skillFiles, [".skills/awesome-interface/references/motion.md"]);
+		assert.equal(benchmark.reads.find((r) => r.case === "c1" && r.arm === "none")!.recorded, false);
+		const md = readFileSync(join(iterDir, "benchmark.md"), "utf8");
+		assert.ok(md.includes("## 실행이 읽은 파일"));
+		assert.ok(md.includes("SKILL.md 본문은"));
+		assert.ok(md.includes("| `c1` | `ai` | 1 | 3 | `.skills/awesome-interface/references/motion.md` | git 이력 조회: `git log -3` |"), md);
+		assert.ok(md.includes("| `c1` | `none` | 1 | 미기록 | 미기록 | 미기록 |"), md);
+		assert.ok(md.includes("오염 신호: run 1개"), md);
+	});
+});
+
 describe("cli", () => {
 	test("parses the contract flags", () => {
 		assert.deepEqual(parseGradeArgs(["--iteration-dir", "/x", "--case", "a,b", "--no-judge", "--judge-model", "m", "--force"]), {
@@ -596,8 +839,11 @@ describe("cli", () => {
 			cases: ["a", "b"],
 			judge: false,
 			judgeModel: "m",
+			judgePasses: 2,
 			force: true,
 		});
+		assert.equal((parseGradeArgs(["--iteration-dir", "/x", "--judge-passes", "1"]) as GradeOptions).judgePasses, 1);
+		assert.throws(() => parseGradeArgs(["--iteration-dir", "/x", "--judge-passes", "3"]), { message: /--judge-passes/ });
 		assert.throws(() => parseGradeArgs([]), { message: /--iteration-dir is required/ });
 		assert.throws(() => parseGradeArgs(["--iteration-dir", "/x", "--bogus"]), { message: /unknown argument/ });
 	});

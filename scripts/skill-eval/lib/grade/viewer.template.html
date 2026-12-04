@@ -141,51 +141,75 @@ details > summary { cursor: pointer; color: var(--muted); font-size: 13px; margi
       button.setAttribute("aria-pressed", String(button.dataset.scheme === state.scheme));
   }
 
+  const ORDER_NAMES = { shuffled: "라벨 순서 섞음", reversed: "라벨 순서 뒤집음" };
+
+  /** The judge calls over the packet of the selected run, or null. */
+  function runJudgement(c) {
+    return c.judgement ? c.judgement.runs.find((r) => r.run === state.run) ?? null : null;
+  }
+
+  /** Mean rank of an arm over the passes of a run judgement, or null. */
+  function meanRank(rj, key) {
+    if (!rj || !rj.passes.every((p) => p.ranking.includes(key))) return null;
+    return rj.passes.reduce((s, p) => s + p.ranking.indexOf(key) + 1, 0) / rj.passes.length;
+  }
+
   function renderCaseInfo() {
     const c = currentCase();
     const j = c.judgement;
-    const labels = j ? Object.entries(j.labels).map(([l, a]) => `${l}=${a}`).join(", ") : null;
+    const rj = runJudgement(c);
+    const agree = !rj || rj.rankingsAgree === null ? "" : rj.rankingsAgree ? " · 순위 일치" : " · 순위 불일치 (엇갈린 비교는 무승부)";
+    const passes = rj ? rj.passes.map((p, i) => el("div", {},
+      el("h3", {}, `판정 ${i + 1} (${ORDER_NAMES[p.order] ?? p.order}) 근거`),
+      el("p", {}, p.rationale),
+      el("span", { class: "sub" }, `블라인드 라벨 ${Object.entries(p.labels).map(([l, a]) => `${l}=${a}`).join(", ")} · 순위 ${p.ranking.join(" > ")}`))) : [];
     $("case-info").replaceChildren(
       el("h2", {}, `${c.id}: ${c.title}`),
       el("details", {}, el("summary", {}, "요청 프롬프트"), el("div", { class: "prompt" }, c.prompt)),
-      j ? el("div", {},
-            el("h3", {}, "판정 근거"),
-            el("p", {}, j.rationale),
-            el("span", { class: "sub" }, `판정 모델 ${j.judgeModel} · 블라인드 라벨 ${labels} · 순위 ${j.ranking.join(" > ")}`))
-        : el("p", { class: "empty" }, c.judgeError ? "판정 없음: 판정자 응답이 스키마에 맞지 않았습니다 (judge.error.json 참고)." : "판정 없음"),
+      rj ? el("div", {}, el("span", { class: "sub" }, `판정 모델 ${j.judgeModel} · run-${rj.run} 판정 ${rj.passes.length}회${agree}`), ...passes)
+        : el("p", { class: "empty" }, j ? `run-${state.run} 판정 없음` : c.judgeError ? "판정 없음: 판정자 응답이 스키마에 맞지 않았습니다 (judge.error.json 참고)." : "판정 없음"),
     );
   }
 
   function column(c, arm) {
-    const j = c.judgement;
-    const per = j && j.perArm[arm.key];
+    const rj = runJudgement(c);
     const run = arm.runs.find((r) => r.k === state.run);
-    const rank = j ? j.ranking.indexOf(arm.key) + 1 : 0;
+    const rank = meanRank(rj, arm.key);
     const head = el("div", { class: "col-head" },
       el("span", { class: "arm" }, arm.key),
-      rank > 0 ? el("span", { class: rank === 1 ? "rank first" : "rank" }, `${rank}위 / ${j.ranking.length}`)
+      rank !== null ? el("span", { class: rank === 1 ? "rank first" : "rank" }, `평균 ${fmt(rank)}위 / ${rj.passes[0].ranking.length}`)
         : el("span", { class: "rank" }, "판정 없음"));
     const parts = [head];
-    if (per) {
+    const pers = rj ? rj.passes.map((p) => [p, p.perArm[arm.key]]).filter(([, per]) => per) : [];
+    for (const [i, [p, per]] of pers.entries()) {
       const passed = per.expectations.filter((e) => e.pass).length;
       const avg = per.rubric.reduce((s, r) => s + r.score, 0) / (per.rubric.length || 1);
-      parts.push(el("div", { class: "scores" }, `기대 ${passed}/${per.expectations.length} 통과 · rubric 평균 ${avg.toFixed(2)}`));
-      parts.push(el("p", {}, per.summary));
-      parts.push(el("h3", {}, "rubric"), el("ul", { class: "items" }, per.rubric.map((r) =>
-        el("li", {}, el("strong", {}, `${r.score}/5 `), r.criterion, el("span", { class: "sub" }, r.reason)))));
-      parts.push(el("h3", {}, "기대 사항"), el("ul", { class: "items" }, per.expectations.map((e) =>
-        el("li", {}, mark(e.pass), e.text, el("span", { class: "sub" }, e.evidence)))));
-    } else {
-      parts.push(el("p", { class: "empty" }, "이 arm에 대한 판정이 없습니다."));
+      parts.push(el("details", i === 0 ? { open: "" } : {},
+        el("summary", {}, `판정 ${i + 1} (${ORDER_NAMES[p.order] ?? p.order}): ${p.ranking.indexOf(arm.key) + 1}위 · 기대 ${passed}/${per.expectations.length} 통과 · rubric 평균 ${avg.toFixed(2)}`),
+        el("p", {}, per.summary),
+        el("h3", {}, "rubric"), el("ul", { class: "items" }, per.rubric.map((r) =>
+          el("li", {}, el("strong", {}, `${r.score}/5 `), r.criterion, el("span", { class: "sub" }, r.reason)))),
+        el("h3", {}, "기대 사항"), el("ul", { class: "items" }, per.expectations.map((e) =>
+          el("li", {}, mark(e.pass), e.text, el("span", { class: "sub" }, e.evidence))))));
     }
+    if (!pers.length) parts.push(el("p", { class: "empty" }, "이 arm과 run에 대한 판정이 없습니다."));
     if (!run) {
       parts.push(el("p", { class: "empty" }, `run-${state.run} 결과가 없습니다.`));
       return el("div", { class: "col" }, parts);
     }
     const m = run.meta;
     parts.push(el("h3", {}, "실행"), el("div", { class: "sub" }, m
-      ? `${fmt(m.secs, 1)}초 · 종료 코드 ${m.rc ?? "없음"}${m.timedOut ? " · 시간 초과" : ""}${m.usage ? ` · 출력 토큰 ${m.usage.outputTokens}` : ""}${m.costUsd !== null ? ` · $${fmt(m.costUsd)}` : ""}`
+      ? `${fmt(m.secs, 1)}초 · 종료 코드 ${m.rc ?? "없음"}${m.timedOut ? " · 시간 초과" : ""}${m.usage ? ` · 출력 토큰 ${m.usage.outputTokens}` : ""}${m.costUsd !== null ? ` · $${fmt(m.costUsd)}` : ""}${m.isolated ? " · 격리 실행" : ""}`
       : "실행 실패 (meta.json 없음)"));
+    if (m && m.reads) {
+      const kinds = { "other-run": "다른 실행의 작업공간", history: "git 이력 조회", results: "결과 디렉터리", "eval-material": "채점 자료" };
+      parts.push(el("details", {},
+        el("summary", {}, `읽은 경로 ${m.reads.files.length}개 · 스킬 참고 파일 ${m.reads.skillFiles.length}개 (SKILL.md 제외) · 오염 신호 ${m.reads.signals.length}개`),
+        m.reads.signals.length
+          ? el("ul", { class: "items" }, m.reads.signals.map((x) => el("li", {}, el("strong", {}, `${kinds[x.kind] ?? x.kind} `), el("code", {}, x.detail))))
+          : el("p", { class: "empty" }, "오염 신호 없음"),
+        el("pre", {}, m.reads.files.join("\n") || "(없음)")));
+    }
     parts.push(el("h3", {}, "기계 검사"), run.grading.checks.length
       ? el("ul", { class: "items" }, run.grading.checks.map((ch) =>
           el("li", {}, mark(ch.pass), el("code", {}, ch.id), ` (${ch.type})`, el("span", { class: "sub" }, ch.detail))))
@@ -211,10 +235,8 @@ details > summary { cursor: pointer; color: var(--muted); font-size: 13px; margi
     syncControls();
     renderCaseInfo();
     const c = currentCase();
-    const order = c.judgement ? [...c.arms].sort((a, b) => {
-      const ra = c.judgement.ranking.indexOf(a.key), rb = c.judgement.ranking.indexOf(b.key);
-      return (ra < 0 ? 1e9 : ra) - (rb < 0 ? 1e9 : rb);
-    }) : c.arms;
+    const rj = runJudgement(c);
+    const order = rj ? [...c.arms].sort((a, b) => (meanRank(rj, a.key) ?? 1e9) - (meanRank(rj, b.key) ?? 1e9)) : c.arms;
     $("columns").replaceChildren(...order.map((arm) => column(c, arm)));
   }
 
