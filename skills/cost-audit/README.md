@@ -21,10 +21,26 @@ python3 skills/cost-audit/analyze.py --days 7 --format markdown
 --folder TEXT             folder에 TEXT가 포함된 프로젝트만 조회합니다.
 --session VALUE           정확한 JSONL 경로나 세션 ID 앞글자로 좁힙니다.
 --baseline                탐지기 없이 기준선만 계산합니다.
+--doc-reads               에이전트용 문서의 관측된 읽기만 보고합니다.
+--doc-root DIR            문서 후보를 찾을 저장소 루트입니다. 반복할 수 있습니다.
 --ctx-threshold TOKENS    context_bloat 임계값입니다. 기본값은 400,000입니다.
 ```
 
 상대 `--out` 경로는 레포 루트를 기준으로 해석합니다. 디렉터리 없는 파일명은 `var/audit/` 아래에 저장합니다. 예를 들어 `--out weekly.md`는 `var/audit/weekly.md`를 만들고, `--out var/audit/team.json`은 그 경로를 그대로 사용합니다.
+
+## 에이전트용 문서 읽기
+
+```bash
+python3 skills/cost-audit/analyze.py --doc-reads --doc-root . --days 7 --format markdown
+```
+
+`--doc-reads`는 비용 보고와 별도로 실행하며 `--days`, `--source`, `--folder`, `--session`, `--format`, `--out`을 사용합니다. 단가 파일은 필요 없습니다. 후보는 지정한 루트에 현재 존재하는 `AGENTS.md`, `CLAUDE.md`, `GLOSSARY.md`, `docs/agents/**/*.md`, `docs/adr/**/*.md`, `skills/*/*.md`(각 스킬의 `SKILL.md` 포함), `plugin/rules/*.md`입니다. 루트를 생략하면 분석기가 있는 저장소를 사용합니다. 보고의 루트 번호는 중복 경로를 제거한 입력 순서이며, 문서 경로는 해당 루트에 상대적입니다.
+
+Claude의 `Read`와 `Bash`, Codex의 셸 함수 호출을 읽습니다. 셸에서는 `cat`, `sed`, `head`, `tail`, `less`, `bat`, `nl`, `rg`, `grep`의 명시적 파일 인자, 입력 리디렉션, `git show <ref>:<path>`를 인식합니다. Claude의 `Grep`·`Glob`과 `rg --files`는 집계에서 제외합니다. 상대 경로는 호출의 작업 디렉터리나 세션 디렉터리에서 풀고, 연속 명령의 단순한 `cd`도 반영합니다. `--folder`는 기존 보고처럼 로그에 기록된 프로젝트 경로에 적용합니다.
+
+같은 Git 공용 디렉터리의 워크트리와 `remote.origin.url` 문자열이 같은 로컬 체크아웃은 저장소 상대 경로로 합칩니다. 삭제된 체크아웃, 다르게 표기한 원격 URL, 루트 밖의 심볼릭 링크 경로는 매핑되지 않을 수 있습니다. 후보에 없는 경로는 출력에서 제외합니다.
+
+문서마다 읽기 횟수, 읽은 transcript 수, main·subagent의 읽기 횟수를 표시합니다. 한 셸 호출에서 문서를 두 명령에 명시하면 두 번으로 셉니다. 집계는 호출에 나타난 읽기 시도를 근거로 하므로 실행 성공이나 반환 내용까지 확인하지 않습니다. 셸을 실행하지 않고 해석하므로 변수·와일드카드 확장, 복합 제어 흐름, 디렉터리 검색 안에서 열린 개별 파일은 집계하지 못할 수 있습니다. heredoc(`<<`, `<<<`)이 들어 있는 셸 호출은 전체를 집계하지 않으므로, 같은 호출 안의 앞선 읽기도 빠집니다. 보고는 명령 원문, 세션 식별자, 필터 입력값, 절대 경로를 담지 않습니다. `AGENTS.md`, `CLAUDE.md`, 플러그인 규칙은 시스템 프롬프트로 로드될 수 있으므로 관측 0회만으로 미사용을 판단할 수 없습니다.
 
 ## 탐지기
 
