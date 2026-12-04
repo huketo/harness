@@ -468,7 +468,7 @@ export function aggregate(
 	const flagged = reads.filter((r) => r.signals.length).length;
 	const judges = judgeModels.join(", ");
 	const limitations = [
-		`표본: case ${cases.length}개, arm당 case마다 run ${meta.runs}회이며, run 번호마다 각 arm의 같은 번호 run을 한 packet으로 묶어 판정했습니다. 통계 검정은 하지 않았으므로, 결론 보류로 표시되지 않은 차이도 우연일 수 있습니다.`,
+		`표본: case ${cases.length}개, arm당 case마다 run ${meta.runs}회이며, ${judgePasses.length ? "run 번호마다 각 arm의 같은 번호 run을 한 packet으로 묶어 판정했습니다" : "판정은 하지 않았습니다"}. 통계 검정은 하지 않았으므로, 결론 보류로 표시되지 않은 차이도 우연일 수 있습니다.`,
 		!judgePasses.length
 			? "판정자: 판정한 packet이 없습니다. 판정 기반 수치와 비교 결론은 비어 있습니다."
 			: judgePasses.includes(1)
