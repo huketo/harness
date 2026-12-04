@@ -124,6 +124,13 @@ describe("skill materialization", () => {
 				}),
 			/demo requires local:skills\/helper, but the arm already has up:skills\/helper as "helper"/,
 		);
+		const both = materializeArm({ skills: [{ source: "local", path: "skills/demo" }, { source: "local", path: "skills/helper/" }] }, join(tmp(), "stage"), {
+			repoRoot: repo,
+			outRoot: tmp(),
+			sources: {},
+			localSha: sha,
+		});
+		assert.deepEqual(both.map((m) => m.meta.requiredBy), [undefined, undefined, "helper"]);
 	});
 
 	test("sha256 hashes sorted path + NUL + bytes + NUL", () => {

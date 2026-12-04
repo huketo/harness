@@ -169,8 +169,9 @@ export function checkSkillLinks(repo: string): Problem[] {
 		const linked = new Set<string>();
 		for (const path of markdownFiles(repo, join("skills", entry.name))) {
 			for (const { target, line } of relativeLinks(readFileSync(join(repo, path), "utf8"))) {
-				const inSkills = relative(root, resolve(repo, dirname(path), decodeTarget(target))).split("\\").join("/");
-				if (inSkills === ".." || inSkills.startsWith("../") || leavesSkills(path, target)) {
+				const decoded = decodeTarget(target);
+				const inSkills = relative(root, resolve(repo, dirname(path), decoded)).split("\\").join("/");
+				if (inSkills === ".." || inSkills.startsWith("../") || leavesSkills(path, decoded)) {
 					problems.push({ path, line, message: `The link ${target} leaves skills/, so it breaks wherever the skills are installed without this repository. Write the repository path as code (\`docs/agents/hitl.md\`) instead of a link, or move what the skill needs into its own directory.` });
 					continue;
 				}

@@ -21,7 +21,7 @@ export function requiresLine(skillMd: string): { line: number; names: string[] }
 	let indent: string | null = null;
 	for (let i = start + 1; i < end; i++) {
 		const line = lines[i] ?? "";
-		if (line.trim() === "") continue;
+		if (line.trim() === "" || line.trim().startsWith("#")) continue;
 		const lead = /^\s*/.exec(line)?.[0] ?? "";
 		if (lead === "") break;
 		indent ??= lead;
