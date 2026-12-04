@@ -11,10 +11,11 @@
 
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, renameSync, rmSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { Arm, GitSource, MaterializedInstruction, MaterializedSkill, SkillRef } from "../schema.ts";
+import { skillRequires } from "../../../skill-requires.ts";
 import { copyTree, listFiles, skillExclude, treeSha256 } from "./files.ts";
 
 const SAFE_GIT = ["-c", "core.hooksPath=/dev/null", "-c", "core.autocrlf=false", "-c", "advice.detachedHead=false"];
@@ -147,12 +148,25 @@ export interface MaterializeContext {
 	localSha?: string;
 }
 
-/** Materializes every skill of an arm under `stageDir/<name>/`. */
+/**
+ * Materializes every skill of an arm under `stageDir/<name>/`, then every skill they require (`metadata.requires`,
+ * transitively) from the same source and commit, so a listed skill's links to those skills open during the run.
+ */
 export function materializeArm(arm: Arm, stageDir: string, ctx: MaterializeContext): Materialized[] {
 	rmSync(stageDir, { recursive: true, force: true });
 	const out: Materialized[] = [];
-	for (const ref of arm.skills) {
+	const queue: { ref: SkillRef; requiredBy?: string }[] = arm.skills.map((ref) => ({ ref }));
+	for (let next = queue.shift(); next; next = queue.shift()) {
+		const { ref, requiredBy } = next;
 		const name = skillName(ref);
+		const staged = out.find((m) => m.meta.name === name);
+		if (staged) {
+			if (requiredBy === undefined) throw new Error(`arm lists two skills named "${name}"`);
+			const same = (a: string, b: string) => a.split("/").filter(Boolean).join("/") === b.split("/").filter(Boolean).join("/");
+			if (staged.meta.source !== ref.source || !same(staged.meta.path, ref.path))
+				throw new Error(`${requiredBy} requires ${ref.source}:${ref.path}, but the arm already has ${staged.meta.source}:${staged.meta.path} as "${name}"`);
+			continue;
+		}
 		const dir = join(stageDir, name);
 		let commit: string;
 		if (ref.source === "local") {
@@ -168,7 +182,14 @@ export function materializeArm(arm: Arm, stageDir: string, ctx: MaterializeConte
 		const links = listFiles(dir).filter((rel) => lstatSync(join(dir, rel)).isSymbolicLink());
 		if (links.length) throw new Error(`skill ${ref.source}:${ref.path} contains symlinks: ${links.join(", ")}`);
 		if (!existsSync(join(dir, "SKILL.md"))) throw new Error(`skill ${ref.source}:${ref.path} has no SKILL.md`);
-		out.push({ meta: { name, source: ref.source, commit, path: ref.path, sha256: treeSha256(dir) }, dir });
+		const meta: MaterializedSkill = { name, source: ref.source, commit, path: ref.path, sha256: treeSha256(dir) };
+		if (requiredBy !== undefined) meta.requiredBy = requiredBy;
+		out.push({ meta, dir });
+		const parent = ref.path.split("/").filter(Boolean).slice(0, -1).join("/");
+		for (const dep of skillRequires(readFileSync(join(dir, "SKILL.md"), "utf8"))) {
+			const path = parent ? `${parent}/${dep}` : dep;
+			queue.push({ ref: { ...ref, path }, requiredBy: name });
+		}
 	}
 	return out;
 }

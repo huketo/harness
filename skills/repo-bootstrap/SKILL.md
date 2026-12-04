@@ -2,6 +2,8 @@
 name: repo-bootstrap
 description: 새 저장소에는 기본 스택의 타입·린트·경계 규칙·테스트·CI와 단일 check 명령을 설치하고, 기존 저장소에는 기존 명령을 묶은 check 명령과 그 명령을 실행하는 CI, 기존 위반을 고정한 린트 기준선을 둔다.
 disable-model-invocation: true
+metadata:
+  requires: "repo-init verify-init"
 ---
 
 # Repo bootstrap

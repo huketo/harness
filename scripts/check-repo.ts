@@ -5,6 +5,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { validateEvals } from "./skill-eval/lib/evals.ts";
+import { requiresLine } from "./skill-requires.ts";
 
 export interface Problem {
 	path: string;
@@ -91,8 +92,10 @@ export function relativeLinks(text: string): { target: string; line: number }[] 
 			return;
 		}
 		const line = raw.replace(/(`+).*?\1/g, "");
-		for (const match of line.matchAll(/\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g)) {
-			const target = (match[1] ?? "").split("#")[0] ?? "";
+		const inline = [...line.matchAll(/\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g)].map((match) => match[1]);
+		const definition = /^ {0,3}\[[^\]]+\]:\s*<?([^\s>]+)>?/.exec(line)?.[1];
+		for (const href of definition === undefined ? inline : [...inline, definition]) {
+			const target = (href ?? "").split("#")[0] ?? "";
 			if (target === "" || /^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith("/") || target.includes("{{")) continue;
 			found.push({ target, line: index + 1 });
 		}
@@ -150,6 +153,62 @@ export function checkEvals(repo: string): Problem[] {
 	return problems;
 }
 
+/**
+ * The shared skills install as a set that a downstream installer may cut to a subset, without this repository. So a
+ * skill's files link only inside `skills/`, and every other skill they link to is listed in `metadata.requires`, which
+ * the installer and the skill-eval runner read to bring that skill along. The list matches the links exactly.
+ */
+export function checkSkillLinks(repo: string): Problem[] {
+	const problems: Problem[] = [];
+	const root = join(repo, "skills");
+	if (!existsSync(root)) return problems;
+	for (const entry of readdirSync(root, { withFileTypes: true })) {
+		const skillMd = join("skills", entry.name, "SKILL.md");
+		if (!entry.isDirectory() || !existsSync(join(repo, skillMd))) continue;
+		const declared = requiresLine(readFileSync(join(repo, skillMd), "utf8"));
+		const linked = new Set<string>();
+		for (const path of markdownFiles(repo, join("skills", entry.name))) {
+			for (const { target, line } of relativeLinks(readFileSync(join(repo, path), "utf8"))) {
+				const decoded = decodeTarget(target);
+				const inSkills = relative(root, resolve(repo, dirname(path), decoded)).split("\\").join("/");
+				if (inSkills === ".." || inSkills.startsWith("../") || leavesSkills(path, decoded)) {
+					problems.push({ path, line, message: `The link ${target} leaves skills/, so it breaks wherever the skills are installed without this repository. Write the repository path as code (\`docs/agents/hitl.md\`) instead of a link, or move what the skill needs into its own directory.` });
+					continue;
+				}
+				const skill = inSkills.split("/")[0] ?? "";
+				if (skill === entry.name || !existsSync(join(root, skill, "SKILL.md"))) continue;
+				if (!linked.has(skill) && !declared?.names.includes(skill)) {
+					problems.push({ path, line, message: `The link opens the \`${skill}\` skill, which \`metadata.requires\` in ${skillMd} does not list. Add \`${skill}\` there so an installer that picks this skill installs it too.` });
+				}
+				linked.add(skill);
+			}
+		}
+		for (const name of declared?.names ?? []) {
+			if (!linked.has(name)) problems.push({ path: skillMd, line: declared?.line ?? 1, message: `\`metadata.requires\` lists \`${name}\`, but no file of this skill links to it. Remove \`${name}\`.` });
+		}
+	}
+	return problems;
+}
+
+/** Whether the link passes above `skills/` on its way, as `../../../skills/x` does: an install names that directory differently. */
+function leavesSkills(path: string, target: string): boolean {
+	let depth = path.split("/").length - 2;
+	for (const segment of target.split("/")) {
+		if (segment === "..") depth--;
+		else if (segment !== "." && segment !== "") depth++;
+		if (depth < 0) return true;
+	}
+	return false;
+}
+
+function decodeTarget(target: string): string {
+	try {
+		return decodeURIComponent(target);
+	} catch {
+		return target;
+	}
+}
+
 export function checkRepo(repo: string): Problem[] {
 	const problems: Problem[] = [];
 	// Shared skills this checkout installs, and the project-local skills agents read while working here.
@@ -163,17 +222,14 @@ export function checkRepo(repo: string): Problem[] {
 	}
 
 	problems.push(...checkEvals(repo));
+	problems.push(...checkSkillLinks(repo));
 
 	const roots = readdirSync(repo, { withFileTypes: true });
 	const files = roots.filter((entry) => entry.isFile() && entry.name.endsWith(".md")).map((entry) => entry.name);
 	for (const dir of ["docs", "skills", "plugin", "scripts", "codex", "t3", ".agents"]) if (existsSync(join(repo, dir))) markdownFiles(repo, dir, files);
 	for (const path of files) {
 		for (const { target, line } of relativeLinks(readFileSync(join(repo, path), "utf8"))) {
-			let decoded = target;
-			try {
-				decoded = decodeURIComponent(target);
-			} catch {}
-			if (!existsSync(resolve(repo, dirname(path), decoded))) {
+			if (!existsSync(resolve(repo, dirname(path), decodeTarget(target)))) {
 				problems.push({ path, line, message: `The link target ${target} does not exist. Point the link at the file's current path or remove it.` });
 			}
 		}
@@ -189,5 +245,5 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
 		console.error(`check-repo: ${problems.length} problem${problems.length === 1 ? "" : "s"}`);
 		process.exit(1);
 	}
-	console.log("check-repo: skill frontmatter, skill cases, and relative links are consistent");
+	console.log("check-repo: skill frontmatter, skill cases, skill dependencies, and relative links are consistent");
 }

@@ -296,7 +296,9 @@ async function execute(opts: CliOptions, deps: Deps, managedDirs: readonly strin
 			if (skills.length || armInstructions.length) {
 				const text = systemAppendText({
 					instructions: armInstructions.map((i) => ({ path: i.meta.path, text: i.text })),
-					skills: skills.map((s) => ({ name: s.meta.name, skillMd: readFileSync(join(s.dir, "SKILL.md"), "utf8") })),
+					skills: skills
+						.filter((s) => s.meta.requiredBy === undefined)
+						.map((s) => ({ name: s.meta.name, skillMd: readFileSync(join(s.dir, "SKILL.md"), "utf8") })),
 				});
 				writeFileSync(sysFile, text);
 				writeFileSync(join(outRun, "system-append.md"), text);
@@ -323,6 +325,7 @@ async function execute(opts: CliOptions, deps: Deps, managedDirs: readonly strin
 				own: [sysFile, join(tmpIter, ".materialized", p.arm)],
 				resultsRoots: [outRoot],
 				home,
+				required: skills.filter((s) => s.meta.requiredBy !== undefined).map((s) => s.meta.name),
 			});
 			writeFileSync(join(outRun, "final.md"), summary.final ?? "");
 			const captured = join(outRun, "workspace");

@@ -685,10 +685,10 @@ export function renderMarkdown(b: Benchmark, judgeModel: string, judgePasses: nu
 	lines.push(
 		"## 실행이 읽은 파일",
 		"",
-		"transcript의 도구 호출에서 모았습니다: `Read`가 연 파일, `Glob`·`Grep`의 경로, `Bash`의 읽기 명령(cat, sed, head, tail, grep, rg 등)이 받은 파일과 `<` 입력입니다. SKILL.md 본문은 실행이 읽지 않아도 system prompt에 이미 들어 있으므로, 스킬 참고 파일 열은 `.skills/<이름>/` 아래에서 SKILL.md가 아닌 경로만 보여 줍니다. 오염 신호는 다른 실행의 작업공간, git 이력 조회, 결과 디렉터리, 채점 자료(evals/·METHOD.md)를 읽은 흔적이며, 확정된 사실이 아니라 해당 run의 transcript.jsonl에서 확인할 단서입니다. 미기록은 meta.json이 없거나 읽은 파일을 기록하기 전에 실행한 run입니다.",
+		"transcript의 도구 호출에서 모았습니다: `Read`가 연 파일, `Glob`·`Grep`의 경로, `Bash`의 읽기 명령(cat, sed, head, tail, grep, rg 등)이 받은 파일과 `<` 입력입니다. arm이 나열한 스킬의 SKILL.md 본문은 실행이 읽지 않아도 system prompt에 이미 들어 있으므로, 스킬 참고 파일 열은 `.skills/<이름>/` 아래에서 그 SKILL.md가 아닌 경로만 보여 줍니다. 나열한 스킬이 `metadata.requires`로 함께 가져온 스킬은 SKILL.md도 셉니다. 오염 신호는 다른 실행의 작업공간, git 이력 조회, 결과 디렉터리, 채점 자료(evals/·METHOD.md)를 읽은 흔적이며, 확정된 사실이 아니라 해당 run의 transcript.jsonl에서 확인할 단서입니다. 미기록은 meta.json이 없거나 읽은 파일을 기록하기 전에 실행한 run입니다.",
 		"",
 		...table(
-			["case", "arm", "run", "읽은 경로 수", "스킬 참고 파일(SKILL.md 제외)", "오염 신호"],
+			["case", "arm", "run", "읽은 경로 수", "스킬 참고 파일(나열한 스킬의 SKILL.md 제외)", "오염 신호"],
 			b.reads.map((r) =>
 				r.recorded
 					? [

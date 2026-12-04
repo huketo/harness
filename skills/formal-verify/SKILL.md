@@ -1,6 +1,8 @@
 ---
 name: formal-verify
 description: 상태 기계·동시성·재시도·파서·안전 불변식처럼 예시 테스트가 닿지 않는 속성을 TLA+·Kani·proptest·fast-check·Hypothesis로 정형 검증하고 재실행 가능한 검사나 프로젝트 스킬로 남기거나, 코드 변경 뒤 기존 정형 검증의 드리프트를 점검·동기화할 때 쓴다. 일반 단위 테스트(tdd)·반복 실수 방지(correct)·모듈 설계(codebase-design)·코드 리뷰(review-loop)는 제외한다.
+metadata:
+  requires: "harness-flow"
 ---
 
 # Formal verify

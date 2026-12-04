@@ -2,6 +2,8 @@
 name: image-to-code
 description: "Implement web interfaces from supplied, selected, or generated reference images. Use when turning a screenshot, mockup, or imagegen handoff into website or frontend code. Not for native-mobile implementation, image generation alone, or general UI work without a reference image."
 license: MIT
+metadata:
+  requires: "awesome-interface imagegen"
 ---
 
 # Image to code

@@ -50,7 +50,7 @@ description: 스킬을 새로 만들거나 기존 스킬의 본문·절차·설�
 
 ## 3. 사례를 쓰고 스킬 없이 실행한다
 
-사례는 `evals/evals.json`에 쓴다. 형식은 [`lib/evals.ts`](../../scripts/skill-eval/lib/evals.ts)가 소유한다.
+사례는 `evals/evals.json`에 쓴다. 형식은 `scripts/skill-eval/lib/evals.ts`가 소유한다.
 
 - 근거마다 사례 하나를 쓰고, 스킬이 필요 없는 일상 요청 하나를 더한다. 일상 사례는 스킬이 작은 일에 과정을 더하지 않는지를 본다.
 - `prompt`는 사람이 입력할 문장 그대로 쓴다. 기대하는 답과 스킬 이름을 넣지 않는다.
@@ -107,7 +107,7 @@ node scripts/skill-eval/grade.ts --iteration-dir <실행이 출력한 디렉터�
 - 실패했던 기대가 여전히 실패하면, 그 실패를 설명하는 가장 작은 지시를 고치고 그 사례만 다시 실행한다. 실행하지 않은 수정은 "미실행"으로 적는다.
 - 일상 사례에서 턴 수나 시간이 늘었으면 진입 조건을 좁힌다.
 
-이웃 스킬과 설명이 겹치면 선택 시험을 한다. [`scripts/skill-eval/routing/`](../../scripts/skill-eval/routing/)의 사례 파일에 이 스킬로 와야 할 요청과, 이웃 스킬로 가야 할 요청을 적는다. 설명은 커밋에서 읽으므로, 고친 설명을 커밋한 뒤 `node scripts/skill-eval/route.ts --cases <파일>`을 실행한다.
+이웃 스킬과 설명이 겹치면 선택 시험을 한다. `scripts/skill-eval/routing/`의 사례 파일에 이 스킬로 와야 할 요청과, 이웃 스킬로 가야 할 요청을 적는다. 설명은 커밋에서 읽으므로, 고친 설명을 커밋한 뒤 `node scripts/skill-eval/route.ts --cases <파일>`을 실행한다.
 
 완료 기준: 3절에서 실패한 기대가 모두 통과하고, 일상 사례가 스킬 없는 실행보다 나빠지지 않았다. 통과하지 못한 기대는 이유와 함께 남긴다.
 

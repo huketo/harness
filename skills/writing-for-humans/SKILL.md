@@ -1,6 +1,8 @@
 ---
 name: writing-for-humans
 description: 사람이 읽는 문서를 작성·검토한다. 조사·검증 보고서, 장애 보고(postmortem), 설계 문서, 안내서·runbook, 1페이지 결재 요청, 회의록, 기술 블로그 포스트를 Markdown 원본으로 쓰고 HTML·Word로 패키징하거나, 기존 문서의 용어·문장·참조·모바일 가독성을 고칠 때 사용한다. 그림은 diagram-design이 맡는다.
+metadata:
+  requires: "diagram-design"
 ---
 
 # 사람이 읽는 문서

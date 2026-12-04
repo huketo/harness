@@ -155,6 +155,11 @@ export interface MaterializedSkill {
 	path: string;
 	/** SHA-256 over the copied files (sorted relative POSIX path + NUL + bytes + NUL). */
 	sha256: string;
+	/**
+	 * The skill whose `metadata.requires` brought this one in. Its files are readable under `.skills/` but its
+	 * SKILL.md is not in the system prompt. Absent for a skill the arm lists.
+	 */
+	requiredBy?: string;
 }
 
 /** One always-loaded instruction file as it was added to the system prompt. */
@@ -191,7 +196,7 @@ export interface RunReads {
 	 * inside the workspace, absolute paths outside it.
 	 */
 	files: string[];
-	/** Paths under `.skills/` other than a skill's `SKILL.md`, whose text is already in the system prompt. */
+	/** Paths under `.skills/` other than a listed skill's `SKILL.md`, whose text is already in the system prompt. */
 	skillFiles: string[];
 	signals: ReadSignal[];
 }

@@ -1,6 +1,8 @@
 ---
 name: t3-show
 description: T3 Code 스레드에서 이해를 돕는 인터랙티브 시각화를 html_render로 띄울 때 사용. 코드베이스·아키텍처 설명, 알고리즘 단계 실행, 가정을 조절하는 시뮬레이션(GTM 지표 등), 데이터 탐색·분석이 대상. 다른 곳에 올릴 이미지 파일과 브라우저 탭 작업은 제외. t3-code MCP 도구 필요.
+metadata:
+  requires: "diagram-design"
 ---
 
 # T3 Show
