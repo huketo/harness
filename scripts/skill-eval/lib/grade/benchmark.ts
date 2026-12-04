@@ -464,11 +464,12 @@ export function aggregate(
 	const judgePasses = [...new Set(cases.map((c) => c.judgement?.passes).filter((p): p is number => p !== undefined))].sort(
 		(a, b) => a - b,
 	);
+	const judgedPackets = cases.reduce((n, c) => n + (c.judgement?.runs.length ?? 0), 0);
 	const unjudged = perCase.filter((c) => !c.judged).length;
 	const flagged = reads.filter((r) => r.signals.length).length;
 	const judges = judgeModels.join(", ");
 	const limitations = [
-		`표본: case ${cases.length}개, arm당 case마다 run ${meta.runs}회이며, ${judgePasses.length ? "run 번호마다 각 arm의 같은 번호 run을 한 packet으로 묶어 판정했습니다" : "판정은 하지 않았습니다"}. 통계 검정은 하지 않았으므로, 결론 보류로 표시되지 않은 차이도 우연일 수 있습니다.`,
+		`표본: case ${cases.length}개, arm당 case마다 run ${meta.runs}회이며, ${judgedPackets ? `판정한 packet ${judgedPackets}개는 각각 한 case에서 arm마다 같은 번호의 run 하나를 묶은 것입니다` : "판정은 하지 않았습니다"}. 통계 검정은 하지 않았으므로, 결론 보류로 표시되지 않은 차이도 우연일 수 있습니다.`,
 		!judgePasses.length
 			? "판정자: 판정한 packet이 없습니다. 판정 기반 수치와 비교 결론은 비어 있습니다."
 			: judgePasses.includes(1)

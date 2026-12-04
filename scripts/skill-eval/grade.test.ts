@@ -687,10 +687,12 @@ describe("reuse and --force", () => {
 		const md = readFileSync(join(iterDir, "benchmark.md"), "utf8");
 		assert.ok(md.includes("- 판정자: 판정한 packet이 없습니다."), md);
 		assert.ok(!md.includes("packet마다 두 번 판정했습니다"), md);
-		assert.ok(!md.includes("한 packet으로 묶어 판정했습니다"), md);
+		assert.ok(md.includes("판정은 하지 않았습니다"), md);
 		await gradeIteration(options({ judgePasses: 1 }));
 		const once = await gradeIteration(options({ judge: false }));
 		assert.match(judgeLine(once.benchmark)[0], /packet을 한 번만 판정했으므로/);
+		const judgedCases = once.benchmark.perCase.filter((c) => c.judged).length;
+		assert.ok(once.benchmark.limitations[0].includes(`판정한 packet ${judgedCases}개는`), once.benchmark.limitations[0]);
 	});
 });
 
