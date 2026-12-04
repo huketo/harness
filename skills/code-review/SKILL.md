@@ -62,6 +62,7 @@ Each smell reads *what it is* → *how to fix*; match it against the diff:
 
 The Standards axis also carries the **comment baseline**, under the same two rules. Every comment and suppression the diff adds or edits must fall in one of these kinds; anything else is a finding:
 
+- an invariant the code cannot express, such as an ordering guarantee another process relies on;
 - a license or legal header;
 - behavior forced by an external dependency, platform, vendor, or protocol the repo cannot change;
 - a doc comment that defines a public API contract;

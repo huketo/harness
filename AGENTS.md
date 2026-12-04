@@ -47,7 +47,7 @@ A rule that a check can enforce lives in the check, not in prose. This table pai
 | A relative Markdown link points at a file that exists. | `scripts/check-repo.ts` (`mise run rules`) |
 | The tracked plugin files match their sources. | `node plugin/build.mjs --host claude --check` (`mise run check`) |
 | `harness-mode` and the merge guard read the full-send allowlist the same way. | `plugin/hooks/allowlist.property.test.mjs` |
-| A code comment or suppression states only what code cannot: an invariant, an external constraint, or a public API contract ([`plugin/rules/common.md`](plugin/rules/common.md)). | `judgment` (the `code-review` skill's comment baseline) |
+| Code comments follow the code rule in [`plugin/rules/common.md`](plugin/rules/common.md). | `judgment` (the `code-review` skill's comment baseline) |
 | `README.md` and `README.ko.md` carry the same claims. | `judgment` ([`docs/agents/writing.md`](docs/agents/writing.md)) |
 | Tracked files hold no private or sensitive material. | `judgment` ([`docs/agents/writing.md`](docs/agents/writing.md)) |
 
