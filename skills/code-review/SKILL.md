@@ -78,6 +78,8 @@ Each finding names the fix, not a shorter comment:
 
 ### 4. Spawn both sub-agents in parallel
 
+When the whole scope is a few changed lines with no new logic (a typo, a message string, a constant), skip the sub-agents: read it against both axes yourself and answer in a few sentences, without the two-heading report.
+
 Dispatch both reviewers in one batch using the harness's available review/subagent capability. Give each the same captured changes and its own brief; skip builds, formatters, linters and tests in these read-only reviews. If subagents are unavailable, run the axes directly and disclose the lack of independent contexts.
 
 **Standards sub-agent prompt** — include:

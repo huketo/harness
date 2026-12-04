@@ -5,6 +5,8 @@ description: Write or edit AGENTS.md, CLAUDE.md, system-prompt instructions, and
 
 Reference for writing any document an agent consumes — a skill, an `AGENTS.md` / `CLAUDE.md`, a doc reached by a pointer. The packaging differs; the writing does not: the same levers make each one predictable — the agent taking the same _process_ every run, not producing the same output.
 
+Apply these levers to the part you were asked to change. A narrow edit (one command, one line) is that edit and a report of it; leave the rest of the document as it is unless the person asked for a review.
+
 When the document you're writing is a skill, read [`SKILL-MECHANICS.md`](SKILL-MECHANICS.md) for frontmatter, invocation choice, and router skills.
 
 ## Context pointers

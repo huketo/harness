@@ -589,7 +589,8 @@
       "installed_snapshot_sha256": "f930f131777d21df5c9c1caa18c9f890b2f6513cf5c33b801f223c65003de5bd",
       "local_changes": [
         "2026-11-04: Port the standards-file search sentence from upstream 3da8c01 (not its foreground-subagent or setup sentences); fetch issues through docs/agents/issue-tracker.md when it exists.",
-        "2026-12-04: Add the comment baseline to the Standards axis (comment and suppression kinds that may stay, and the fix each finding names), adapted from pstack's comment-sicko agent; the persona and its delete-when-unsure default are not adopted."
+        "2026-12-04: Add the comment baseline to the Standards axis (comment and suppression kinds that may stay, and the fix each finding names), adapted from pstack's comment-sicko agent; the persona and its delete-when-unsure default are not adopted.",
+        "2026-12-04: Review a scope of a few changed lines with no new logic directly, without sub-agents or the two-heading report."
       ],
       "upstreams": [
         {
@@ -762,7 +763,8 @@
       ],
       "local_changes": [
         "2026-09-28: Add corrections-become-constraints and evaluating-a-change sections re-authored from lauren-poteto-rules principles 5 and 7; preserve the notice in LICENSE.lauren-poteto-rules.",
-        "2026-11-18: Point the corrections ladder at the correct skill, which runs it as a procedure."
+        "2026-11-18: Point the corrections ladder at the correct skill, which runs it as a procedure.",
+        "2026-12-04: Scope the levers to the requested part; a narrow edit is that edit and its report."
       ]
     },
     "wait-what": {
@@ -1323,7 +1325,8 @@
       "local_changes": [
         "Merge sol-loop into the harness review policy formerly in herdr-orchestrate: the tier classifier, escalation script, and criteria move to review-loop and set the budget (none 0, logic 3, security 5) instead of a fixed rule; herdr-orchestrate and t3-orchestrate share them.",
         "Default reviewer is Codex Sol; inside T3 it and other providers run through delegate_task in a worktree with a tree-unchanged.mjs snapshot check (never a background shell process), hstack:reviewer serves a Claude thread, and codex/review.ts resolves Sol at run time outside T3.",
-        "Keep sol-loop's brief, VERDICT reply format, blocker/should/nit severities, ledger, scope-creep guard, and push rule; add TIER escalation and the harness criteria (intent, conventionality, AI slop, correctness)."
+        "Keep sol-loop's brief, VERDICT reply format, blocker/should/nit severities, ledger, scope-creep guard, and push rule; add TIER escalation and the harness criteria (intent, conventionality, AI slop, correctness).",
+        "2026-12-04: Write the approval line, even as a placeholder template, only after agreement."
       ],
       "excluded_sources": []
     },
@@ -1539,7 +1542,8 @@
       "local_changes": [
         "Rewrite in Korean as a model-invoked skill other skills can hand off to.",
         "Count a mistake as a class only after two occurrences with cited evidence; add the ratchet rule for patterns already spread; require a red run on a real past mistake and a green run on current code.",
-        "Keep the rule table in AGENTS.md under Rules and enforcement with three values: a check, judgment, or unenforced."
+        "Keep the rule table in AGENTS.md under Rules and enforcement with three values: a check, judgment, or unenforced.",
+        "2026-12-04: A request with one mistake to fix gets the fix and no proposed mechanism; the report carries the check's failing and passing output verbatim."
       ],
       "excluded_sources": []
     },
