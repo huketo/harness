@@ -188,3 +188,9 @@ test("a name starting with two dots stays inside, and a tracked demo deleted fro
 	const { errors, warnings } = checkReadme("# x\n\n[Notes](..notes.md)\n![Plan](plan.gif)\n", join(dir, "README.md"));
 	assert.deepEqual([errors, warnings], [["line 4: plan.gif does not exist"], []]);
 });
+
+test("a top-level fence ends a list, so indented code after it is code", () => {
+	const dir = repo({});
+	const text = "# x\n\n- Item\n\n```sh\nrun\n```\n\n    [sample](missing.md)\n";
+	assert.deepEqual(checkReadme(text, join(dir, "README.md")).errors, []);
+});
