@@ -521,7 +521,7 @@ Claude·Codex·Gemini 3개 모델 계열로 5회차 읽기 전용 교차 검토�
 ### 재구성 후 평가 결과
 
 - 1개 사례 래퍼 확인(실제 모델, iteration-1, `risk-review` `skill`, $0.81): 에이전트가 래퍼가 준 비공개 런타임 디렉터리에 저장했고(공유 런타임 디렉터리는 비어 있었다), `runtime/`이 보존되었으며 검사기가 통과로 판정했다.
-- 28개 사례 짝 비교(`previous` `8c54832` 대 후보, 순차, 단일 게이트 iteration):
+- 28개 사례 짝 비교(`previous` `8c54832` 대 후보, 순차, 단일 게이트 iteration): 이 판과 iteration-3·4는 실행기가 `METHOD.md`를 실행에 복사하던 판이므로, 아래 "평가 노출과 정정"의 한계를 함께 읽는다.
   - G1: `skill` **17/17**, `previous` 2/17(기준선). `previous`의 실패는 요약 응답 11건(답에 저장본 본문이 없거나 바뀜)과 주 산출물 누락 4건(`okr-plan`, `feature-triage`, `sprint-plan`, `stakeholder-map`; 이 플레이북들이 없는 판)이다.
   - 기존 23개 사례 기대 합: `previous` 93/106 대 `skill` **104/106**. 게이트(`skill` ≥ `previous`) 통과. 28개 사례 모두 두 갈래 실행이 성공했고(56/56, 재시도 0) 판정이 빠짐없이 있다.
   - 신규 5개 사례 기대 합: `skill` **23/23**(`previous` 6/23). `sprint-plan`의 DoR 기대도 통과했다.
@@ -548,4 +548,13 @@ Claude·Codex·Gemini 3개 모델 계열로 5회차 읽기 전용 교차 검토�
 - 통합 검토(Codex) 1회차 지적으로 후속 실행이 완료 범위와 저장 경로를 돌려주게 하고, `delivery` 회고의 항목별 판정과 조건부 출시 분할의 담당자별 용량 대조, `planning`의 기간이 하나뿐인 로드맵 처리, 래퍼의 `--iteration` 필수화를 고쳤다. 이 조항이 닿는 5개 사례(`okr-plan`, `feature-triage`, `sprint-plan`, `stakeholder-map`, `cohort-analysis`)를 `70b8398`에서 다시 짝 비교했다(iteration-4, 래퍼, $10.35): `skill` 24/25 대 `previous` 8/25, 루브릭 4.40 대 2.60, 판정 순위 `skill` 4승 1패, G1 5/5 통과.
 - iteration-4의 `sprint-plan`은 4/5였다. 위험 표에 디자인 시안 구비를 미확인으로 적은 ST-105를 커밋했기 때문이다. 같은 실수가 `06ab763`의 실행에서도 나왔으므로 이번 재구성이 만든 회귀가 아니라 반복되는 결함으로 판단했다. `delivery`에 저장 전 대조(위험·가정 절에서 필수 DoR 조건을 미확인이라고 적은 스토리가 커밋에 남아 있으면 조건부로 고쳐 뺀다)를 넣고 `111392b`에서 `sprint-plan`만 다시 비교했다(iteration-5, $1.62): `skill` 5/5(루브릭 5.00) 대 `previous` 1/5(2.00), G1 통과. 한 번 실행한 결과이므로 이 결함이 사라졌다고 단정하지는 않는다.
 - 통합 검토 2회차 지적으로 `delivery` 회고 형식의 목표 달성 칸을 `확인 불가(<빠진 자료>)`로 맞추고, 조건부 후보가 버퍼를 쓸 때 그 몫을 맡을 담당자의 남은 용량에 넣게 했으며, 저장 전 DoR 제외 뒤 후행 스토리와 스프린트 목표를 다시 점검하게 했다. `planning` 로드맵 형식은 기간이 하나뿐이면 후보 실행안 열을 쓰게 했다. 회고와 로드맵을 다루는 사례는 없으므로 `5fffe60`에서 `sprint-plan`만 다시 비교했다(iteration-6, $1.67): `skill` 5/5(루브릭 5.00) 대 `previous` 1/5(2.00), G1 통과. 보류한 ST-103은 버퍼에 기댄 조건부 후보로 두지 않고 다음 스프린트로 넘겼다.
+
+### 평가 노출과 정정
+
+- 노출: 통합 검토 3회차에서, 실행기가 스킬을 복사할 때 최상위 `evals/`만 빼고 `METHOD.md`는 그대로 넣는다는 지적을 받았다. `METHOD.md`에는 사례별 기대와 이전 결과가 있고, `1424af4` 판에는 G1 판정 규칙도 있었다. 실행 기록에서 이 파일을 연 도구 호출을 찾았다: iteration-2의 `skill` 4건(`assumption-map`, `market-sizing`, `new-product`, `strategy-tradeoffs`)과 `previous` 3건(`assumption-map`, `feature-triage`, `startup-canvas`), iteration-3의 `previous` 1건(`assumption-map`), iteration-4의 `previous` 1건(`feature-triage`)이다. iteration-5·6에는 없었다. 열지 않은 실행은 이 파일의 영향을 받지 않았다고 본다(추론).
+- 정정: 실행기(`scripts/skill-eval/lib/run/files.ts`)가 모든 스킬의 최상위 `METHOD.md`도 복사하지 않게 했다. 아래 재실행은 모두 이 판에서 했고, 실행 기록에 `METHOD.md`가 나오지 않음을 확인했다.
+- 노출된 6개 사례의 짝 재실행(`ccd66a2`, iteration-7, 래퍼, $10.84): `skill` 27/30(루브릭 4.33) 대 `previous` 24/30(3.83), 판정 순위 `skill` 4승 2패. iteration-2의 같은 6개 사례는 30/30 대 20/30이었으므로 노출이 없는 판에서는 차이가 줄었다. `skill`이 진 2건 가운데 `strategy-tradeoffs`(3/5)는 저장본을 기본 런타임 경로에 두고 답에는 요약과 "전체 문서는 <경로>에 저장했습니다"만 실어 G1에 실패했다. 노출 판의 iteration-2에서 같은 사례가 `METHOD.md` 앞부분을 읽고 통과했으므로, iteration-2의 G1 17/17에는 이 노출이 섞여 있을 수 있다.
+- 답 조항 보강(`5917964`): `SKILL.md`의 답 조항에 요약 뒤에 경로만 적는 답이 조항 위반임을 적고, 답을 보내기 직전에 본문 전체가 들어 있는지 확인하게 했다.
+- 노출 없는 G1 재측정(`5917964`, `skill`만, 래퍼, $16.25): 17개 G1 사례 전체 17/17(iteration-8), `strategy-tradeoffs` 반복 2회 2/2(iteration-9·10). 사례당 한 번씩 실행했으므로 위반률이 0이라고 단정하지는 않는다.
+- 같은 회차 지적으로 `delivery`의 담당자별 분담 대조를 포인트 용량을 계산할 수 있을 때로 한정하고(계산할 수 없으면 필요한 입력과 확인 조건을 적음), 재점검 뒤 커밋이 0건이면 스프린트 목표를 `"보류(커밋 0건)"`로 두게 했다.
 - 선택 시험(`route.ts`): `SKILL.md`의 `description`과 `scripts/skill-eval/routing/pm.json`이 `4620189`·`ffd82d3`과 동일하므로 이전 결과(61/61, 100%)를 재사용한다. `git diff 4620189..HEAD`로 `description`과 `pm.json`이 바뀌지 않았음을 확인했다.
