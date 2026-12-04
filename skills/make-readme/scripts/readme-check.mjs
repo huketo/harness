@@ -42,7 +42,8 @@ export function checkReadme(text, file) {
 	for (const [index, line] of lines.entries()) {
 		const at = index + 1;
 		if (/^\s*(```|~~~)/.test(line)) {
-			if (!inFence && firstCode === null) firstCode = at;
+			// A diagram is not something to run, so the first-run fact skips it.
+			if (!inFence && firstCode === null && !/^\s*(```|~~~)\s*mermaid\b/.test(line)) firstCode = at;
 			inFence = !inFence;
 			continue;
 		}

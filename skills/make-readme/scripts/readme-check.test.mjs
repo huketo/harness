@@ -59,6 +59,12 @@ test("facts report the line count and the first code block", () => {
 	assert.deepEqual(facts, { lines: 7, firstCode: 5 });
 });
 
+test("a mermaid diagram is not counted as the first code block", () => {
+	const dir = repo({});
+	const { facts } = checkReadme("# x\n\n```mermaid\nflowchart LR\n  a --> b\n```\n\n```sh\nx --help\n```\n", join(dir, "README.md"));
+	assert.equal(facts.firstCode, 8);
+});
+
 test("emoji headings, a hand-written contents heading, and a badge wall are warned", () => {
 	const dir = repo({});
 	const badges = Array.from({ length: 5 }, (_, i) => `![b${i}](https://img.shields.io/badge/b-${i}-blue)`).join(" ");
