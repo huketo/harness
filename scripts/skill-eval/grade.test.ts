@@ -451,6 +451,25 @@ describe("blind judge", () => {
 		for (const leak of instructions) assert.ok(!all.includes(leak), leak);
 	});
 
+	test("two files whose names redact alike both reach the packet under distinct names", async () => {
+		const paths = ["skills/animate/SKILL.md", "skills/awesome-interface/SKILL.md"];
+		put(join(runDir("c1", "ai"), "changes.json"), { added: [], modified: paths, deleted: [] });
+		paths.forEach((p, i) => put(join(runDir("c1", "ai"), "workspace", p), `# body ${i}\n`));
+		const copies: string[][] = [];
+		const judge = armJudge();
+		await gradeIteration(
+			options({
+				invokeJudge: (req) => {
+					const label = Object.entries(packetArms(req.packetDir).labels).find(([, arm]) => arm === "ai")![0];
+					const files = listFiles(join(req.packetDir, label, "files"));
+					copies.push(files.map((f) => `${f}=${readFileSync(join(req.packetDir, label, "files", f), "utf8").trim()}`).sort());
+					return judge(req);
+				},
+			}),
+		);
+		assert.deepEqual(copies[0], ["skills/[redacted]/SKILL.md=# body 0", "skills/[redacted]/SKILL.md~2=# body 1"]);
+	});
+
 	test("label seeds differ across cases, iterations, and runs", () => {
 		const orders = new Set(
 			["c1", "c2", "c3", "c4", "c5", "c6"].map((id) => JSON.stringify(assignLabels(["x", "y", "z"], judgeSeed(id, 1, 1)))),
@@ -688,11 +707,19 @@ describe("reuse and --force", () => {
 		assert.ok(md.includes("- 판정자: 판정한 packet이 없습니다."), md);
 		assert.ok(!md.includes("packet마다 두 번 판정했습니다"), md);
 		assert.ok(md.includes("판정은 하지 않았습니다"), md);
-		await gradeIteration(options({ judgePasses: 1 }));
+		// A second run of c1 makes the packet count (c1 run 1 and run 2) differ from the judged case count (c1).
+		for (const arm of ["none", "ai"]) {
+			const dir = runDir("c1", arm, 2);
+			put(join(dir, "meta.json"), meta("c1", arm, { run: 2 }));
+			put(join(dir, "changes.json"), { added: [], modified: [], deleted: [] });
+			put(join(dir, "final.md"), `${arm === "ai" ? "Fixed the card in place" : "Fixed the card"} (run 2).\n`);
+		}
+		const run2: Spec = { none: { exp: [true, true], scores: [4, 4] }, ai: { exp: [true, false], scores: [3, 3] } };
+		await gradeIteration(options({ judgePasses: 1, invokeJudge: armJudge({ 1: C1, 2: run2 }) }));
 		const once = await gradeIteration(options({ judge: false }));
 		assert.match(judgeLine(once.benchmark)[0], /packet을 한 번만 판정했으므로/);
-		const judgedCases = once.benchmark.perCase.filter((c) => c.judged).length;
-		assert.ok(once.benchmark.limitations[0].includes(`판정한 packet ${judgedCases}개는`), once.benchmark.limitations[0]);
+		assert.equal(once.benchmark.perCase.filter((c) => c.judged).length, 1);
+		assert.ok(once.benchmark.limitations[0].includes("판정한 packet 2개는"), once.benchmark.limitations[0]);
 	});
 });
 
@@ -907,6 +934,18 @@ describe("repeated runs", () => {
 	});
 	const c2By = (ai: number, none: number): Spec => ({ ai: { exp: [true], scores: [ai] }, none: { exp: [true], scores: [none] } });
 
+	test("an arm's per-run range comes from the cases judged at every run, not from cases present at only some", async () => {
+		// c1's ai scores 2 at runs 1 and 2; c2's ai scores 5 at run 1 only. Pooled, run 1 would read 3 and run 2 read 2.
+		addRun2();
+		c2WithNone(1);
+		const { benchmark } = await gradeIteration(
+			options({ invokeJudge: caseJudge({ c1: { 1: c1By(2, 1), 2: c1By(2, 1) }, c2: { 1: c2By(5, 4) } }) }),
+		);
+		const ai = benchmark.perArm.find((a) => a.arm === "ai")!;
+		assert.equal(ai.rubricMean, 2.6);
+		assert.deepEqual(ai.spread.rubricMean, { min: 2, max: 2 });
+		assert.deepEqual(ai.spread.expectations, { min: 1, max: 1 });
+	});
 	test("the summary range comes from the cases judged at every compared run, not from cases present at only some", async () => {
 		// c1 is judged at runs 1 and 2 (2 against 1 both times); c2 only at run 1 (5 against 4).
 		addRun2();
