@@ -48,6 +48,6 @@ Before copying or adapting external text, verify its license and required notice
 
 ## Comments and tone
 
-Inline comments explain a non-obvious invariant, ownership seam, or failure prevented by the code. Keep change history, investigation diaries, and obvious syntax out of comments.
+Code comments follow the code rule in [`plugin/rules/common.md`](../../plugin/rules/common.md); the `code-review` skill's comment baseline is how a review applies it.
 
 Use direct, factual language. Avoid marketing claims, unsupported compatibility promises, and claims that a check proves more than it exercised. Do not invite issues, pull requests, support requests, or vulnerability reports; `CONTRIBUTING.md` owns that policy.

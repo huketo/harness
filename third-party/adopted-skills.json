@@ -583,7 +583,24 @@
       },
       "installed_snapshot_sha256": "f930f131777d21df5c9c1caa18c9f890b2f6513cf5c33b801f223c65003de5bd",
       "local_changes": [
-        "2026-11-04: Port the standards-file search sentence from upstream 3da8c01 (not its foreground-subagent or setup sentences); fetch issues through docs/agents/issue-tracker.md when it exists."
+        "2026-11-04: Port the standards-file search sentence from upstream 3da8c01 (not its foreground-subagent or setup sentences); fetch issues through docs/agents/issue-tracker.md when it exists.",
+        "2026-12-04: Add the comment baseline to the Standards axis (comment and suppression kinds that may stay, and the fix each finding names), adapted from pstack's comment-sicko agent; the persona and its delete-when-unsure default are not adopted."
+      ],
+      "upstreams": [
+        {
+          "source": "https://github.com/cursor/plugins",
+          "commit": "aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb",
+          "paths": [
+            "pstack/LICENSE",
+            "pstack/agents/comment-sicko.md"
+          ],
+          "snapshot_sha256": "7bd20b68435151dd3e722e1b8153a65a521387aac9bb0232d3398696b8ba44ee",
+          "license": "MIT",
+          "license_path": "pstack/LICENSE"
+        }
+      ],
+      "additional_license_paths": [
+        "skills/code-review/LICENSE.pstack"
       ]
     },
     "codebase-design": {
@@ -600,7 +617,8 @@
       "installed_snapshot_sha256": "c46b49303a81c7fc8934d0f4fbc44382cdecb73942d85d8d7db3523407fff8fa",
       "local_changes": [
         "2026-11-04: Name GLOSSARY.md vocabulary in DESIGN-IT-TWICE.md (upstream d80fa0f) with a legacy CONTEXT.md fallback.",
-        "2026-11-18: Rewrite SKILL.md as a sketch procedure (trace, two shapes, pick, name the enforcement) with structural defaults and a short vocabulary; the upstream glossary, diagrams, and testability examples are dropped. DEEPENING.md and DESIGN-IT-TWICE.md are kept."
+        "2026-11-18: Rewrite SKILL.md as a sketch procedure (trace, two shapes, pick, name the enforcement) with structural defaults and a short vocabulary; the upstream glossary, diagrams, and testability examples are dropped. DEEPENING.md and DESIGN-IT-TWICE.md are kept.",
+        "2026-12-04: In DESIGN-IT-TWICE.md, spread design sub-agents across model families, have a reviewer from another family score them under neutral labels, and build a hybrid from one base design, adapted from pstack's arena skill."
       ],
       "upstreams": [
         {
@@ -611,6 +629,17 @@
             "pstack/skills/architect"
           ],
           "snapshot_sha256": "b6d0b1e386114ef1653be4be3b044a14c1bdb6bc047fdd836bbedd53fe23001e",
+          "license": "MIT",
+          "license_path": "pstack/LICENSE"
+        },
+        {
+          "source": "https://github.com/cursor/plugins",
+          "commit": "aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb",
+          "paths": [
+            "pstack/LICENSE",
+            "pstack/skills/arena"
+          ],
+          "snapshot_sha256": "b0c6ac5acaf133fb9ed07a0a622bfec110c208e2364b74be17014428cb3a2264",
           "license": "MIT",
           "license_path": "pstack/LICENSE"
         }
