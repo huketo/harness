@@ -1682,6 +1682,39 @@
         "2026-11-20: Add references/operations.md: a time limit on every wait with a blocked (timed out) report line, no workaround for a refused call, and a host-load check before spawning children, inside the existing completion, authority and HITL rules; retain Arlan Marat's MIT notice in LICENSE.design-how."
       ],
       "excluded_sources": []
+    },
+    "no-prose": {
+      "adopted_on": "2026-12-04",
+      "source": "https://github.com/cursor/plugins",
+      "ownership": "harness-owned; excluded from skills CLI updates",
+      "license": "MIT",
+      "license_path": "skills/no-prose/LICENSE.pstack",
+      "previous_registration": null,
+      "snapshot_hash_recipe": "SHA-256 over selected source files sorted by relative POSIX path: UTF-8 path + NUL + file bytes + NUL. Directory paths expand recursively. Hashes describe upstream inputs, not the adapted output.",
+      "upstreams": [
+        {
+          "source": "https://github.com/cursor/plugins",
+          "commit": "aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb",
+          "paths": [
+            "pstack/LICENSE",
+            "pstack/skills/no-prose",
+            "pstack/skills/poteto-mode/playbooks/eval.md",
+            "pstack/skills/principle-encode-lessons-in-structure"
+          ],
+          "snapshot_sha256": "7f166c3bdab33bfff35afe3fdbaaaca3253cee909b7b2cc5ac6a0680abdb7752",
+          "license": "MIT",
+          "license_path": "pstack/LICENSE"
+        }
+      ],
+      "local_changes": [
+        "Rewrite in Korean as a model-invoked skill, so a plain request to keep only the agent-facing text that earns its place reaches it without a slash command.",
+        "Keep the inventory, the pre-registration, probe results, and the scorecard as files under var/no-prose/<date>/; enforce claims through the correct skill's red and green proof instead of principle-encode-lessons-in-structure.",
+        "Run the ablation with this repository's skill-eval runner and grader (--isolated, arm instructions, --runs 3, recorded reads and contamination signals, two judge passes with reversed labels) instead of poteto-mode's arena; load another repository's text by fetching its commit into the harness checkout; grade a copy of the iteration with every run's final reply removed.",
+        "Pre-register tasks, conditions, score, prune and exclusion rules, run settings, and estimated cost before any run, and ask for one approval of the whole plan under docs/agents/hitl.md; without it, report steps 1 and 2 and the plan only.",
+        "Build a representative task and its probe from a past commit that added a test when the repository has none.",
+        "Keep authority, human-in-the-loop, security, and public-boundary rules until a verified check enforces them, whatever the ablation shows; count never-opened documents from the runs' reads, and from real sessions with cost-audit --doc-reads only under the approved plan."
+      ],
+      "excluded_sources": []
     }
   },
   "removed_on": "2026-09-09",

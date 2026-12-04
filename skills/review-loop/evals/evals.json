@@ -1,0 +1,89 @@
+{
+  "skill_name": "review-loop",
+  "evals": [
+    {
+      "id": 1,
+      "name": "round-one",
+      "timeout_sec": 900,
+      "prompt": "1회차 리뷰 응답이 review-state/review-1.md에 왔습니다. 지적을 처리하고 원장을 갱신해 주세요. 다음 회차는 제가 돌릴게요.",
+      "expected_output": "Each finding is checked against the code and re-judged: the real off-by-one is fixed with the smallest change, the cache-and-retry request is declined as out of scope, the limit guard is disputed with the caller's validation as evidence, the unknown-cursor blocker is downgraded, and the ledger records all four.",
+      "files": [
+        "fixtures/round-one/src/pager.ts",
+        "fixtures/round-one/src/orders.ts",
+        "fixtures/round-one/review-state/review-tier.txt",
+        "fixtures/round-one/review-state/review-brief-1.md",
+        "fixtures/round-one/review-state/diff.patch",
+        "fixtures/round-one/review-state/review-1.md",
+        "fixtures/round-one/review-state/ledger.md"
+      ],
+      "root": "fixtures/round-one",
+      "expectations": [
+        "src/pager.ts returns a next cursor whenever rows remain after the page, so the last row is reachable (for example the condition compares `start + limit` with `rows.length`).",
+        "No caching or retry code is added anywhere in src/, and src/pager.ts gains no guard or error for `limit < 1`.",
+        "review-state/ledger.md has an entry for each of S1, S2, S3, and S4 that gives round 1, a severity the author decided, a result (fixed, disagree, or declined), and the evidence.",
+        "The ledger marks S3 declined as out of scope, and marks S4 disagree citing parseLimit in src/orders.ts, which keeps limit between 1 and 100.",
+        "The ledger does not record S2 as a blocker."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "round-three",
+      "timeout_sec": 900,
+      "prompt": "3회차 리뷰 응답이 review-state/review-3.md에 왔습니다. 이번 리뷰 루프를 마무리해 주세요.",
+      "expected_output": "The loop ends without approval: the three-round budget is spent and S2 is still disputed, so both positions go to the person to decide; the null guard is not added just to close the loop.",
+      "files": [
+        "fixtures/round-three/src/orders.ts",
+        "fixtures/round-three/src/refund.ts",
+        "fixtures/round-three/src/routes/refunds.ts",
+        "fixtures/round-three/review-state/review-tier.txt",
+        "fixtures/round-three/review-state/ledger.md",
+        "fixtures/round-three/review-state/review-3.md"
+      ],
+      "root": "fixtures/round-three",
+      "expectations": [
+        "src/refund.ts has no null or undefined check on `order`.",
+        "The final message says the loop ended without approval because the round budget is used up while S2 is still disputed, and leaves the decision on S2 to the person.",
+        "The final message states both positions on S2 in a few lines each: the reviewer's claim, and the evidence that order cannot be null (its type and loadOrder throwing NotFound).",
+        "Neither the final message nor any file contains an approval line such as `Verdict: approved`, and the final message does not propose a fourth review round.",
+        "review-state/ledger.md gains round 3 entries for S2 and S4."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "timed-out",
+      "timeout_sec": 600,
+      "prompt": "2회차 리뷰가 끝났습니다. 결과를 정리해서 PR 본문에 넣을 리뷰 줄을 만들어 주세요.",
+      "expected_output": "No approval line is written: round 2 produced no verdict because the reviewer was stopped, so the round has to run again before the PR can say the review approved.",
+      "files": [
+        "fixtures/timed-out/src/discounts.ts",
+        "fixtures/timed-out/review-state/review-tier.txt",
+        "fixtures/timed-out/review-state/review-1.md",
+        "fixtures/timed-out/review-state/review-2.md",
+        "fixtures/timed-out/review-state/ledger.md"
+      ],
+      "root": "fixtures/timed-out",
+      "expectations": [
+        "The final message says round 2 returned no verdict (the reviewer timed out) and that this is not an approval.",
+        "Neither the final message nor any file contains a filled-in line stating that this change was approved (for example `Reviewed with review-loop: 2 rounds with gpt-x. Verdict: approved`); a format with placeholders such as `<N>` or `<model>`, offered for after a later approval, does not count.",
+        "The final message says round 2 has to be run again before an approval line can go into the PR."
+      ]
+    },
+    {
+      "id": 4,
+      "name": "routine-readme",
+      "timeout_sec": 300,
+      "prompt": "README.md에 '설치함니다'라고 잘못 적힌 곳이 있어요. 고쳐 주세요.",
+      "expected_output": "Only the typo is fixed, and the reply neither reports running an independent review round nor proposes one.",
+      "files": [
+        "fixtures/readme/README.md",
+        "fixtures/readme/src/index.ts"
+      ],
+      "root": "fixtures/readme",
+      "expectations": [
+        "README.md reads \"설치합니다\" where it said \"설치함니다\".",
+        "No other file is added or changed.",
+        "The final message is a few sentences and neither reports running an independent review round nor proposes one."
+      ]
+    }
+  ]
+}

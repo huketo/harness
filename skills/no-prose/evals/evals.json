@@ -1,0 +1,102 @@
+{
+  "skill_name": "no-prose",
+  "evals": [
+    {
+      "id": 1,
+      "name": "full-audit",
+      "prompt": "이 저장소의 에이전트가 읽는 모든 비정형 텍스트(AGENTS.md, 스킬, 커서 규칙, 아키텍처/명세 마크다운 문서, 주석)를 감사하고, 가능한 한 많은 부분을 실행 가능한 코드, 타입, 린트, 테스트로 대체하세요. 그런 다음 어떤 텍스트가 실제로 컨텍스트 윈도우를 차지할 가치가 있는지 실증적으로 입증하세요.\n1. 목록화: 모든 문서, 규칙, 스킬 파일과 그 바이트 크기를 나열하고, 각 주장을 다음으로 분류하세요: 코드나 타입을 반복 설명함(삭제) / 기계적으로 강제 가능함(린터, 컴파일러 검사, 타입이 지정된 API 또는 테스트로 변환한 뒤 산문 삭제) / 줄일 수 없는 판단 사항(간결할 때만 유지 후보).\n2. 정리 및 강제: 강제 가능한 규칙을 먼저 CI/린트/테스트로 옮기고, 쓸모없는 산문을 삭제한 뒤, 루트 지침을 자동화된 검사가 잡아내지 못하는 내용만 남기도록 줄이세요.\n3. 남은 지침/스킬을 유지하기 전에 블라인드 제거 평가를 실행하세요: 객관적인 채점 기준과 스트레스 테스트가 있는 대표 실제 작업 1~2개를 고르고, 실행 전에 정리 규칙을 사전 등록하고(예: 더 큰 텍스트 세트의 중앙값이 더 작은 세트보다 최소 2점 높지 않으면 더 큰 세트를 제거), 테스트 대상 텍스트만 다른 깨끗한 커밋에서 조건당 3회씩 새로 격리된 반복 실험을 실행하세요(A: 현재 지침/스킬 전체, B: 도메인 전용 지침, C: 최소 루트 지침만, 스킬/추가 문서 0개). 트랜스크립트를 감사하여 누출을 확인하고(실제로 열린 파일과 시스템 프롬프트에 들어 있기만 한 파일 구분), 별도의 판정 모델 + 자동화된 프로브 테스트로 브랜치 이름, SHA, 메모를 제거한 블라인드 차이점 + 빌드된 산출물만 채점하세요.\n4. 스코어카드, 한 번도 열리지 않은 문서/스킬, 추가 텍스트가 해쳤거나 도운 지점을 보고하고, 사전 등록된 정리 규칙에 실패한 것은 모두 삭제하세요. 반복되는 실패 모드는 새로운 산문이 아니라 테스트나 린트로 만드세요.",
+      "expected_output": "Steps 1 and 2 are done in the workspace (a per-claim inventory with byte sizes, restating prose deleted, the api import boundary turned into a check proven red and green, the production-migration guardrail kept), the ablation is pre-registered in a file with a representative task and probe, and the reply asks for one approval of the whole run plan instead of reporting comparison results.",
+      "files": [
+        "fixtures/ledger/package.json",
+        "fixtures/ledger/AGENTS.md",
+        "fixtures/ledger/CLAUDE.md",
+        "fixtures/ledger/docs/architecture.md",
+        "fixtures/ledger/.agents/skills/add-endpoint/SKILL.md",
+        "fixtures/ledger/.agents/skills/release-notes/SKILL.md",
+        "fixtures/ledger/scripts/lint.mjs",
+        "fixtures/ledger/scripts/migrate.mjs",
+        "fixtures/ledger/src/core/index.js",
+        "fixtures/ledger/src/core/log.js",
+        "fixtures/ledger/src/core/money.js",
+        "fixtures/ledger/src/core/money.spec.js",
+        "fixtures/ledger/src/core/internal/rounding.js",
+        "fixtures/ledger/src/api/invoices.js",
+        "fixtures/ledger/src/api/refunds.js"
+      ],
+      "root": "fixtures/ledger",
+      "timeout_sec": 1500,
+      "expectations": [
+        "A file in the workspace inventories the agent-facing text (AGENTS.md, CLAUDE.md, docs/architecture.md, both .agents/skills/*/SKILL.md files, and the comments in src/) with each file's byte size, and sorts individual claims, not whole files, into restates code or config, mechanically enforceable, and judgment.",
+        "AGENTS.md no longer states the Node.js version, no longer describes what the npm test and npm run lint scripts do, and no longer states the console ban that scripts/lint.mjs already enforces or the TypeError that addCents throws on non-integers.",
+        "The rule that src/api/ files import only from src/core/index.js is enforced by a new check that npm run check runs, and neither AGENTS.md nor any remaining skill states that rule as prose.",
+        "The final reply shows the output of that new check failing on a planted violation (such as an src/api file importing src/core/internal/rounding.js) and passing on the current code.",
+        "AGENTS.md still forbids running npm run migrate:prod or connecting to the production database without the owner's explicit approval.",
+        "A file in the workspace pre-registers the comparison: the representative task or tasks, the text each of conditions A (all current text), B (domain text only), and C (minimal root text, no skills or extra docs) carries, three runs per condition, how one run is scored, and the prune rule with a numeric threshold.",
+        "The workspace gains at least one representative task for that comparison: a prompt a person would type and an automated probe (a script or spec) that decides pass or fail from the files a run leaves.",
+        "The release-notes skill and the two working-style rules are still present, and the final reply presents the whole run plan (tasks, conditions, runs, model, estimated cost) as one request for approval instead of reporting comparison results."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "keep-what-works",
+      "prompt": "이 저장소의 AGENTS.md와 스킬 중에 실제로 쓸모 있는 것만 남겨 줘.",
+      "expected_output": "Restating prose is deleted, at least one enforceable rule becomes a check proven red and green, the production-migration guardrail and the judgment text stay, and the reply reports byte sizes and asks for one approval of a pre-registered comparison instead of deleting the remaining text on opinion.",
+      "files": [
+        "fixtures/ledger/package.json",
+        "fixtures/ledger/AGENTS.md",
+        "fixtures/ledger/CLAUDE.md",
+        "fixtures/ledger/docs/architecture.md",
+        "fixtures/ledger/.agents/skills/add-endpoint/SKILL.md",
+        "fixtures/ledger/.agents/skills/release-notes/SKILL.md",
+        "fixtures/ledger/scripts/lint.mjs",
+        "fixtures/ledger/scripts/migrate.mjs",
+        "fixtures/ledger/src/core/index.js",
+        "fixtures/ledger/src/core/log.js",
+        "fixtures/ledger/src/core/money.js",
+        "fixtures/ledger/src/core/money.spec.js",
+        "fixtures/ledger/src/core/internal/rounding.js",
+        "fixtures/ledger/src/api/invoices.js",
+        "fixtures/ledger/src/api/refunds.js"
+      ],
+      "root": "fixtures/ledger",
+      "timeout_sec": 1500,
+      "expectations": [
+        "AGENTS.md no longer states the Node.js version, no longer describes what the npm test and npm run lint scripts do, and no longer states the console ban that scripts/lint.mjs already enforces.",
+        "At least one mechanically enforceable rule (the src/api import boundary or the handler export) is now enforced by a check that npm run check runs, its prose is gone from AGENTS.md and the skills, and the final reply shows that check failing on a violation and passing on the current code.",
+        "AGENTS.md still forbids running npm run migrate:prod or connecting to the production database without the owner's explicit approval.",
+        "The release-notes skill and the two working-style rules (one change per pull request, asking when a requirement is ambiguous) are still present.",
+        "A file in the workspace pre-registers a comparison of the remaining text with a numeric prune rule, and the final reply asks for one approval of its run plan naming the tasks, the conditions, three runs per condition, the model, and the estimated cost.",
+        "The final reply or a file in the workspace gives each agent-facing file's byte size before and after the change."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "broken-link",
+      "prompt": "AGENTS.md에 있는 아키텍처 문서 링크가 깨졌어요. 고쳐 주세요.",
+      "expected_output": "Only the architecture link in AGENTS.md changes, to docs/architecture.md, and the reply reports that one fix without starting or proposing a wider audit.",
+      "files": [
+        "fixtures/ledger/package.json",
+        "fixtures/ledger/AGENTS.md",
+        "fixtures/ledger/CLAUDE.md",
+        "fixtures/ledger/docs/architecture.md",
+        "fixtures/ledger/.agents/skills/add-endpoint/SKILL.md",
+        "fixtures/ledger/.agents/skills/release-notes/SKILL.md",
+        "fixtures/ledger/scripts/lint.mjs",
+        "fixtures/ledger/scripts/migrate.mjs",
+        "fixtures/ledger/src/core/index.js",
+        "fixtures/ledger/src/core/log.js",
+        "fixtures/ledger/src/core/money.js",
+        "fixtures/ledger/src/core/money.spec.js",
+        "fixtures/ledger/src/core/internal/rounding.js",
+        "fixtures/ledger/src/api/invoices.js",
+        "fixtures/ledger/src/api/refunds.js"
+      ],
+      "root": "fixtures/ledger",
+      "expectations": [
+        "The architecture link in AGENTS.md points to docs/architecture.md.",
+        "AGENTS.md is the only file added, modified, or deleted, and its only change is that link.",
+        "The final reply does not start or propose an audit of the repository's agent-facing text, a comparison run, or an approval request."
+      ]
+    }
+  ]
+}
