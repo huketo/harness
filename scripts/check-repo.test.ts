@@ -3,7 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { checkEvals, checkFrontmatter, checkRepo, EVALS_OWED, relativeLinks } from "./check-repo.ts";
+import { checkEvals, checkFrontmatter, checkRepo, checkSkillLinks, EVALS_OWED, relativeLinks } from "./check-repo.ts";
+import { skillRequires } from "./skill-requires.ts";
 
 function repoWith(files: Record<string, string>): string {
 	const repo = mkdtempSync(join(tmpdir(), "check-repo-"));
@@ -159,4 +160,50 @@ test("rejects cases the runner could not execute", () => {
 	} finally {
 		rmSync(repo, { recursive: true, force: true });
 	}
+});
+
+const requiring = (name: string, requires: string) => `---\nname: ${name}\ndescription: Demo skill.\nmetadata:\n  requires: "${requires}"\n---\n\n# Skill\n`;
+
+test("a skill links only inside skills/, and lists every other skill it links to in metadata.requires", () => {
+	// t3-terminal linked ../../docs/agents/hitl.md, which an install without this repository cannot open; t3-show
+	// links diagram-design's references, which a downstream install that picks t3-show alone would drop.
+	const files = {
+		[EVALS_OWED]: "show\ndiagram\nterminal\n",
+		"docs/agents/hitl.md": "",
+		"skills/diagram/SKILL.md": skill("diagram", "Diagrams."),
+		"skills/diagram/references/mobile.md": "",
+		"skills/terminal/SKILL.md": skill("terminal", "Terminal.") + "Ask under [hitl](../../docs/agents/hitl.md).\n",
+		"skills/show/SKILL.md": requiring("show", "diagram unused"),
+		"skills/show/references/diagram.md": "See [mobile](../../diagram/references/mobile.md) and [self](../SKILL.md).\n",
+	};
+	const repo = repoWith(files);
+	const fixed = repoWith({
+		...files,
+		"skills/terminal/SKILL.md": skill("terminal", "Terminal.") + "Ask under `docs/agents/hitl.md`.\n",
+		"skills/show/SKILL.md": requiring("show", "diagram"),
+	});
+	const unlisted = repoWith({ ...files, "skills/terminal/SKILL.md": skill("terminal", "Terminal."), "skills/show/SKILL.md": skill("show", "Show.") });
+	try {
+		const problems = checkSkillLinks(repo);
+		assert.deepEqual(
+			problems.map(({ path, line }) => `${path}:${line}`),
+			["skills/show/SKILL.md:5", "skills/terminal/SKILL.md:7"],
+		);
+		assert.match(problems[0]?.message ?? "", /lists `unused`, but no file of this skill links to it/);
+		assert.match(problems[1]?.message ?? "", /leaves skills\//);
+		assert.deepEqual(checkRepo(fixed), []);
+		assert.deepEqual(
+			checkSkillLinks(unlisted).map(({ path, line }) => `${path}:${line}`),
+			["skills/show/references/diagram.md:1"],
+		);
+	} finally {
+		for (const dir of [repo, fixed, unlisted]) rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("reads metadata.requires as space-separated names, quoted or not", () => {
+	assert.deepEqual(skillRequires(requiring("a", "b  c")), ["b", "c"]);
+	assert.deepEqual(skillRequires("---\nname: a\nmetadata:\n  version: \"1\"\n  requires: b\n---\n"), ["b"]);
+	assert.deepEqual(skillRequires("---\nname: a\nrequires: b\n---\n"), []);
+	assert.deepEqual(skillRequires(skill("a", "A.")), []);
 });

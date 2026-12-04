@@ -4,6 +4,7 @@ description: Create branded architecture, IT current-state, flowchart, sequence,
 license: MIT
 metadata:
   version: "2.6"
+  requires: "writing-for-humans"
 ---
 
 # Diagram Design

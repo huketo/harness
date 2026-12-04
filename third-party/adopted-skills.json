@@ -301,7 +301,8 @@
         }
       ],
       "local_changes": [
-        "2026-10-21: Add references/style-ko.md, style-en.md and style-ja.md for social, blog and technical prose; move the Korean sentence clauses from SKILL.md into style-ko.md; cite Toss, Microsoft, Google, Mailchimp, JTF (CC BY 4.0), Agency for Cultural Affairs, SmartHR and National Institute of Korean Language guidance by link without copying text."
+        "2026-10-21: Add references/style-ko.md, style-en.md and style-ja.md for social, blog and technical prose; move the Korean sentence clauses from SKILL.md into style-ko.md; cite Toss, Microsoft, Google, Mailchimp, JTF (CC BY 4.0), Agency for Cultural Affairs, SmartHR and National Institute of Korean Language guidance by link without copying text.",
+        "List the skills this skill's files link to (diagram-design) in the frontmatter's metadata.requires, so an installer that picks it brings them along (docs/adr/0004)."
       ]
     },
     "image-to-code": {
@@ -328,7 +329,8 @@
       "local_changes": [
         "Reuse selected or supplied images before conditional imagegen; preserve approved references and repository-backed product behavior.",
         "Implement real web UI in the existing stack; keep native-app implementation out of scope and share focused awesome-interface domain rules.",
-        "Separate visible, repository-backed and inferred facts; transition from image-only generation to code and actual runtime verification."
+        "Separate visible, repository-backed and inferred facts; transition from image-only generation to code and actual runtime verification.",
+        "List the skills this skill's files link to (awesome-interface, imagegen) in the frontmatter's metadata.requires, so an installer that picks it brings them along (docs/adr/0004)."
       ]
     },
     "imagegen": {
@@ -372,7 +374,8 @@
         "Keep platform, responsive viewport and concept-versus-production boundaries explicit; remove mandatory section counts, style bans and fictional claims.",
         "Add wordmark, symbol, mascot, combination-mark and emblem decisions with type-specific inspection; distinguish standalone logo development from brand application boards.",
         "Retain the upstream rounded mascot silhouette, dominant lower-corner primary, chromatic background, subtle depth and character-image prompt treatment; replace fixed batches, repeated approval, model allowlists and uninspected delivery with the shared workflow.",
-        "2026-11-20: The description limits the logo branch to concept images and excludes finished logo files, which make-logo delivers."
+        "2026-11-20: The description limits the logo branch to concept images and excludes finished logo files, which make-logo delivers.",
+        "List the skills this skill's files link to (awesome-interface) in the frontmatter's metadata.requires, so an installer that picks it brings them along (docs/adr/0004)."
       ]
     },
     "design-md": {
@@ -431,7 +434,8 @@
         "Keep Stitch as a conditional text adapter, not a prerequisite or implicit external action; remove preset aesthetic bans and unsourced values.",
         "2026-11-18: Add the corrections mode for turning a session's design corrections into approved design-system rules or proposed checks; retain Emil Kowalski's MIT notice in LICENSE.emilkowalski.",
         "2026-11-20: Add a read-only token mapping report mode that writes no file and maps only onto the runtime token owner (Approved or Proposed artifact tokens are not targets), a component entry format in the artifact's Current, Approved, Proposed and Unknown notation without a default save path or example-file writing, and scripts/oklch.mjs adapted from design.how with its self-test moved to oklch.test.mjs and the legacy parse and toOklch exports removed; retain Arlan Marat's MIT notice in LICENSE.design-how.",
-        "2026-11-20: The description names the one-component entry and the read-only token mapping report the body already handles, so routing reaches both."
+        "2026-11-20: The description names the one-component entry and the read-only token mapping report the body already handles, so routing reaches both.",
+        "List the skills this skill's files link to (awesome-interface, writing-for-agents) in the frontmatter's metadata.requires, so an installer that picks it brings them along (docs/adr/0004)."
       ],
       "license_paths": [
         "skills/design-md/LICENSE",
@@ -492,7 +496,8 @@
         "2026-11-02: Add scripts/render_check.py, a Playwright render-and-look step in the §9 gate that reports text overlap, canvas clipping, undecodable images, and a missing Noto Sans KR web font, and renders both themes.",
         "2026-11-02: Add icon-node geometry re-derived for the 4px grid, stack-description intake rules, and an optional label halo (type-architecture.md, SKILL.md §6).",
         "2026-11-02: Add the dual-theme contract (references/theme-dual.md, assets/template-dual.html) with CSS-variable markers instead of context-stroke, the AWS drawing convention (references/vendor-aws.md), and React/TSX export (references/export-tsx.md).",
-        "2026-11-02: Not adopted from stack-diagram: JetBrains Mono, bundled woff2 fonts, the graph-paper background, the HTML-div node layout, and the attribution link."
+        "2026-11-02: Not adopted from stack-diagram: JetBrains Mono, bundled woff2 fonts, the graph-paper background, the HTML-div node layout, and the attribution link.",
+        "List the skills this skill's files link to (writing-for-humans) in the frontmatter's metadata.requires, so an installer that picks it brings them along (docs/adr/0004)."
       ],
       "excluded_sources": []
     },
@@ -819,7 +824,8 @@
         "Move the authoring gate into tdd; keep audit, retention bar, candidate evidence, edit shape, validation and handoff here, with the junk-pattern checklist in patterns.md for both skills.",
         "Exclude test-shaped data such as benchmark fixtures, oracles, generated suites and evaluation datasets; record copies of a test in other repositories or branches as candidate evidence.",
         "Generalize the campaign procedure and its upstream Telegram examples; require a keeper mutation for every moved contract.",
-        "Add Korean judgment evals, including a routine control case."
+        "Add Korean judgment evals, including a routine control case.",
+        "List the skills this skill's files link to (tdd) in the frontmatter's metadata.requires, so an installer that picks it brings them along (docs/adr/0004)."
       ],
       "excluded_sources": []
     },
@@ -915,7 +921,8 @@
         "Treat upstream benchmarks, prices, platform specs and statistics as rules of thumb requiring dated current sources; generalize B2B SaaS assumptions to consumer, community, creator and marketplace products; add audience-language transcreation and multi-market search-engine notes.",
         "Route UI implementation, image generation, decks, diagrams, open-ended research, long-form reports, scheduling and contested decisions to existing harness skills when installed, with a written brief as the fallback.",
         "Remove the tools registry, 64 CLIs, integration guides, partner and sponsor material, plugin manifests, version machinery and Claude-specific scheduling syntax.",
-        "Add six Korean synthetic evaluation cases on a fictional product fixture, including a routine UI-label control."
+        "Add six Korean synthetic evaluation cases on a fictional product fixture, including a routine UI-label control.",
+        "List the skills this skill's files link to (writing-for-humans) in the frontmatter's metadata.requires, so an installer that picks it brings them along (docs/adr/0004)."
       ],
       "excluded_sources": [
         {
@@ -1287,7 +1294,8 @@
         }
       ],
       "local_changes": [
-        "Rewrite in Korean as a user-invoked mode recorded with harness-mode; add GitLab auto-merge cancellation, hand review-bot results to the repository's bot-consumer skill when one exists, and use mr-wait --until ready as the mechanical gate check."
+        "Rewrite in Korean as a user-invoked mode recorded with harness-mode; add GitLab auto-merge cancellation, hand review-bot results to the repository's bot-consumer skill when one exists, and use mr-wait --until ready as the mechanical gate check.",
+        "List the skills this skill's files link to (full-send) in the frontmatter's metadata.requires, so an installer that picks it brings them along (docs/adr/0004)."
       ],
       "excluded_sources": []
     },
@@ -1589,7 +1597,8 @@
       "local_changes": [
         "Rewrite in Korean as one model-invoked skill with progressive disclosure (references/maintain.md for the 4-state drift-sync loop, references/local-skill-template.md for .agents/skills/formal-<area>/).",
         "Cover TLA+/TLC, Rust Kani/Verus/proptest, TypeScript fast-check, and Python Hypothesis; integrate checks with AGENTS.md Rules and enforcement, fixed default seeds, trusted-base/scope honesty, and anti-reward-hacking rules.",
-        "Drop the statechart dependency: a counterexample is reported as steps in the code's words."
+        "Drop the statechart dependency: a counterexample is reported as steps in the code's words.",
+        "List the skills this skill's files link to (harness-flow) in the frontmatter's metadata.requires, so an installer that picks it brings them along (docs/adr/0004)."
       ],
       "excluded_sources": []
     },
@@ -1712,7 +1721,9 @@
         "Run the ablation with this repository's skill-eval runner and grader (--isolated, arm instructions, --runs 3, recorded reads and contamination signals, two judge passes with reversed labels) instead of poteto-mode's arena; load another repository's text by fetching its commit into the harness checkout; grade a copy of the iteration with every run's final reply removed.",
         "Pre-register tasks, conditions, score, prune and exclusion rules, run settings, and estimated cost before any run, and ask for one approval of the whole plan under docs/agents/hitl.md; without it, report steps 1 and 2 and the plan only.",
         "Build a representative task and its probe from a past commit that added a test when the repository has none.",
-        "Keep authority, human-in-the-loop, security, and public-boundary rules until a verified check enforces them, whatever the ablation shows; count never-opened documents from the runs' reads, and from real sessions with cost-audit --doc-reads only under the approved plan."
+        "Keep authority, human-in-the-loop, security, and public-boundary rules until a verified check enforces them, whatever the ablation shows; count never-opened documents from the runs' reads, and from real sessions with cost-audit --doc-reads only under the approved plan.",
+        "List the skills this skill's files link to (correct, cost-audit, make-skill) in the frontmatter's metadata.requires, so an installer that picks it brings them along (docs/adr/0004).",
+        "Name the skill-eval README and the current repository's authority and HITL rules as code paths instead of links into this repository, so another repository's own rules apply (docs/adr/0004)."
       ],
       "excluded_sources": []
     }

@@ -85,6 +85,35 @@ describe("skill materialization", () => {
 		assert.equal(existsSync(join(m.dir, "new.md")), false);
 	});
 
+	test("a listed skill brings the skills its metadata.requires names, transitively, from the same commit", () => {
+		const { repo } = skillRepo();
+		const requires = (name: string, deps: string) => `---\nname: ${name}\nmetadata:\n  requires: "${deps}"\n---\n`;
+		write(repo, {
+			"skills/demo/SKILL.md": requires("demo", "helper"),
+			"skills/helper/SKILL.md": requires("helper", "demo base"),
+			"skills/base/SKILL.md": "# base\n",
+		});
+		sh(repo, "add", ".");
+		sh(repo, "commit", "-qm", "requires");
+		const sha = sh(repo, "rev-parse", "HEAD");
+		write(repo, { "skills/base/SKILL.md": "# uncommitted\n" });
+		const out = materializeArm({ skills: [{ source: "local", path: "skills/demo" }] }, join(tmp(), "stage"), {
+			repoRoot: repo,
+			outRoot: tmp(),
+			sources: {},
+			localSha: sha,
+		});
+		assert.deepEqual(
+			out.map((m) => [m.meta.name, m.meta.path, m.meta.commit, m.meta.requiredBy]),
+			[
+				["demo", "skills/demo", sha, undefined],
+				["helper", "skills/helper", sha, "demo"],
+				["base", "skills/base", sha, "helper"],
+			],
+		);
+		assert.equal(readFileSync(join(out[2].dir, "SKILL.md"), "utf8"), "# base\n");
+	});
+
 	test("sha256 hashes sorted path + NUL + bytes + NUL", () => {
 		const dir = tmp();
 		write(dir, { "b.md": "B", "a/x.md": "X" });
@@ -422,6 +451,14 @@ describe("reads", () => {
 		]);
 	});
 
+	test("a required skill's SKILL.md is a skill file read, since its text is not in the system prompt", () => {
+		const reads = readsFromTranscript(
+			transcript(["Read", { file_path: `${ws}/.skills/demo/SKILL.md` }], ["Read", { file_path: `${ws}/.skills/helper/SKILL.md` }]),
+			{ ...ctx, required: ["helper"] },
+		);
+		assert.deepEqual(reads.skillFiles, [".skills/helper/SKILL.md"]);
+	});
+
 	test("evals/ and METHOD.md inside the run's own workspace are eval material too", () => {
 		const reads = readsFromTranscript(
 			transcript(
@@ -575,6 +612,36 @@ describe("runner", () => {
 		assert.deepEqual(runMeta.reads, { files: [], skillFiles: [], signals: [] });
 		assert.equal(existsSync(join(iter, "c1", "none", "run-2", "meta.json")), true);
 		assert.ok((t.lines.at(-1) ?? "").startsWith("done: 4 ok, 0 failed, 0 skipped"));
+	});
+
+	test("required skills are readable under .skills/ and recorded, but only listed skills enter the system prompt", async () => {
+		const t = setup();
+		write(t.repo, {
+			"skills/demo/SKILL.md": "---\nname: demo\nmetadata:\n  requires: \"helper\"\n---\n# demo\n",
+			"skills/helper/SKILL.md": "# helper\n",
+		});
+		sh(t.repo, "add", ".");
+		sh(t.repo, "commit", "-qm", "requires");
+		const seen: boolean[] = [];
+		const runAgent = t.deps.runAgent;
+		t.deps.runAgent = async (inv: AgentInvocation) => {
+			seen.push(existsSync(join(inv.cwd, ".skills", "helper", "SKILL.md")));
+			return runAgent(inv);
+		};
+		assert.equal(await t.run("--runs", "1", "--arm", "local"), 0);
+		assert.deepEqual(seen, [true]);
+		const run = join(t.iterDir(1), "c1", "local", "run-1");
+		const runMeta: RunMeta = JSON.parse(readFileSync(join(run, "meta.json"), "utf8"));
+		assert.deepEqual(
+			runMeta.skills.map((s) => [s.name, s.requiredBy]),
+			[
+				["demo", undefined],
+				["helper", "demo"],
+			],
+		);
+		const append = readFileSync(join(run, "system-append.md"), "utf8");
+		assert.ok(append.includes("## Skill: demo"));
+		assert.ok(!append.includes("## Skill: helper"));
 	});
 
 	test("new iterations increment; resuming skips finished runs unless forced", async () => {

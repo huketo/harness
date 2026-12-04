@@ -29,6 +29,8 @@ export interface ReadContext {
 	resultsRoots: string[];
 	/** Expands a leading `~`. */
 	home: string;
+	/** Skills under `.skills/` that a listed skill requires; their `SKILL.md` is not in the system prompt. */
+	required?: string[];
 }
 
 export interface ToolUse {
@@ -374,7 +376,8 @@ export function readsFromTranscript(transcript: string, ctx: ReadContext): RunRe
 		if (ws) {
 			if (evalMaterial) signal("eval-material", tool, abs);
 			const parts = shown.split("/");
-			if (parts[0] === ".skills" && !(parts.length === 3 && parts[2] === "SKILL.md") && !skillFiles.includes(shown))
+			const prompted = parts.length === 3 && parts[2] === "SKILL.md" && !ctx.required?.includes(parts[1] ?? "");
+			if (parts[0] === ".skills" && !prompted && !skillFiles.includes(shown))
 				skillFiles.push(shown);
 			return;
 		}

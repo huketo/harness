@@ -2,6 +2,8 @@
 name: marketing
 description: "Plan, write, and review product marketing: positioning, launches, PR, community and creator growth, marketing copy, social posts, SEO, signup and onboarding conversion, marketing measurement. Not for UI implementation, image generation, slide decks, or general research."
 license: MIT
+metadata:
+  requires: "writing-for-humans"
 ---
 
 # Marketing

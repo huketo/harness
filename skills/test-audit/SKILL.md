@@ -1,6 +1,8 @@
 ---
 name: test-audit
 description: Audit or prune existing tests for low value, duplication, implementation coupling, or the test-only production seams they keep alive.
+metadata:
+  requires: "tdd"
 ---
 
 # Test Audit
