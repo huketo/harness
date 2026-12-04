@@ -7,13 +7,16 @@
 
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { credentialDenyRules, MANAGED_SETTINGS, managedHookFiles, managedRefusal, shellWord } from "../isolation.ts";
 import { type IterationMeta, type RunMeta, type Suite, validateSuite } from "../schema.ts";
 import { type AgentRunner, agentEnv, buildAgentArgs, parseTranscript, spawnAgent, systemAppendText } from "./agent.ts";
 import { buildPatch, computeChanges } from "./changes.ts";
 import { type CliOptions, DEFAULT_MODEL, DEFAULT_RUNS, DEFAULT_TIMEOUT_SEC, parseCli, USAGE } from "./cli.ts";
 import { copyTree, workspaceExclude } from "./files.ts";
-import { gitText, type Materialized, materializeArm, resolveRef } from "./skills.ts";
+import { readsFromTranscript } from "./reads.ts";
+import { gitText, type Instruction, type Materialized, materializeArm, readInstruction, resolveRef } from "./skills.ts";
 
 export interface Deps {
 	/** This repository's root: local skill paths and `harnessCommit` resolve here. */
@@ -66,7 +69,8 @@ function textDiff(a: string, b: string): string {
 	return res.stdout?.toString() ?? "";
 }
 
-export async function main(argv: string[], partial: Partial<Deps> = {}): Promise<number> {
+/** `managedDirs` are the managed settings folders an isolated run checks; tests pass their own. */
+export async function main(argv: string[], partial: Partial<Deps> = {}, managedDirs: readonly string[] = MANAGED_SETTINGS): Promise<number> {
 	const warn = partial.warn ?? ((l: string) => console.error(l));
 	let opts: CliOptions;
 	try {
@@ -76,14 +80,14 @@ export async function main(argv: string[], partial: Partial<Deps> = {}): Promise
 		return 2;
 	}
 	try {
-		return await execute(opts, { ...defaultDeps(), ...partial });
+		return await execute(opts, { ...defaultDeps(), ...partial }, managedDirs);
 	} catch (e) {
 		warn(`error: ${(e as Error).message}`);
 		return 1;
 	}
 }
 
-async function execute(opts: CliOptions, deps: Deps): Promise<number> {
+async function execute(opts: CliOptions, deps: Deps, managedDirs: readonly string[]): Promise<number> {
 	const { log, warn } = deps;
 	const suiteFile = resolve(deps.cwd, opts.suite);
 	const suiteBytes = readFileSync(suiteFile);
@@ -113,8 +117,8 @@ async function execute(opts: CliOptions, deps: Deps): Promise<number> {
 	for (const a of opts.arms ?? []) if (!(a in suite.arms)) throw new Error(`--arm: unknown arm "${a}"`);
 	for (const a of Object.keys(opts.refs)) {
 		if (!(a in suite.arms)) throw new Error(`--ref: unknown arm "${a}"`);
-		if (!suite.arms[a].skills.some((s) => s.source === "local"))
-			throw new Error(`--ref: arm "${a}" has no local skill`);
+		if (!suite.arms[a].skills.some((s) => s.source === "local") && !suite.arms[a].instructions?.length)
+			throw new Error(`--ref: arm "${a}" has no local skill or instruction file`);
 	}
 	const dashed = cases.filter((c) => c.prompt.startsWith("-")).map((c) => c.id);
 	if (dashed.length) throw new Error(`prompt starts with "-" and would be read as a flag: ${dashed.join(", ")}`);
@@ -141,10 +145,11 @@ async function execute(opts: CliOptions, deps: Deps): Promise<number> {
 		throw new Error(`${metaFile} belongs to suite "${existing.suite}", not "${suite.suite}"`);
 	const model = opts.model ?? existing?.model ?? DEFAULT_MODEL;
 	const effort = opts.effort ?? existing?.effort ?? null;
-	if (existing && (model !== existing.model || effort !== existing.effort))
+	const isolated = opts.isolated ?? existing?.isolated ?? false;
+	if (existing && (model !== existing.model || effort !== existing.effort || isolated !== (existing.isolated ?? false)))
 		throw new Error(
-			`iteration ${iteration} ran model=${existing.model} effort=${existing.effort}; ` +
-				`this invocation asks for model=${model} effort=${effort}. Start a new iteration instead.`,
+			`iteration ${iteration} ran model=${existing.model} effort=${existing.effort} isolated=${existing.isolated ?? false}; ` +
+				`this invocation asks for model=${model} effort=${effort} isolated=${isolated}. Start a new iteration instead.`,
 		);
 	const runs = opts.runs ?? existing?.runs ?? DEFAULT_RUNS;
 
@@ -162,16 +167,14 @@ async function execute(opts: CliOptions, deps: Deps): Promise<number> {
 	const plannedArms = [...new Set(plan.map((p) => p.arm))];
 
 	// Local refs: --ref, else the ref this iteration already recorded, else the skill's ref or HEAD.
+	// An arm's instruction files are read at the same commit as its local skills.
 	const localRefs: Record<string, string> = { ...(existing?.localRefs ?? {}) };
 	for (const arm of plannedArms) {
 		const locals = suite.arms[arm].skills.filter((s) => s.source === "local");
-		if (!locals.length) continue;
+		if (!locals.length && !suite.arms[arm].instructions?.length) continue;
 		const recorded = existing?.localRefs?.[arm];
-		const shas = new Set(
-			locals.map((s) =>
-				resolveRef(deps.repoRoot, opts.refs[arm] ?? recorded ?? ("ref" in s && s.ref ? s.ref : "HEAD")),
-			),
-		);
+		const refs = locals.length ? locals.map((s) => ("ref" in s && s.ref ? s.ref : "HEAD")) : ["HEAD"];
+		const shas = new Set(refs.map((ref) => resolveRef(deps.repoRoot, opts.refs[arm] ?? recorded ?? ref)));
 		if (shas.size > 1) throw new Error(`arm ${arm}: local skills resolve to different commits (${[...shas].join(", ")})`);
 		const sha = [...shas][0];
 		if (recorded && recorded !== sha)
@@ -179,21 +182,44 @@ async function execute(opts: CliOptions, deps: Deps): Promise<number> {
 		localRefs[arm] = sha;
 	}
 	const harnessCommit = gitText(["rev-parse", "HEAD"], deps.repoRoot);
+	const home = deps.env.HOME ?? homedir();
+	// The person's settings files, and the credential denials the installer put there, do not load in an isolated run.
+	const isolation = isolated
+		? { permissions: { deny: credentialDenyRules({ home, claudeDir: deps.env.CLAUDE_CONFIG_DIR ?? join(home, ".claude") }) } }
+		: undefined;
+	const appends = (arm: string) => suite.arms[arm].skills.length > 0 || (suite.arms[arm].instructions?.length ?? 0) > 0;
 
 	if (opts.dryRun) {
 		log(`suite ${suite.suite} v${suite.version}: iteration ${iteration} (${existing ? "resume" : "new"}) in ${iterDir}`);
-		log(`model ${model} effort ${effort ?? "-"} runs ${runs} parallel ${opts.parallel}`);
+		log(`model ${model} effort ${effort ?? "-"} runs ${runs} parallel ${opts.parallel} isolated ${isolated ? "yes" : "no"}`);
 		for (const arm of plannedArms) {
-			const skills = suite.arms[arm].skills;
+			const { skills, instructions = [] } = suite.arms[arm];
 			if (!skills.length) log(`arm ${arm}: no skills`);
 			for (const s of skills) {
 				if (s.source === "local") log(`arm ${arm}: local ${s.path} @ ${localRefs[arm]}`);
 				else log(`arm ${arm}: ${s.source} ${suite.sources[s.source].repo} ${s.path} @ ${suite.sources[s.source].commit}`);
 			}
+			for (const path of instructions) log(`arm ${arm}: instructions ${path} @ ${localRefs[arm]}`);
+		}
+		const args = buildAgentArgs({ prompt: "<prompt>", model, effort, appendFile: null, isolation });
+		log(`command: ${deps.agentCommand} ${args.map((a) => (a === "<prompt>" ? a : shellWord(a))).join(" ")}`);
+		const appending = plannedArms.filter(appends);
+		if (appending.length) log(`arms ${appending.join(", ")} add: --append-system-prompt-file <run-dir>.system.md`);
+		if (isolated) {
+			const managed = managedHookFiles(managedDirs);
+			log(managed.length ? `a real run would refuse: managed settings not shown hook-free: ${managed.join(", ")}` : "managed settings: none define hooks or a policy helper");
 		}
 		for (const p of plan) log(`${p.caseId} ${p.arm} run-${p.run}${p.skip ? " (skip: meta.json exists)" : ""}`);
 		log(`${plan.filter((p) => !p.skip).length} to run, ${plan.filter((p) => p.skip).length} to skip`);
 		return 0;
+	}
+
+	if (isolated) {
+		const managed = managedHookFiles(managedDirs);
+		if (managed.length) {
+			log(managedRefusal(managed));
+			return 2;
+		}
 	}
 
 	// Iteration files.
@@ -213,6 +239,7 @@ async function execute(opts: CliOptions, deps: Deps): Promise<number> {
 		arms: union(existing?.arms, plannedArms),
 		sources: suite.sources,
 		localRefs,
+		isolated,
 	};
 	writeFileSync(metaFile, json(meta));
 
@@ -220,7 +247,8 @@ async function execute(opts: CliOptions, deps: Deps): Promise<number> {
 	const todo = plan.filter((p) => !p.skip);
 	const tmpIter = join(deps.tmpRoot, suite.suite, `iteration-${iteration}`);
 	const materialized = new Map<string, Materialized[]>();
-	for (const arm of new Set(todo.map((p) => p.arm)))
+	const instructions = new Map<string, Instruction[]>();
+	for (const arm of new Set(todo.map((p) => p.arm))) {
 		materialized.set(
 			arm,
 			materializeArm(suite.arms[arm], join(tmpIter, ".materialized", arm), {
@@ -230,6 +258,8 @@ async function execute(opts: CliOptions, deps: Deps): Promise<number> {
 				localSha: localRefs[arm],
 			}),
 		);
+		instructions.set(arm, (suite.arms[arm].instructions ?? []).map((path) => readInstruction(deps.repoRoot, localRefs[arm], path)));
+	}
 
 	// A case judgement compares arms; any new run makes the old one stale.
 	for (const caseId of new Set(todo.map((p) => p.caseId))) {
@@ -250,6 +280,7 @@ async function execute(opts: CliOptions, deps: Deps): Promise<number> {
 		const label = `${p.caseId} ${p.arm} run-${p.run}`;
 		try {
 			const skills = materialized.get(p.arm) ?? [];
+			const armInstructions = instructions.get(p.arm) ?? [];
 			const tmpRun = join(tmpIter, p.caseId, p.arm, `run-${p.run}`);
 			const sysFile = `${tmpRun}.system.md`;
 			const outRun = join(iterDir, p.caseId, p.arm, `run-${p.run}`);
@@ -262,10 +293,11 @@ async function execute(opts: CliOptions, deps: Deps): Promise<number> {
 			if (fixture) copyTree(fixture, tmpRun, workspaceExclude);
 			for (const s of skills) copyTree(s.dir, join(tmpRun, ".skills", s.meta.name));
 			let appendFile: string | null = null;
-			if (skills.length) {
-				const text = systemAppendText(
-					skills.map((s) => ({ name: s.meta.name, skillMd: readFileSync(join(s.dir, "SKILL.md"), "utf8") })),
-				);
+			if (skills.length || armInstructions.length) {
+				const text = systemAppendText({
+					instructions: armInstructions.map((i) => ({ path: i.meta.path, text: i.text })),
+					skills: skills.map((s) => ({ name: s.meta.name, skillMd: readFileSync(join(s.dir, "SKILL.md"), "utf8") })),
+				});
 				writeFileSync(sysFile, text);
 				writeFileSync(join(outRun, "system-append.md"), text);
 				appendFile = sysFile;
@@ -275,7 +307,7 @@ async function execute(opts: CliOptions, deps: Deps): Promise<number> {
 			const t0 = performance.now();
 			const outcome = await deps.runAgent({
 				command: deps.agentCommand,
-				args: buildAgentArgs({ prompt: c.prompt, model, effort, appendFile }),
+				args: buildAgentArgs({ prompt: c.prompt, model, effort, appendFile, isolation }),
 				cwd: tmpRun,
 				env: deps.env,
 				timeoutMs: (c.timeoutSec ?? DEFAULT_TIMEOUT_SEC) * 1000,
@@ -283,7 +315,15 @@ async function execute(opts: CliOptions, deps: Deps): Promise<number> {
 				stderrPath: join(outRun, "stderr.log"),
 			});
 			const secs = Math.round((performance.now() - t0) / 100) / 10;
-			const summary = parseTranscript(existsSync(transcriptFile) ? readFileSync(transcriptFile, "utf8") : "");
+			const transcript = existsSync(transcriptFile) ? readFileSync(transcriptFile, "utf8") : "";
+			const summary = parseTranscript(transcript);
+			const reads = readsFromTranscript(transcript, {
+				workspace: tmpRun,
+				runsRoot: deps.tmpRoot,
+				own: [sysFile, join(tmpIter, ".materialized", p.arm)],
+				resultsRoots: [outRoot],
+				home,
+			});
 			writeFileSync(join(outRun, "final.md"), summary.final ?? "");
 			const captured = join(outRun, "workspace");
 			copyTree(tmpRun, captured, workspaceExclude);
@@ -306,6 +346,9 @@ async function execute(opts: CliOptions, deps: Deps): Promise<number> {
 				skills: skills.map((s) => s.meta),
 				suiteVersion: suite.version,
 				harnessCommit,
+				instructions: armInstructions.map((i) => i.meta),
+				isolated,
+				reads,
 			};
 			writeFileSync(join(outRun, "meta.json"), json(runMeta));
 			if (outcome.rc === 0 && !outcome.timedOut) ok++;

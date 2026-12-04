@@ -8,7 +8,8 @@ import { checkFrontmatter } from "../check-repo.ts";
 import type { AgentInvocation } from "./lib/run/agent.ts";
 import { gitText } from "./lib/run/skills.ts";
 import { parseRouting } from "./lib/route/cases.ts";
-import { descriptionOf, readDescriptions, ROUTE_SCOPE, ROUTE_SETTINGS, ROUTER_SYSTEM, routeArgs, routeRequest } from "./lib/route/classify.ts";
+import { isolationSettings } from "./lib/isolation.ts";
+import { descriptionOf, readDescriptions, ROUTE_SCOPE, ROUTER_SYSTEM, routeArgs, routeRequest } from "./lib/route/classify.ts";
 import { main, type RouteResults } from "./lib/route/runner.ts";
 
 const roots: string[] = [];
@@ -238,7 +239,7 @@ describe("description-based routing run", () => {
 		assert.match(out, /5 prompts, 5 classification calls/);
 		assert.match(out, /p04 expect none +\| Fix the build\./);
 		assert.match(out, /claude -p <request> --model claude-opus-5-5 /);
-		assert.ok(out.includes(` --safe-mode --setting-sources "" --settings ${JSON.stringify(ROUTE_SETTINGS)} --max-turns 1 `));
+		assert.ok(out.includes(` --safe-mode --setting-sources "" --settings ${JSON.stringify(isolationSettings())} --max-turns 1 `));
 		assert.deepEqual(readdirSync(join(t.runDir, "..", "..")), [], "a dry run writes nothing");
 	});
 
@@ -402,7 +403,7 @@ describe("design routing cases", () => {
 
 
 test("a paid run is refused while managed settings define hooks; a description with NUL is refused by name", async () => {
-	const { managedHookFiles, descriptionOf } = await import("./lib/route/classify.ts");
+	const { managedHookFiles } = await import("./lib/isolation.ts");
 	const { mkdtempSync, writeFileSync, rmSync } = await import("node:fs");
 	const { tmpdir } = await import("node:os");
 	const { join } = await import("node:path");

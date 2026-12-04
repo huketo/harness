@@ -23,6 +23,11 @@
  * starts as a copy of `fixtures/<case.fixture>/`. `k` starts at 1. The grader
  * evaluates file checks from `changes.json` and `workspace/` alone; it never
  * needs the original fixture.
+ *
+ * Versions: a field added to `IterationMeta` or `RunMeta` is optional, and an
+ * iteration written before it existed is read with the default its comment
+ * names. `judge.json` carries `version`; a file without it is version 1 (one
+ * judge call over run 1) and is read as `CaseJudgement` with one pass.
  */
 
 import { existsSync, lstatSync, readFileSync, statSync } from "node:fs";
@@ -55,6 +60,15 @@ export type SkillRef =
 export interface Arm {
 	/** Empty for the no-skill baseline. */
 	skills: SkillRef[];
+	/**
+	 * Always-loaded instructions: literal paths (not pathspecs) of regular files
+	 * relative to this repository's root, read at the arm's local ref like its
+	 * local skills, whose text the runner adds to
+	 * the system prompt before the skills. With `--isolated` they replace the
+	 * person's own CLAUDE.md, AGENTS.md, and plugin rules, so arms that differ
+	 * only here measure those instructions.
+	 */
+	instructions?: string[];
 	note?: string;
 }
 
@@ -127,8 +141,10 @@ export interface IterationMeta {
 	cases: string[];
 	arms: string[];
 	sources: Record<string, GitSource>;
-	/** Resolved commit SHA of every local skill ref, keyed by arm. */
+	/** Resolved commit SHA of every arm's local skills and instructions, keyed by arm. */
 	localRefs: Record<string, string>;
+	/** Whether runs used the isolated invocation (`--isolated`); absent means false. */
+	isolated?: boolean;
 }
 
 export interface MaterializedSkill {
@@ -139,6 +155,45 @@ export interface MaterializedSkill {
 	path: string;
 	/** SHA-256 over the copied files (sorted relative POSIX path + NUL + bytes + NUL). */
 	sha256: string;
+}
+
+/** One always-loaded instruction file as it was added to the system prompt. */
+export interface MaterializedInstruction {
+	/** Relative to this repository's root. */
+	path: string;
+	commit: string;
+	/** SHA-256 of the file's bytes. */
+	sha256: string;
+}
+
+/**
+ * - `other-run`: a path under the runs root (`/tmp/skill-eval`) outside this run's workspace.
+ * - `history`: a git command that reads history (`git log`, `git show`, `git diff`, ...).
+ * - `results`: a path in a results directory (`var/skill-eval` or the runner's out root).
+ * - `eval-material`: a path in an `evals/` directory or named `METHOD.md`, inside the workspace (judged below it) or outside.
+ */
+export type ReadSignalKind = "other-run" | "history" | "results" | "eval-material";
+
+/** A lead that a run may have seen another run, history, or its own grading; confirm it in `transcript.jsonl`. */
+export interface ReadSignal {
+	kind: ReadSignalKind;
+	/** The tool that made the call (`Read`, `Glob`, `Grep`, `Bash`). */
+	tool: string;
+	/** The path or command, cut to 200 characters. */
+	detail: string;
+}
+
+/** What a run read, from the tool calls in its transcript. */
+export interface RunReads {
+	/**
+	 * `Read` file paths, `Glob` and `Grep` paths, and the file arguments of read
+	 * commands in `Bash`, deduplicated in first-read order: relative POSIX paths
+	 * inside the workspace, absolute paths outside it.
+	 */
+	files: string[];
+	/** Paths under `.skills/` other than a skill's `SKILL.md`, whose text is already in the system prompt. */
+	skillFiles: string[];
+	signals: ReadSignal[];
 }
 
 export interface RunMeta {
@@ -162,6 +217,12 @@ export interface RunMeta {
 	skills: MaterializedSkill[];
 	suiteVersion: number;
 	harnessCommit: string;
+	/** Absent means none. */
+	instructions?: MaterializedInstruction[];
+	/** Whether the run used the isolated invocation; absent means false. */
+	isolated?: boolean;
+	/** Absent in runs recorded before reads were kept. */
+	reads?: RunReads;
 }
 
 export interface Changes {
@@ -199,9 +260,18 @@ export interface ArmJudgement {
 	summary: string;
 }
 
-export interface CaseJudgement {
-	case: string;
-	judgeModel: string;
+/**
+ * Label orders of the judge calls over one packet:
+ * - `shuffled`: the arms shuffled by `seed`, labelled A, B, ... in that order.
+ * - `reversed`: the same order labelled back to front, so every pair of arms
+ *   appears in the other order.
+ */
+export const JUDGE_ORDERS = ["shuffled", "reversed"] as const;
+export type JudgeOrder = (typeof JUDGE_ORDERS)[number];
+
+/** One judge call over one packet. */
+export interface JudgePass {
+	order: JudgeOrder;
 	/** Seed of the label shuffle. */
 	seed: number;
 	/** Blind label (e.g. "A") → arm key. */
@@ -210,6 +280,27 @@ export interface CaseJudgement {
 	ranking: string[];
 	perArm: Record<string, ArmJudgement>;
 	rationale: string;
+}
+
+/** The judge calls over one packet: run `run` of every judged arm. */
+export interface RunJudgement {
+	run: number;
+	/** In `JUDGE_ORDERS` order. */
+	passes: JudgePass[];
+	/** Whether every pass gave the same ranking; `null` with a single pass. */
+	rankingsAgree: boolean | null;
+}
+
+export const JUDGEMENT_VERSION = 2;
+
+export interface CaseJudgement {
+	version: typeof JUDGEMENT_VERSION;
+	case: string;
+	judgeModel: string;
+	/** Judge calls per packet: 1, or 2 when the second sees the labels reversed. */
+	passes: number;
+	/** One entry per judged run index, ascending. */
+	runs: RunJudgement[];
 }
 
 /** Returns human-readable errors; an empty array means the suite is valid. */
@@ -237,6 +328,17 @@ export function validateSuite(suite: Suite, suiteFile: string): string[] {
 			if (!name) errors.push(`arms.${key}: empty skill path`);
 			else if (names.has(name)) errors.push(`arms.${key}: duplicate skill name "${name}"`);
 			else names.add(name);
+		}
+		if (arm.instructions !== undefined) {
+			if (!Array.isArray(arm.instructions)) errors.push(`arms.${key}: instructions must be an array of paths`);
+			else {
+				for (const path of arm.instructions) {
+					const parts = typeof path === "string" ? path.split("/") : [];
+					if (!parts.length || path.startsWith("/") || parts.some((p) => p === "" || p === "." || p === ".."))
+						errors.push(`arms.${key}: instruction path "${path}" must be relative, without empty, "." or ".." segments`);
+				}
+				if (new Set(arm.instructions).size !== arm.instructions.length) errors.push(`arms.${key}: duplicate instruction path`);
+			}
 		}
 	}
 	const ids = new Set<string>();

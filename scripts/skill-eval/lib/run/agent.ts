@@ -6,6 +6,7 @@
 
 import { spawn } from "node:child_process";
 import { closeSync, openSync } from "node:fs";
+import { isolationArgs } from "../isolation.ts";
 import type { RunMeta } from "../schema.ts";
 
 export interface AgentInvocation {
@@ -27,14 +28,31 @@ export interface AgentOutcome {
 
 export type AgentRunner = (inv: AgentInvocation) => Promise<AgentOutcome>;
 
-export function systemAppendText(skills: { name: string; skillMd: string }[]): string {
-	const head = [
-		"# Installed skills",
-		"",
-		"The user has installed the following skill(s) for this session. Their full instructions are below and apply to this task as if the user had invoked them. Each skill's other files are readable under `.skills/<name>/` relative to the working directory; resolve relative links in a skill against its directory.",
-	].join("\n");
-	const sections = skills.map((s) => `## Skill: ${s.name}\n\n${s.skillMd.trimEnd()}`);
-	return `${[head, ...sections].join("\n\n").trimEnd()}\n`;
+/** The appended system prompt: the arm's always-loaded instructions, then its skills. */
+export function systemAppendText(arm: {
+	instructions: { path: string; text: string }[];
+	skills: { name: string; skillMd: string }[];
+}): string {
+	const parts: string[] = [];
+	if (arm.instructions.length)
+		parts.push(
+			[
+				"# Always-loaded instructions",
+				"",
+				"The following instruction files are loaded into every session in this environment, the way a CLAUDE.md or AGENTS.md file is. Follow them.",
+			].join("\n"),
+			...arm.instructions.map((i) => `## ${i.path}\n\n${i.text.trimEnd()}`),
+		);
+	if (arm.skills.length)
+		parts.push(
+			[
+				"# Installed skills",
+				"",
+				"The user has installed the following skill(s) for this session. Their full instructions are below and apply to this task as if the user had invoked them. Each skill's other files are readable under `.skills/<name>/` relative to the working directory; resolve relative links in a skill against its directory.",
+			].join("\n"),
+			...arm.skills.map((s) => `## Skill: ${s.name}\n\n${s.skillMd.trimEnd()}`),
+		);
+	return `${parts.join("\n\n").trimEnd()}\n`;
 }
 
 export function buildAgentArgs(opts: {
@@ -42,13 +60,14 @@ export function buildAgentArgs(opts: {
 	model: string;
 	effort: string | null;
 	appendFile: string | null;
+	/** Present for an isolated run: settings merged into the isolation `--settings`. */
+	isolation?: Record<string, unknown>;
 }): string[] {
 	const args = ["-p", opts.prompt, "--model", opts.model];
 	if (opts.effort) args.push("--effort", opts.effort);
+	args.push("--output-format", "stream-json", "--verbose");
+	if (opts.isolation) args.push(...isolationArgs(opts.isolation));
 	args.push(
-		"--output-format",
-		"stream-json",
-		"--verbose",
 		"--disable-slash-commands",
 		"--no-session-persistence",
 		"--strict-mcp-config",

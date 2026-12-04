@@ -14,9 +14,8 @@ import { DEFAULT_MODEL } from "../run/cli.ts";
 import { type Deps, defaultDeps } from "../run/runner.ts";
 import { gitText } from "../run/skills.ts";
 import { parseRouting, type RoutePrompt } from "./cases.ts";
+import { MANAGED_SETTINGS, managedHookFiles, managedRefusal, shellWord } from "../isolation.ts";
 import {
-	MANAGED_SETTINGS,
-	managedHookFiles,
 	gradeAnswer,
 	readDescriptions,
 	ROUTE_SCOPE,
@@ -115,8 +114,6 @@ export async function main(argv: string[], partial: Partial<Deps> = {}, managedD
 	}
 }
 
-const shellWord = (arg: string) => (/^[\w./=:@-]+$/.test(arg) ? arg : JSON.stringify(arg));
-
 async function execute(opts: RouteOptions, deps: Deps, managedDirs: readonly string[]): Promise<number> {
 	const { log } = deps;
 	const casesFile = resolve(deps.cwd, opts.cases);
@@ -141,7 +138,7 @@ async function execute(opts: RouteOptions, deps: Deps, managedDirs: readonly str
 
 	const managed = managedHookFiles(managedDirs);
 	if (managed.length) {
-		log(`refused: these managed settings could not be verified as hook-free (a hook, a policy helper, or a path that cannot be read); managed hooks run even in --safe-mode and could add context to each call: ${managed.join(", ")}. Run on a machine without managed policy.`);
+		log(managedRefusal(managed));
 		return 2;
 	}
 	const startedAt = deps.now();

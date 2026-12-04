@@ -2,12 +2,12 @@ import { parseArgs } from "node:util";
 import { KEY_PATTERN } from "../schema.ts";
 
 export const DEFAULT_MODEL = "claude-opus-5-5";
-export const DEFAULT_RUNS = 1;
+export const DEFAULT_RUNS = 2;
 export const DEFAULT_PARALLEL = 3;
 export const DEFAULT_TIMEOUT_SEC = 900;
 
 export const USAGE =
-	"usage: node scripts/skill-eval/run.ts --suite <suite.json> [--iteration <n>] [--case <id,...>] [--arm <key,...>] [--runs <n>] [--model <m>] [--effort <e>] [--parallel <p>] [--ref <arm>=<gitref>] [--out-root <dir>] [--force] [--dry-run]";
+	"usage: node scripts/skill-eval/run.ts --suite <suite.json> [--iteration <n>] [--case <id,...>] [--arm <key,...>] [--runs <n>] [--model <m>] [--effort <e>] [--parallel <p>] [--ref <arm>=<gitref>] [--isolated] [--out-root <dir>] [--force] [--dry-run]";
 
 export interface CliOptions {
 	suite: string;
@@ -22,6 +22,11 @@ export interface CliOptions {
 	/** `--ref <arm>=<gitref>` overrides, keyed by arm. */
 	refs: Record<string, string>;
 	outRoot?: string;
+	/**
+	 * Run without the person's Claude Code settings, CLAUDE.md, hooks, and plugins (`../isolation.ts`).
+	 * Undefined when not given, so a resumed iteration keeps its recorded value.
+	 */
+	isolated?: boolean;
 	force: boolean;
 	dryRun: boolean;
 }
@@ -53,6 +58,7 @@ export function parseCli(argv: string[]): CliOptions {
 			parallel: { type: "string" },
 			ref: { type: "string", multiple: true },
 			"out-root": { type: "string" },
+			isolated: { type: "boolean" },
 			force: { type: "boolean", default: false },
 			"dry-run": { type: "boolean", default: false },
 		},
@@ -79,6 +85,7 @@ export function parseCli(argv: string[]): CliOptions {
 		parallel: positiveInt("--parallel", values.parallel) ?? DEFAULT_PARALLEL,
 		refs,
 		outRoot: values["out-root"],
+		isolated: values.isolated,
 		force: values.force ?? false,
 		dryRun: values["dry-run"] ?? false,
 	};

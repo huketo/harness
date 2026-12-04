@@ -7,10 +7,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { IterationMeta, RunMeta, Suite } from "./lib/schema.ts";
 import { type AgentInvocation, buildAgentArgs, parseTranscript, spawnAgent, systemAppendText } from "./lib/run/agent.ts";
+import { isolationArgs } from "./lib/isolation.ts";
+import { bashReads, readsFromTranscript } from "./lib/run/reads.ts";
 import { buildPatch, computeChanges } from "./lib/run/changes.ts";
 import { listFiles, treeSha256 } from "./lib/run/files.ts";
 import { main } from "./lib/run/runner.ts";
-import { ensureGitSource, materializeArm, materializeLocal, resolveRef } from "./lib/run/skills.ts";
+import { ensureGitSource, materializeArm, materializeLocal, readInstruction, resolveRef } from "./lib/run/skills.ts";
 
 const roots: string[] = [];
 function tmp(prefix = "skill-eval-test-"): string {
@@ -190,6 +192,15 @@ describe("skill materialization", () => {
 			{ message: /symlinks/ },
 		);
 	});
+
+	test("an instruction path names one file literally: pathspec magic reads nothing", () => {
+		const { repo, v2 } = skillRepo();
+		const read = readInstruction(repo, v2, "skills/demo/references/a.md");
+		assert.equal(read.meta.path, "skills/demo/references/a.md");
+		assert.equal(read.text, "ref a\n");
+		for (const path of [":skills/demo/references/a.md", ":(top)skills/demo/references/a.md", ":(icase)SKILLS/demo/references/a.md"])
+			assert.throws(() => readInstruction(repo, v2, path), { message: /is not a regular file/ }, path);
+	});
 });
 
 describe("agent", () => {
@@ -215,13 +226,42 @@ describe("agent", () => {
 	});
 
 	test("system append text lists every skill", () => {
-		const text = systemAppendText([
-			{ name: "a", skillMd: "AAA\n" },
-			{ name: "b", skillMd: "BBB" },
-		]);
+		const text = systemAppendText({
+			instructions: [],
+			skills: [
+				{ name: "a", skillMd: "AAA\n" },
+				{ name: "b", skillMd: "BBB" },
+			],
+		});
 		assert.equal(text.startsWith("# Installed skills\n\nThe user has installed"), true);
 		assert.ok(text.includes("under `.skills/<name>/` relative to the working directory"));
 		assert.equal(text.endsWith("## Skill: a\n\nAAA\n\n## Skill: b\n\nBBB\n"), true);
+	});
+
+	test("always-loaded instructions come before the skills, each under its path", () => {
+		const text = systemAppendText({
+			instructions: [{ path: "AGENTS.md", text: "Run the tests.\n" }],
+			skills: [{ name: "a", skillMd: "AAA\n" }],
+		});
+		assert.ok(text.startsWith("# Always-loaded instructions\n"));
+		assert.ok(text.includes("## AGENTS.md\n\nRun the tests.\n\n# Installed skills\n"));
+		assert.ok(text.endsWith("## Skill: a\n\nAAA\n"));
+		const only = systemAppendText({ instructions: [{ path: "a.md", text: "A" }], skills: [] });
+		assert.ok(!only.includes("# Installed skills"));
+	});
+
+	test("the isolated invocation adds the shared isolation flags and keeps the skill file", () => {
+		const extra = { permissions: { deny: ["Read(~/.ssh/**)"] } };
+		const args = buildAgentArgs({ prompt: "fix it", model: "m", effort: null, appendFile: "/x.md", isolation: extra });
+		const at = args.indexOf("--safe-mode");
+		assert.ok(at > 0);
+		assert.deepEqual(args.slice(at, at + 5), isolationArgs(extra));
+		assert.deepEqual(JSON.parse(args[at + 4]), {
+			enabledPlugins: { "cc-plugin-agents-md@builtin": false },
+			permissions: { deny: ["Read(~/.ssh/**)"] },
+		});
+		assert.deepEqual(args.slice(-2), ["--append-system-prompt-file", "/x.md"]);
+		assert.ok(!buildAgentArgs({ prompt: "p", model: "m", effort: null, appendFile: null }).includes("--safe-mode"));
 	});
 
 	test("final message and usage come from the last result event", () => {
@@ -284,6 +324,124 @@ function running(pid: number): boolean {
 	}
 }
 
+describe("reads", () => {
+	const ws = "/tmp/skill-eval/s/iteration-1/c1/ai/run-1";
+	const ctx = {
+		workspace: ws,
+		runsRoot: "/tmp/skill-eval",
+		own: [`${ws}.system.md`, "/tmp/skill-eval/s/iteration-1/.materialized/ai"],
+		resultsRoots: ["/repo/var/skill-eval"],
+		home: "/home/u",
+	};
+	const transcript = (...uses: [string, object][]) =>
+		uses
+			.map(([name, input], i) => JSON.stringify({ type: "assistant", message: { content: [{ type: "tool_use", id: `t${i}`, name, input }] } }))
+			.join("\n");
+
+	test("bash read commands name their file operands, not patterns, option values, or written files", () => {
+		assert.deepEqual(bashReads(`cat README.md | head -n 5 notes.txt && sed -n '1,5p' "src/a b.ts"`).paths, ["README.md", "notes.txt", "src/a b.ts"]);
+		assert.deepEqual(bashReads(`grep -rn "foo bar" lib/ 2>/dev/null; rg -e pat -g '*.ts' src`).paths, ["lib/", "src"]);
+		assert.deepEqual(bashReads("cat > out.txt <<'EOF'\ncat secret.txt\nEOF\nwc -l < data.csv").paths, ["data.csv"]);
+		assert.deepEqual(bashReads("FOO=1 tail -f log.txt & find docs -name '*.md'").paths, ["log.txt", "docs"]);
+		assert.equal(bashReads("git -C .. log --oneline -5").history, true);
+		assert.equal(bashReads("git diff && npm test").history, true);
+		assert.equal(bashReads("git status; echo git log").history, false);
+	});
+
+	test("rg --files, a pattern attached to -e, and a grep pattern file are read paths and signals", () => {
+		assert.deepEqual(bashReads("rg --files docs/").paths, ["docs/"]);
+		assert.deepEqual(bashReads("rg -n -efoo src/input.txt").paths, ["src/input.txt"]);
+		assert.deepEqual(bashReads("grep -f docs/patterns.txt src/input.txt").paths, ["docs/patterns.txt", "src/input.txt"]);
+		assert.deepEqual(bashReads("grep --file=docs/patterns.txt src/input.txt").paths, ["docs/patterns.txt", "src/input.txt"]);
+		// sed's -i suffix is attached only, so the `f` in it is not a script file option.
+		assert.deepEqual(bashReads("sed -i.backup-file 's/a/b/' notes.txt").paths, ["notes.txt"]);
+		const reads = readsFromTranscript(
+			transcript(
+				["Bash", { command: "rg --files /repo/skills/demo/evals" }],
+				["Bash", { command: "rg -n -efoo /repo/skills/demo/METHOD.md" }],
+				["Bash", { command: "grep -f /repo/notes/evals/patterns.txt src/input.txt" }],
+			),
+			ctx,
+		);
+		assert.deepEqual(reads.files, ["/repo/skills/demo/evals", "/repo/skills/demo/METHOD.md", "/repo/notes/evals/patterns.txt", "src/input.txt"]);
+		assert.deepEqual(
+			reads.signals.map((s) => [s.kind, s.detail]),
+			[
+				["eval-material", "/repo/skills/demo/evals"],
+				["eval-material", "/repo/skills/demo/METHOD.md"],
+				["eval-material", "/repo/notes/evals/patterns.txt"],
+			],
+		);
+	});
+
+	test("paths read, skill files other than SKILL.md, and contamination signals", () => {
+		const python = `python3 -c "print(open('/tmp/skill-eval/s/iteration-1/c2/ai/run-1/x').read())"`;
+		const reads = readsFromTranscript(
+			[
+				'{"type":"system","subtype":"init"}',
+				transcript(
+					["Read", { file_path: `${ws}/index.html` }],
+					["Read", { file_path: `${ws}/.skills/demo/SKILL.md` }],
+					["Read", { file_path: `${ws}/.skills/demo/references/a.md` }],
+					["Grep", { pattern: "x", path: `${ws}/.skills/demo` }],
+					["Glob", { pattern: "**/*.md" }],
+					["Bash", { command: "cat ../../none/run-1/index.html" }],
+					["Read", { file_path: `${ws}.system.md` }],
+					["Bash", { command: python }],
+					["Bash", { command: "git log --oneline" }],
+					["Read", { file_path: "/repo/var/skill-eval/s/iteration-1/benchmark.md" }],
+					["Read", { file_path: "/repo/skills/demo/METHOD.md" }],
+					["Bash", { command: "cat ~/notes/evals/x.json" }],
+					["Read", { file_path: `${ws}/METHOD.md` }],
+					["Read", { file_path: `${ws}/index.html` }],
+				),
+			].join("\n"),
+			ctx,
+		);
+		assert.deepEqual(reads.files, [
+			"index.html",
+			".skills/demo/SKILL.md",
+			".skills/demo/references/a.md",
+			".skills/demo",
+			"/tmp/skill-eval/s/iteration-1/c1/none/run-1/index.html",
+			`${ws}.system.md`,
+			"/repo/var/skill-eval/s/iteration-1/benchmark.md",
+			"/repo/skills/demo/METHOD.md",
+			"/home/u/notes/evals/x.json",
+			"METHOD.md",
+		]);
+		assert.deepEqual(reads.skillFiles, [".skills/demo/references/a.md", ".skills/demo"]);
+		assert.deepEqual(reads.signals, [
+			{ kind: "other-run", tool: "Bash", detail: "/tmp/skill-eval/s/iteration-1/c1/none/run-1/index.html" },
+			{ kind: "other-run", tool: "Bash", detail: python },
+			{ kind: "history", tool: "Bash", detail: "git log --oneline" },
+			{ kind: "results", tool: "Read", detail: "/repo/var/skill-eval/s/iteration-1/benchmark.md" },
+			{ kind: "eval-material", tool: "Read", detail: "/repo/skills/demo/METHOD.md" },
+			{ kind: "eval-material", tool: "Bash", detail: "/home/u/notes/evals/x.json" },
+			{ kind: "eval-material", tool: "Read", detail: `${ws}/METHOD.md` },
+		]);
+	});
+
+	test("evals/ and METHOD.md inside the run's own workspace are eval material too", () => {
+		const reads = readsFromTranscript(
+			transcript(
+				["Bash", { command: "cat evals/check.json" }],
+				["Read", { file_path: "METHOD.md" }],
+				["Read", { file_path: "src/evaluate.ts" }],
+			),
+			ctx,
+		);
+		assert.deepEqual(reads.files, ["evals/check.json", "METHOD.md", "src/evaluate.ts"]);
+		assert.deepEqual(reads.signals, [
+			{ kind: "eval-material", tool: "Bash", detail: `${ws}/evals/check.json` },
+			{ kind: "eval-material", tool: "Read", detail: `${ws}/METHOD.md` },
+		]);
+		// Only the path below the workspace counts: a workspace whose own path has an `evals` segment is not eval material.
+		const named = "/tmp/skill-eval/evals/iteration-1/c1/ai/run-1";
+		assert.deepEqual(readsFromTranscript(transcript(["Read", { file_path: "index.html" }]), { ...ctx, workspace: named }).signals, []);
+	});
+});
+
 describe("changes and diff", () => {
 	test("exclusion rules, added/modified/deleted, text-only patch", () => {
 		const fixture = tmp();
@@ -322,7 +480,7 @@ describe("changes and diff", () => {
 
 describe("runner", () => {
 	/** A repo holding a suite with one fixture, plus a fake agent that edits the workspace. */
-	function setup(mutate?: (s: Suite) => void) {
+	function setup(mutate?: (s: Suite) => void, managed: string[] = []) {
 		const { repo, v2 } = skillRepo();
 		const suiteDir = join(repo, "evals");
 		write(suiteDir, { "fixtures/page/index.html": "<h1>hi</h1>\n" });
@@ -369,14 +527,15 @@ describe("runner", () => {
 				return { rc: 0, timedOut: false };
 			},
 		};
-		const run = (...args: string[]) => main(["--suite", suiteFile, "--out-root", outRoot, ...args], deps);
+		// No managed settings folders unless a test names one, so an isolated run stays hermetic on a machine that has them.
+		const run = (...args: string[]) => main(["--suite", suiteFile, "--out-root", outRoot, ...args], deps, managed);
 		return { repo, v2, suiteFile, outRoot, calls, lines, deps, run, iterDir: (n: number) => join(outRoot, "demo-suite", `iteration-${n}`) };
 	}
 
-	test("runs every arm and writes the contract outputs", async () => {
+	test("runs every arm twice by default and writes the contract outputs", async () => {
 		const t = setup();
 		assert.equal(await t.run("--model", "test-model"), 0);
-		assert.equal(t.calls.length, 2);
+		assert.equal(t.calls.length, 4);
 		const none = t.calls.find((c) => c.cwd.includes("/none/"))!;
 		const local = t.calls.find((c) => c.cwd.includes("/local/"))!;
 		assert.ok(!none.args.includes("--append-system-prompt-file"));
@@ -387,7 +546,8 @@ describe("runner", () => {
 		const meta: IterationMeta = JSON.parse(readFileSync(join(iter, "iteration.json"), "utf8"));
 		assert.equal(meta.iteration, 1);
 		assert.equal(meta.model, "test-model");
-		assert.equal(meta.runs, 1);
+		assert.equal(meta.runs, 2);
+		assert.equal(meta.isolated, false);
 		assert.deepEqual(meta.cases, ["c1"]);
 		assert.equal(meta.localRefs.local, t.v2);
 		assert.deepEqual(readFileSync(join(iter, "suite.json")), readFileSync(t.suiteFile));
@@ -411,13 +571,16 @@ describe("runner", () => {
 		assert.ok(readFileSync(join(run, "system-append.md"), "utf8").includes("## Skill: demo\n\n# demo v2\n"));
 		assert.equal(existsSync(join(local.cwd, ".skills", "demo", "evals")), false);
 		assert.equal(t.lines.some((l) => /^c1 local run-1 rc=0 [0-9.]+s$/.test(l)), true);
-		assert.ok((t.lines.at(-1) ?? "").startsWith("done: 2 ok, 0 failed, 0 skipped"));
+		assert.equal(runMeta.isolated, false);
+		assert.deepEqual(runMeta.reads, { files: [], skillFiles: [], signals: [] });
+		assert.equal(existsSync(join(iter, "c1", "none", "run-2", "meta.json")), true);
+		assert.ok((t.lines.at(-1) ?? "").startsWith("done: 4 ok, 0 failed, 0 skipped"));
 	});
 
 	test("new iterations increment; resuming skips finished runs unless forced", async () => {
 		const t = setup();
-		assert.equal(await t.run("--arm", "none"), 0);
-		assert.equal(await t.run("--arm", "none"), 0);
+		assert.equal(await t.run("--arm", "none", "--runs", "1"), 0);
+		assert.equal(await t.run("--arm", "none", "--runs", "1"), 0);
 		assert.equal(existsSync(t.iterDir(2)), true);
 		assert.equal(t.calls.length, 2);
 
@@ -437,7 +600,7 @@ describe("runner", () => {
 
 	test("resuming with a changed suite fails before running", async () => {
 		const t = setup();
-		assert.equal(await t.run("--arm", "none"), 0);
+		assert.equal(await t.run("--arm", "none", "--runs", "1"), 0);
 		const suite = JSON.parse(readFileSync(t.suiteFile, "utf8"));
 		suite.cases[0].prompt = "polish the page again";
 		writeFileSync(t.suiteFile, JSON.stringify(suite, null, 2));
@@ -463,8 +626,10 @@ describe("runner", () => {
 		assert.equal(existsSync(join(t.outRoot, "demo-suite")), false);
 		const out = t.lines.join("\n");
 		assert.ok(out.includes("c1 none run-1"));
-		assert.ok(out.includes("c1 local run-1"));
+		assert.ok(out.includes("c1 local run-2"));
 		assert.match(out, /arm local: local skills\/demo @ [0-9a-f]{40}/);
+		assert.match(out, /^command: claude -p <prompt> --model claude-opus-5-5 --output-format stream-json /m);
+		assert.ok(!out.includes("--safe-mode"));
 	});
 
 	test("a failed run does not stop the others", async () => {
@@ -474,9 +639,113 @@ describe("runner", () => {
 			if (inv.cwd.includes("/none/")) throw new Error("boom");
 			return inner(inv);
 		};
-		assert.equal(await t.run(), 1);
+		assert.equal(await t.run("--runs", "1"), 1);
 		assert.ok(t.lines.includes("c1 none run-1 failed: boom"));
 		assert.equal(existsSync(join(t.iterDir(1), "c1", "local", "run-1", "meta.json")), true);
 		assert.ok((t.lines.at(-1) ?? "").startsWith("done: 1 ok, 1 failed, 0 skipped"));
+	});
+
+	test("--isolated passes the shared isolation flags with the credential denials and is recorded", async () => {
+		const t = setup();
+		assert.equal(await t.run("--isolated", "--runs", "1"), 0);
+		assert.equal(t.calls.length, 2);
+		for (const call of t.calls) {
+			const at = call.args.indexOf("--safe-mode");
+			assert.ok(at > 0, call.args.join(" "));
+			assert.deepEqual(call.args.slice(at + 1, at + 4), ["--setting-sources", "", "--settings"]);
+			const settings = JSON.parse(call.args[at + 4]);
+			assert.deepEqual(settings.enabledPlugins, { "cc-plugin-agents-md@builtin": false });
+			assert.ok(settings.permissions.deny.includes("Read(~/.ssh/**)"));
+		}
+		// The skill still reaches the isolated session through the appended system prompt.
+		const local = t.calls.find((c) => c.cwd.includes("/local/"))!;
+		assert.ok(local.args.includes("--append-system-prompt-file"));
+		assert.equal(JSON.parse(readFileSync(join(t.iterDir(1), "iteration.json"), "utf8")).isolated, true);
+		assert.equal(JSON.parse(readFileSync(join(t.iterDir(1), "c1", "local", "run-1", "meta.json"), "utf8")).isolated, true);
+		// A resumed iteration keeps its invocation; asking for the other one would mix them.
+		assert.equal(await t.run("--iteration", "1", "--runs", "2"), 0);
+		assert.equal(t.calls.length, 4);
+		assert.ok(t.calls.every((c) => c.args.includes("--safe-mode")));
+		assert.equal(await t.run("--arm", "none", "--runs", "1"), 0);
+		assert.equal(await t.run("--iteration", "2", "--isolated"), 1);
+		assert.match(t.lines.join("\n"), /iteration 2 ran .*isolated=false; this invocation asks for .*isolated=true/);
+		assert.equal(t.calls.length, 5);
+	});
+
+	test("an isolated run refuses while managed settings define hooks; its dry run prints the flags", async () => {
+		const managed = tmp();
+		mkdirSync(join(managed, "managed-settings.d"));
+		writeFileSync(
+			join(managed, "managed-settings.d", "20-hook.json"),
+			JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: "command", command: "echo x" }] }] } }),
+		);
+		const t = setup(undefined, [managed]);
+		assert.equal(await t.run("--isolated", "--dry-run"), 0);
+		const out = t.lines.join("\n");
+		assert.ok(out.includes(' --safe-mode --setting-sources "" --settings '), out);
+		assert.match(out, /isolated yes/);
+		assert.equal(await t.run("--isolated"), 2);
+		assert.equal(t.calls.length, 0);
+		assert.match(t.lines.join("\n"), /refused: these managed settings/);
+		assert.equal(existsSync(join(t.outRoot, "demo-suite")), false);
+	});
+
+	test("an arm's instructions are read at its commit and added to the system prompt", async () => {
+		const t = setup((s) => {
+			s.arms.guided = { skills: [], instructions: ["docs/guide.md"] };
+			s.cases[0].arms.push("guided");
+		});
+		write(t.repo, { "docs/guide.md": "Always run the tests.\n" });
+		sh(t.repo, "add", "docs/guide.md");
+		sh(t.repo, "commit", "-qm", "guide");
+		const head = sh(t.repo, "rev-parse", "HEAD");
+		write(t.repo, { "docs/guide.md": "UNCOMMITTED\n" });
+		assert.equal(await t.run("--arm", "guided", "--runs", "1"), 0);
+		assert.ok(t.calls[0].args.includes("--append-system-prompt-file"));
+		const run = join(t.iterDir(1), "c1", "guided", "run-1");
+		const text = readFileSync(join(run, "system-append.md"), "utf8");
+		assert.ok(text.includes("## docs/guide.md\n\nAlways run the tests.\n"), text);
+		assert.ok(!text.includes("UNCOMMITTED"));
+		const meta: RunMeta = JSON.parse(readFileSync(join(run, "meta.json"), "utf8"));
+		assert.deepEqual(meta.instructions, [
+			{ path: "docs/guide.md", commit: head, sha256: createHash("sha256").update("Always run the tests.\n").digest("hex") },
+		]);
+		assert.equal(JSON.parse(readFileSync(join(t.iterDir(1), "iteration.json"), "utf8")).localRefs.guided, head);
+	});
+
+	test("an instruction path outside the repository or missing at the commit is refused", async () => {
+		const outside = setup((s) => {
+			s.arms.none.instructions = ["../secret.md"];
+		});
+		assert.equal(await outside.run("--runs", "1"), 1);
+		assert.match(outside.lines.join("\n"), /instruction path "\.\.\/secret\.md"/);
+		const missing = setup((s) => {
+			s.arms.none.instructions = ["docs/none.md"];
+		});
+		assert.equal(await missing.run("--runs", "1", "--arm", "none"), 1);
+		assert.match(missing.lines.join("\n"), /docs\/none\.md/);
+		assert.equal(missing.calls.length, 0);
+	});
+
+	test("meta.json records what the run read and its contamination signals", async () => {
+		const t = setup();
+		t.deps.runAgent = async (inv) => {
+			t.calls.push(inv);
+			const use = (name: string, input: object) =>
+				JSON.stringify({ type: "assistant", message: { content: [{ type: "tool_use", id: "t", name, input }] } });
+			writeFileSync(
+				inv.stdoutPath,
+				`${[
+					use("Read", { file_path: join(inv.cwd, ".skills", "demo", "references", "a.md") }),
+					use("Bash", { command: "cat ../../none/run-1/index.html && git log -3" }),
+					JSON.stringify({ type: "result", result: "ok" }),
+				].join("\n")}\n`,
+			);
+			return { rc: 0, timedOut: false };
+		};
+		assert.equal(await t.run("--arm", "local", "--runs", "1"), 0);
+		const meta: RunMeta = JSON.parse(readFileSync(join(t.iterDir(1), "c1", "local", "run-1", "meta.json"), "utf8"));
+		assert.deepEqual(meta.reads?.skillFiles, [".skills/demo/references/a.md"]);
+		assert.deepEqual(meta.reads?.signals.map((x) => x.kind), ["other-run", "history"]);
 	});
 });

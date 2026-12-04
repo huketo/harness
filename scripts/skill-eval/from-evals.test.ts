@@ -69,7 +69,8 @@ test("writes a suite the runner plans: each case without the skill, with it, and
 	const plan: string[] = [];
 	const planned = await run(["--suite", suiteFile, "--dry-run"], { repoRoot: repo, cwd: repo, log: (line) => plan.push(line), warn: (line) => plan.push(line) });
 	assert.equal(planned, 0, plan.join("\n"));
-	assert.equal(plan.at(-1), "9 to run, 0 to skip");
+	// Three cases, three arms, two runs each by default.
+	assert.equal(plan.at(-1), "18 to run, 0 to skip");
 });
 
 test("refuses cases the runner could not execute and writes nothing", () => {
