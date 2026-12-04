@@ -204,7 +204,7 @@ details > summary { cursor: pointer; color: var(--muted); font-size: 13px; margi
     if (m && m.reads) {
       const kinds = { "other-run": "다른 실행의 작업공간", history: "git 이력 조회", results: "결과 디렉터리", "eval-material": "채점 자료" };
       parts.push(el("details", {},
-        el("summary", {}, `읽은 경로 ${m.reads.files.length}개 · 스킬 참고 파일 ${m.reads.skillFiles.length}개 (SKILL.md 제외) · 오염 신호 ${m.reads.signals.length}개`),
+        el("summary", {}, `읽은 경로 ${m.reads.files.length}개 · 스킬 참고 파일 ${m.reads.skillFiles.length}개 (나열한 스킬의 SKILL.md 제외) · 오염 신호 ${m.reads.signals.length}개`),
         m.reads.signals.length
           ? el("ul", { class: "items" }, m.reads.signals.map((x) => el("li", {}, el("strong", {}, `${kinds[x.kind] ?? x.kind} `), el("code", {}, x.detail))))
           : el("p", { class: "empty" }, "오염 신호 없음"),

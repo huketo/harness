@@ -112,6 +112,18 @@ describe("skill materialization", () => {
 			],
 		);
 		assert.equal(readFileSync(join(out[2].dir, "SKILL.md"), "utf8"), "# base\n");
+
+		const up = { repo, commit: sha };
+		assert.throws(
+			() =>
+				materializeArm({ skills: [{ source: "local", path: "skills/demo" }, { source: "up", path: "skills/helper" }] }, join(tmp(), "stage"), {
+					repoRoot: repo,
+					outRoot: tmp(),
+					sources: { up },
+					localSha: sha,
+				}),
+			/demo requires local:skills\/helper, but the arm already has up:skills\/helper as "helper"/,
+		);
 	});
 
 	test("sha256 hashes sorted path + NUL + bytes + NUL", () => {

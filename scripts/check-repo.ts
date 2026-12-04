@@ -92,8 +92,10 @@ export function relativeLinks(text: string): { target: string; line: number }[] 
 			return;
 		}
 		const line = raw.replace(/(`+).*?\1/g, "");
-		for (const match of line.matchAll(/\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g)) {
-			const target = (match[1] ?? "").split("#")[0] ?? "";
+		const inline = [...line.matchAll(/\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g)].map((match) => match[1]);
+		const definition = /^ {0,3}\[[^\]]+\]:\s*<?([^\s>]+)>?/.exec(line)?.[1];
+		for (const href of definition === undefined ? inline : [...inline, definition]) {
+			const target = (href ?? "").split("#")[0] ?? "";
 			if (target === "" || /^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith("/") || target.includes("{{")) continue;
 			found.push({ target, line: index + 1 });
 		}
@@ -168,7 +170,7 @@ export function checkSkillLinks(repo: string): Problem[] {
 		for (const path of markdownFiles(repo, join("skills", entry.name))) {
 			for (const { target, line } of relativeLinks(readFileSync(join(repo, path), "utf8"))) {
 				const inSkills = relative(root, resolve(repo, dirname(path), decodeTarget(target))).split("\\").join("/");
-				if (inSkills === ".." || inSkills.startsWith("../")) {
+				if (inSkills === ".." || inSkills.startsWith("../") || leavesSkills(path, target)) {
 					problems.push({ path, line, message: `The link ${target} leaves skills/, so it breaks wherever the skills are installed without this repository. Write the repository path as code (\`docs/agents/hitl.md\`) instead of a link, or move what the skill needs into its own directory.` });
 					continue;
 				}
@@ -185,6 +187,17 @@ export function checkSkillLinks(repo: string): Problem[] {
 		}
 	}
 	return problems;
+}
+
+/** Whether the link passes above `skills/` on its way, as `../../../skills/x` does: an install names that directory differently. */
+function leavesSkills(path: string, target: string): boolean {
+	let depth = path.split("/").length - 2;
+	for (const segment of target.split("/")) {
+		if (segment === "..") depth--;
+		else if (segment !== "." && segment !== "") depth++;
+		if (depth < 0) return true;
+	}
+	return false;
 }
 
 function decodeTarget(target: string): string {

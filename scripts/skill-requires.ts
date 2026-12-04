@@ -17,8 +17,15 @@ export function requiresLine(skillMd: string): { line: number; names: string[] }
 	if (end < 0) return null;
 	const start = lines.findIndex((line, i) => i > 0 && i < end && /^metadata:\s*$/.test(line));
 	if (start < 0) return null;
-	for (let i = start + 1; i < end && /^\s/.test(lines[i] ?? ""); i++) {
-		const match = /^\s+requires:\s*(.*)$/.exec(lines[i] ?? "");
+	// Only the map's direct members count: a deeper `requires:` belongs to another member's block text.
+	let indent: string | null = null;
+	for (let i = start + 1; i < end; i++) {
+		const line = lines[i] ?? "";
+		if (line.trim() === "") continue;
+		const lead = /^\s*/.exec(line)?.[0] ?? "";
+		if (lead === "") break;
+		indent ??= lead;
+		const match = lead === indent ? /^\s+requires:\s*(.*)$/.exec(line) : null;
 		if (!match) continue;
 		const value = (match[1] ?? "").trim().replace(/^(["'])(.*)\1$/, "$2");
 		return { line: i + 1, names: value.split(/\s+/).filter(Boolean) };

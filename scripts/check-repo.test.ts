@@ -175,26 +175,29 @@ test("a skill links only inside skills/, and lists every other skill it links to
 		"skills/terminal/SKILL.md": skill("terminal", "Terminal.") + "Ask under [hitl](../../docs/agents/hitl.md).\n",
 		"skills/show/SKILL.md": requiring("show", "diagram unused"),
 		"skills/show/references/diagram.md": "See [mobile](../../diagram/references/mobile.md) and [self](../SKILL.md).\n",
+		"skills/show/references/notes.md": "[mobile]: ../../../skills/diagram/references/mobile.md\n",
 	};
 	const repo = repoWith(files);
 	const fixed = repoWith({
 		...files,
 		"skills/terminal/SKILL.md": skill("terminal", "Terminal.") + "Ask under `docs/agents/hitl.md`.\n",
 		"skills/show/SKILL.md": requiring("show", "diagram"),
+		"skills/show/references/notes.md": "[mobile]: ../../diagram/references/mobile.md\n",
 	});
 	const unlisted = repoWith({ ...files, "skills/terminal/SKILL.md": skill("terminal", "Terminal."), "skills/show/SKILL.md": skill("show", "Show.") });
 	try {
 		const problems = checkSkillLinks(repo);
 		assert.deepEqual(
 			problems.map(({ path, line }) => `${path}:${line}`),
-			["skills/show/SKILL.md:5", "skills/terminal/SKILL.md:7"],
+			["skills/show/references/notes.md:1", "skills/show/SKILL.md:5", "skills/terminal/SKILL.md:7"],
 		);
-		assert.match(problems[0]?.message ?? "", /lists `unused`, but no file of this skill links to it/);
-		assert.match(problems[1]?.message ?? "", /leaves skills\//);
+		assert.match(problems[0]?.message ?? "", /leaves skills\//);
+		assert.match(problems[1]?.message ?? "", /lists `unused`, but no file of this skill links to it/);
+		assert.match(problems[2]?.message ?? "", /leaves skills\//);
 		assert.deepEqual(checkRepo(fixed), []);
 		assert.deepEqual(
 			checkSkillLinks(unlisted).map(({ path, line }) => `${path}:${line}`),
-			["skills/show/references/diagram.md:1"],
+			["skills/show/references/diagram.md:1", "skills/show/references/notes.md:1"],
 		);
 	} finally {
 		for (const dir of [repo, fixed, unlisted]) rmSync(dir, { recursive: true, force: true });
@@ -206,4 +209,6 @@ test("reads metadata.requires as space-separated names, quoted or not", () => {
 	assert.deepEqual(skillRequires("---\nname: a\nmetadata:\n  version: \"1\"\n  requires: b\n---\n"), ["b"]);
 	assert.deepEqual(skillRequires("---\nname: a\nrequires: b\n---\n"), []);
 	assert.deepEqual(skillRequires(skill("a", "A.")), []);
+	assert.deepEqual(skillRequires("---\nname: a\nmetadata:\n  version: \"1\"\n\n  requires: b\n---\n"), ["b"]);
+	assert.deepEqual(skillRequires("---\nname: a\nmetadata:\n  summary: |\n    requires: b\n---\n"), []);
 });

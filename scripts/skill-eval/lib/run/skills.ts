@@ -159,8 +159,11 @@ export function materializeArm(arm: Arm, stageDir: string, ctx: MaterializeConte
 	for (let next = queue.shift(); next; next = queue.shift()) {
 		const { ref, requiredBy } = next;
 		const name = skillName(ref);
-		if (out.some((m) => m.meta.name === name)) {
+		const staged = out.find((m) => m.meta.name === name);
+		if (staged) {
 			if (requiredBy === undefined) throw new Error(`arm lists two skills named "${name}"`);
+			if (staged.meta.source !== ref.source || staged.meta.path !== ref.path)
+				throw new Error(`${requiredBy} requires ${ref.source}:${ref.path}, but the arm already has ${staged.meta.source}:${staged.meta.path} as "${name}"`);
 			continue;
 		}
 		const dir = join(stageDir, name);
