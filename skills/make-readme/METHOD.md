@@ -71,7 +71,7 @@
 
 - `doc/user/markdown.md`(gitlab-org/gitlab `master`, 직접 확인): "GitLab supports Mermaid version 12."(1770행). 알림은 GitLab 17.10에 도입되었다(2010–2014행). 영상 확장자(`.mp4`, `.m4v`, `.mov`, `.webm`, `.ogv`)로 끝나는 이미지 문법은 영상 플레이어로 바뀐다("Videos", 1345행). 크기는 이미지 뒤의 속성 목록(`{width=...}`)으로 정한다. `[[_TOC_]]`는 "Table of contents" 절(1957행).
 - HTML 허용 목록(직접 확인): html-pipeline v2.14.3 `sanitization_filter.rb`의 요소 목록과 GitLab `lib/banzai/filter/sanitization_filter.rb`가 더하는 요소(`section`, `input` 등)에 `picture`, `source`, `video`가 없다. 추론: GitLab에서 `<picture>`는 안쪽 `<img>`만 남고, `<video>`는 지워진다.
-- 알림 표기: GitLab 문서는 소문자(`[!note]`)로 쓰지만 파서 comrak의 `scanners.re`가 대소문자를 가리지 않는다(조사 에이전트의 소스 읽기). 따라서 `[!NOTE]`도 렌더링된다고 추론했다. 실제 GitLab 인스턴스에서는 확인하지 않았다.
+- 알림 표기: GitLab 문서는 소문자(`[!note]`)로 쓰지만 파서 comrak의 `scanners.re`가 대소문자를 가리지 않는다(조사 에이전트의 소스 읽기). 따라서 `[!NOTE]`도 렌더링된다고 추론했다. 자체 관리 GitLab 19.6.2에서 대문자 `[!WARNING]`이 `markdown-alert-warning`으로 렌더링되는 것을 확인했다(아래 "실제 저장소에 적용").
 - README 파일 선택(`user/project/repository/files` "README and index files", `app/models/tree.rb`): 현재 디렉터리의 `README`, `index`, `_index` 가운데 미리 볼 수 있는 형식을 고르고, 같으면 알파벳순이다. `.gitlab/`이나 `docs/`에서 찾지 않는다.
 - PlantUML은 GitLab.com에서 켜져 있고 자체 관리 인스턴스는 관리자가 켜야 한다. Kroki는 관리자가 켜야 한다.
 - 크기: Markup 뷰어는 2MB 넘는 파일을 접고 5MB 넘는 파일을 거부한다(`app/models/blob_viewer/server_side.rb`). 첨부 파일 최대 크기의 기본값은 100MB다.
@@ -100,7 +100,6 @@
 ## Unresolved
 
 - 저장소에 커밋한 `.mp4`를 GitHub README가 재생하는지: GitHub Docs에 언급이 없고, 2차 자료(블로그)만 재생되지 않는다고 말한다. 스킬은 GIF를 넣고 영상은 링크로 거는 쪽을 택했다.
-- `[!NOTE]`(대문자) 알림이 GitLab 19.x에서 렌더링되는지: GitLab 문서는 소문자 예시만 보여 준다. 파서 소스로 추론했을 뿐 실제 인스턴스에서 렌더링해 보지 않았다.
 - npm이 Mermaid와 `<picture>`를 렌더링하는지: npmjs.com이 자동 요청을 막아 확인하지 못했다.
 - vhs-action README는 `@v3`가 "VHS v2 이상"을 실행한다고 쓰지만, VHS의 최신 릴리스는 v0.12.1이고 v2 태그가 없다. CI 예시를 쓸 때는 버전을 고정하고 실제 릴리스를 확인한다.
 
@@ -120,6 +119,16 @@
 - `readme-typo`는 두 갈래 모두 오타 한 줄만 고쳤고 턴 수가 같다. 판정 차이는 스킬 갈래의 답이 깨진 `CHANGELOG.md` 링크를 어떻게 할지 사람에게 물었다는 점에서 나왔다.
 - 선택 시험(`scripts/skill-eval/routing/readme.json`, `claude-opus-5-5`): 13개 요청이 모두 기대한 스킬로 갔다.
 
+## 실제 저장소에 적용 (2026-12-04, 이 저장소의 README)
+
+이 스킬로 이 저장소의 `README.md`와 `README.ko.md`를 다시 쓰고, 같은 브랜치를 GitHub와 자체 관리 GitLab 19.6.2의 비공개 프로젝트에 올려 두 화면을 비교했다. `vhs` 0.12.1, `ttyd` 1.7.7, `ffmpeg`를 설치해 데모를 실제로 렌더링했다.
+
+- GIF 비교 검사가 성립하지 않았다: 같은 `.tape`를 두 번 렌더링하니 GIF의 SHA-256이 달랐고, 같은 tape의 두 번째 `Output`으로 만든 `.txt`는 `cmp`로 같았다. 3절 표의 GIF 행을 `.txt` 비교로 고쳤다.
+- 검사 스크립트가 Mermaid 블록을 첫 코드 블록으로 셌다. 구성도를 설치 절 앞에 둔 초안의 첫 실행 명령은 32행이었는데, 스크립트는 16행이라고 보고했다. 다이어그램 블록을 건너뛰게 고쳤고, 초안은 구성도를 설치 절 뒤로 옮겼다.
+- `vhs` 0.12.1은 `/`로 시작하는 `Output` 경로를 따옴표 없이 받지 않는다(`Invalid command`). 저장소 상대 경로는 따옴표 없이 동작했다.
+- 렌더링(같은 README, 같은 커밋): 두 호스트 모두 `[!WARNING]` 알림, 브랜치 경로의 GIF(1200×640, 1.1MB), Mermaid 구성도, 표를 보여 주었다. GitHub는 Mermaid를 `viewscreen.githubusercontent.com` iframe에서 밝은 테마로, GitLab은 `/-/sandbox/mermaid_v12` iframe에서 사용자의 다크 테마와 세리프 글꼴로 그렸고 노드 배치도 달랐다. 구성도의 원본 4개와 에이전트 3개를 잇는 화살표는 배치를 세 번 바꿔도 교차했다.
+- 기존 README에서 소스와 어긋난 명령 하나를 찾았다: 플러그인만 설치하는 명령이 슬래시 명령 형태(`/plugin install ... --marketplace ...`)로 적혀 있었고, `claude plugin install --help`가 문서화한 형태는 `claude plugin install <plugin> --marketplace <source>`다.
+
 ## 실행하지 못한 부분
 
-실행기는 파일만 복사하고 한 턴만 돈다. GitLab에서 실제로 렌더링한 화면, `vhs`로 GIF를 렌더링하는 단계, 원격 CI에 검사를 붙이는 단계는 사례로 실행하지 못했다.
+비교 실행기는 파일만 복사하고 한 턴만 돈다. 원격 CI에 데모 검사를 붙이는 단계는 실행하지 못했다. npm·PyPI·crates.io의 렌더링은 확인하지 않았다.
