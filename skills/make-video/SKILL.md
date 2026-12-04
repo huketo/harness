@@ -32,7 +32,7 @@ Set Height 420
 Set CursorBlink false
 
 Hide
-Type `[ -d "$DEMO" ] || exit 1; export REPO=$PWD HOME=$DEMO XDG_CONFIG_HOME=$DEMO/.config XDG_DATA_HOME=$DEMO/.local/share XDG_STATE_HOME=$DEMO/.local/state XDG_CACHE_HOME=$DEMO/.cache && unset XDG_CONFIG_DIRS XDG_DATA_DIRS CLAUDE_CONFIG_DIR CODEX_HOME && cd "$DEMO" && clear`
+Type `[ -d "$DEMO" ] || exit 1; export REPO=$PWD HOME=$DEMO XDG_CONFIG_HOME=$DEMO/.config XDG_DATA_HOME=$DEMO/.local/share XDG_STATE_HOME=$DEMO/.local/state XDG_CACHE_HOME=$DEMO/.cache && unset XDG_CONFIG_DIRS XDG_DATA_DIRS XDG_RUNTIME_DIR CLAUDE_CONFIG_DIR CODEX_HOME && cd "$DEMO" && clear`
 Enter
 Show
 
@@ -43,10 +43,10 @@ Sleep 2s
 ```
 
 ```bash
-(DEMO=$(mktemp -d) || exit; export DEMO; trap 'rm -rf -- "$DEMO"' EXIT; vhs docs/media/demo.tape)
+(DEMO=$(mktemp -d) || exit; export DEMO; trap 'chmod -R u+w -- "$DEMO"; rm -rf -- "$DEMO" || exit 1' EXIT; vhs docs/media/demo.tape)
 ```
 
-- **격리:** 렌더링은 위의 `bash` 블록 하나로 한다. 이 명령이 `mktemp -d`로 디렉터리를 만들어 `DEMO`로 넘기고, 렌더링이 성공하든 실패하든 그 디렉터리를 지운다. 기다림이 실패하면 VHS는 tape의 나머지를 실행하지 않고 끝나므로 tape 안에서는 정리할 수 없다. tape는 `DEMO`가 없으면 셸을 끝내서 실제 `HOME`으로 아무것도 실행하지 않는다. `HOME`, `XDG_*`, 도구별 설정 경로 변수는 그 디렉터리 안으로 돌리고, 상속된 XDG 검색 경로는 비운다.
+- **격리:** 렌더링은 위의 `bash` 블록 하나로 한다. 이 명령이 `mktemp -d`로 디렉터리를 만들어 `DEMO`로 넘기고, 렌더링이 성공하든 실패하든 그 디렉터리를 지운다. 데모가 읽기 전용 디렉터리를 만들어도 지우고, 지우지 못하면 종료 코드 1을 돌려준다. 기다림이 실패하면 VHS는 tape의 나머지를 실행하지 않고 끝나므로 tape 안에서는 정리할 수 없다. tape는 `DEMO`가 없으면 셸을 끝내서 실제 `HOME`으로 아무것도 실행하지 않는다. `HOME`, `XDG_*`, 도구별 설정 경로 변수는 그 디렉터리 안으로 돌리고, 상속된 XDG 검색 경로는 비운다.
 - **기다림:** 출력이 나와야 하는 명령마다 `Enter` 뒤에 `Wait+Screen /(?m)^<그 출력 줄>/`을 둔다. `Wait+Screen`은 화면 어디에서든 맞으면 통과하므로, 정규식에는 그 명령만 내는 값을 넣어 앞 명령의 출력과 맞지 않게 한다. 기다린 출력이 제한 시간(기본 15초, `Set WaitTimeout`) 안에 나오지 않으면 `vhs`가 `recording failed`와 종료 코드 1로 끝난다. 줄 머리(`^`)에 고정해야 프롬프트 뒤에 입력한 명령 줄과 맞지 않는다. 줄 끝(`$`)은 붙이지 않는다. 붙이면 출력이 나와도 맞지 않는다.
 - **검사:** 이 기다림이 데모의 검사다. 기다린 줄이 나오지 않으면 렌더링이 실패하고, 그 밖의 변화(줄이 늘거나 색이 바뀜)는 잡지 못한다. GIF 바이트와 `.txt` 출력은 비교하지 않는다. 0.12.1에서 같은 tape의 GIF는 렌더링할 때마다 달랐고, `.txt`는 명령 직후의 화면을 찍어 출력 시점에 따라 달랐다. CI에 붙일 때는 `charmbracelet/vhs-action@v3`를 `path` 없이 써서 VHS 2.0.0 이상을 설치만 하고, 같은 렌더링 명령을 실행한다. 데모 명령이 CI에서 실행되게 준비한다. GIF는 다시 렌더링해 커밋하거나 artifact로 올려 사람이 본다.
 - **화면:** 데모 출력은 한 화면에 들어가게 줄인다. `Set`은 모두 첫 동작 앞에 둔다. 첫 동작 뒤의 `Set`은 대부분 경고와 함께 무시된다. `/`로 시작하는 `Output` 경로는 따옴표로 감싼다. 텍스트 `Output`은 처음 하나만 쓰인다.
@@ -58,7 +58,7 @@ Sleep 2s
 
 `ffprobe`로 길이, 폭·높이, fps, 프레임 수를 재고 파일 크기를 잰다. 요청이나 목적지의 한계(GitHub 첨부는 GIF 10MB, 영상은 무료 플랜 10MB·유료 플랜 100MB)를 넘으면 원본을 고쳐 다시 렌더링한다.
 
-그다음 실제 홈 경로·사용자 이름·토큰처럼 공개되면 안 되는 문자열이 화면에 나올 수 있는지 원본에서 확인한다. 코드로 그린 애니메이션은 원본이 그리는 문자열 전체를, VHS 데모는 데모 명령이 출력하는 값(토큰, 계정, 격리 밖의 경로)을 본다. 첫 프레임, 마지막 프레임, 장면마다 한 장도 직접 본다. 그런 문자열이 있으면 원본을 고쳐 다시 렌더링하고, 없는 결과물만 영상을 볼 수 있는 Gemini에게 보인다. `agy`의 `read_file`은 MP4를 1초에 한 장씩 프레임으로 넘기지만, GIF는 첫 프레임 한 장만 넘긴다. 그래서 GIF는 MP4로 바꿔서 보인다. 1초보다 짧은 장면을 보아야 하면 `setpts=4*PTS`로 늦춘 사본을 보이고 시각을 4로 나눈다.
+그다음 실제 홈 경로·사용자 이름·토큰처럼 공개되면 안 되는 문자열이 화면에 나올 수 있는지 원본에서 확인한다. 코드로 그린 애니메이션은 원본이 그리는 문자열 전체를, VHS 데모는 화면에 보이는 `Type` 입력과 데모 명령이 출력하는 값(토큰, 계정, 격리 밖의 경로)을 본다. 첫 프레임, 마지막 프레임, 장면마다 한 장도 직접 본다. 그런 문자열이 있으면 원본을 고쳐 다시 렌더링하고, 없는 결과물만 영상을 볼 수 있는 Gemini에게 보인다. `agy`의 `read_file`은 MP4를 1초에 한 장씩 프레임으로 넘기지만, GIF는 첫 프레임 한 장만 넘긴다. 그래서 GIF는 MP4로 바꿔서 보인다. 1초보다 짧은 장면을 보아야 하면 `setpts=4*PTS`로 늦춘 사본을 보이고 시각을 4로 나눈다.
 
 ```bash
 ffmpeg -v error -y -i demo.gif -pix_fmt yuv420p -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" "$REVIEW_DIR/demo.mp4"
