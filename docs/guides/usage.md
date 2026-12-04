@@ -198,3 +198,12 @@ UI 작업은 산출물에 따라 네 진입점 중 필요한 것만 사용합니
 [문서 적용 규칙](../../skills/diagram-design/references/harness-documents.md)은 `writing-for-humans`의 장르, 색, 서체를 그림에 적용합니다. 본문 Markdown과 그림 HTML이 원본이며, 문서용 SVG와 Word용 PNG는 그림 HTML에서 내보내는 파생 산출물입니다. Markdown과 HTML에는 SVG를 사용하고 Word에는 PNG를 사용합니다. 완성한 HTML은 외부 폰트 요청과 스크립트가 없어야 하며, 그림은 독립 출력뿐 아니라 실제 HTML 또는 Word 문서에서도 확인합니다.
 
 생성 도구에 그림을 맡길 때에도 유형, 모바일 조건, 문서 테마를 입력으로 전달하고 결과를 직접 렌더링해 검수합니다. 특정 생성기의 성공 사례를 다른 그림의 품질 보증으로 일반화하지 않습니다. 설치 전환은 [설치 안내](installation.md#diagram-skill-migration)를 따릅니다.
+
+### README
+
+[`make-readme`](../../skills/make-readme/SKILL.md)는 README를 새로 쓰거나, 길어진 README를 줄이거나, 코드와 어긋난 README를 맞춥니다. README에는 무엇인지와 첫 실행만 두고, 옵션·스키마·API처럼 소스가 가진 목록은 소스를 가리키거나 생성 블록과 검사 명령으로 묶습니다. 그림은 GitHub와 GitLab에서 똑같이 보이는 것(Mermaid, 커밋한 VHS `.tape`에서 만든 GIF)만 넣습니다. 근거로 삼은 지침과 측정한 README는 스킬의 `METHOD.md`에 있습니다.
+
+- “이 CLI에 README를 써 주세요. 데모 GIF도 넣어 주세요. GitHub와 사내 GitLab에 같이 올라갑니다.”
+- “옵션을 바꿨는데 README가 옛날 그대로예요. 최신으로 맞추고 다시 어긋나지 않게 해 주세요.”
+
+`scripts/readme-check.mjs`는 없는 파일을 가리키는 상대 링크와 이미지를 오류로, 한 호스트에서만 렌더링되는 문법(`<picture>`, `<video>`, `[[_TOC_]]`, `{width=...}`, `#gh-dark-mode-only`)과 배지 묶음·이모지 제목·손으로 쓴 목차를 경고로 보고합니다. 렌더링 결과를 GitHub나 GitLab에서 실제로 보지는 않습니다.

@@ -1,0 +1,9 @@
+{
+  "name": "tidyup",
+  "version": "1.0.0",
+  "description": "Delete stale files from a directory",
+  "type": "module",
+  "bin": { "tidyup": "src/cli.js" },
+  "engines": { "node": ">=20" },
+  "license": "MIT"
+}
