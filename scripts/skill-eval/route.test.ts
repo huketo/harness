@@ -25,7 +25,8 @@ after(() => {
 function sh(cwd: string, ...args: string[]): string {
 	const res = spawnSync("git", args, {
 		cwd,
-		env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" },
+		// The person's global config can sign commits through an agent that refuses parallel requests.
+		env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" },
 	});
 	if (res.status !== 0) throw new Error(`git ${args.join(" ")}: ${res.stderr}`);
 	return res.stdout.toString().trim();

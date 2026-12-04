@@ -27,7 +27,8 @@ after(() => {
 function sh(cwd: string, ...args: string[]): string {
 	const res = spawnSync("git", args, {
 		cwd,
-		env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" },
+		// The person's global config can sign commits through an agent that refuses parallel requests.
+		env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" },
 	});
 	if (res.status !== 0) throw new Error(`git ${args.join(" ")}: ${res.stderr}`);
 	return res.stdout.toString().trim();
@@ -401,6 +402,8 @@ describe("reads", () => {
 		assert.deepEqual(bashReads("rg -n -efoo src/input.txt").paths, ["src/input.txt"]);
 		assert.deepEqual(bashReads("grep -f docs/patterns.txt src/input.txt").paths, ["docs/patterns.txt", "src/input.txt"]);
 		assert.deepEqual(bashReads("grep --file=docs/patterns.txt src/input.txt").paths, ["docs/patterns.txt", "src/input.txt"]);
+		assert.deepEqual(bashReads("gawk --file=tools/sum.awk data.txt").paths, ["tools/sum.awk", "data.txt"]);
+		assert.deepEqual(bashReads("gawk --file tools/sum.awk data.txt").paths, ["tools/sum.awk", "data.txt"]);
 		// sed's -i suffix is attached only, so the `f` in it is not a script file option.
 		assert.deepEqual(bashReads("sed -i.backup-file 's/a/b/' notes.txt").paths, ["notes.txt"]);
 		const reads = readsFromTranscript(
