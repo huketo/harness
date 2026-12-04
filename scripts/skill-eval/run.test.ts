@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { after, describe, test } from "node:test";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import type { IterationMeta, RunMeta, Suite } from "./lib/schema.ts";
 import { type AgentInvocation, buildAgentArgs, parseTranscript, spawnAgent, systemAppendText } from "./lib/run/agent.ts";
 import { isolationArgs } from "./lib/isolation.ts";
@@ -416,7 +416,9 @@ describe("reads", () => {
 			reads.signals.map((s) => [s.kind, s.detail]),
 			[
 				["eval-material", "/repo/skills/demo/evals"],
+				["installed-skill", "/repo/skills/demo/evals"],
 				["eval-material", "/repo/skills/demo/METHOD.md"],
+				["installed-skill", "/repo/skills/demo/METHOD.md"],
 				["eval-material", "/repo/notes/evals/patterns.txt"],
 			],
 		);
@@ -465,9 +467,50 @@ describe("reads", () => {
 			{ kind: "history", tool: "Bash", detail: "git log --oneline" },
 			{ kind: "results", tool: "Read", detail: "/repo/var/skill-eval/s/iteration-1/benchmark.md" },
 			{ kind: "eval-material", tool: "Read", detail: "/repo/skills/demo/METHOD.md" },
+			{ kind: "installed-skill", tool: "Read", detail: "/repo/skills/demo/METHOD.md" },
 			{ kind: "eval-material", tool: "Bash", detail: "/home/u/notes/evals/x.json" },
 			{ kind: "eval-material", tool: "Read", detail: `${ws}/METHOD.md` },
 		]);
+	});
+
+	test("cd within a command moves later relative reads; skills outside the workspace and nested agent CLIs are signals", () => {
+		assert.deepEqual(bashReads("cat a.md; cd docs && cat b.md && cd ../src; cat c.ts; cd /etc && cat hosts; cd ~/x; cat ../y").paths, [
+			"a.md",
+			"docs/b.md",
+			"src/c.ts",
+			"/etc/hosts",
+			"~/y",
+		]);
+		assert.deepEqual(bashReads("cd - && cat a.md; cd one two; cat b.md").paths, ["a.md", "b.md"]);
+		const reads = readsFromTranscript(
+			transcript(
+				["Bash", { command: "cd review-state && cat ../src/discounts.ts" }],
+				["Read", { file_path: "~/.claude/skills/review-loop/SKILL.md" }],
+				["Bash", { command: "cat /repo/skills/correct/METHOD.md" }],
+				["Read", { file_path: `${ws}/.skills/demo/references/a.md` }],
+				["Read", { file_path: "/tmp/skill-eval/s/iteration-1/.materialized/ai/demo/SKILL.md" }],
+				["Bash", { command: "claude -p hi" }],
+				["Bash", { command: "env FOO=1 codex exec x" }],
+				["Bash", { command: "echo claude; ls claude-notes" }],
+			),
+			ctx,
+		);
+		assert.deepEqual(reads.files.slice(0, 4), [
+			"src/discounts.ts",
+			"/home/u/.claude/skills/review-loop/SKILL.md",
+			"/repo/skills/correct/METHOD.md",
+			".skills/demo/references/a.md",
+		]);
+		assert.deepEqual(
+			reads.signals.map((s) => [s.kind, s.detail]),
+			[
+				["installed-skill", "/home/u/.claude/skills/review-loop/SKILL.md"],
+				["eval-material", "/repo/skills/correct/METHOD.md"],
+				["installed-skill", "/repo/skills/correct/METHOD.md"],
+				["nested-agent", "claude -p hi"],
+				["nested-agent", "env FOO=1 codex exec x"],
+			],
+		);
 	});
 
 	test("a required skill's SKILL.md is a skill file read, since its text is not in the system prompt", () => {
@@ -592,11 +635,19 @@ describe("runner", () => {
 		const t = setup();
 		assert.equal(await t.run("--model", "test-model"), 0);
 		assert.equal(t.calls.length, 4);
-		const none = t.calls.find((c) => c.cwd.includes("/none/"))!;
-		const local = t.calls.find((c) => c.cwd.includes("/local/"))!;
+		const none = t.calls.find((c) => !existsSync(join(c.cwd, ".skills")))!;
+		const local = t.calls.find((c) => existsSync(join(c.cwd, ".skills", "demo")))!;
 		assert.ok(!none.args.includes("--append-system-prompt-file"));
 		assert.ok(local.args.includes("--append-system-prompt-file"));
-		assert.equal(none.cwd, join(t.deps.tmpRoot, "demo-suite", "iteration-1", "c1", "none", "run-1"));
+		// A run can list the runs root: the workspaces, system prompt files, and skill staging there name no suite, case, arm, or skill.
+		const systemFile = local.args[local.args.indexOf("--append-system-prompt-file") + 1];
+		const entries = readdirSync(t.deps.tmpRoot).map((e) => join(t.deps.tmpRoot, e));
+		assert.equal(entries.length, 7, "four workspaces, two system prompt files, one staging directory");
+		for (const path of [...t.calls.map((c) => c.cwd), systemFile, ...entries]) {
+			const rel = relative(t.deps.tmpRoot, path);
+			assert.match(rel, /^[0-9a-f]{12}(\.system\.md)?$/);
+			for (const name of ["demo-suite", "c1", "none", "local", "demo"]) assert.ok(!rel.includes(name), rel);
+		}
 
 		const iter = t.iterDir(1);
 		const meta: IterationMeta = JSON.parse(readFileSync(join(iter, "iteration.json"), "utf8"));
@@ -722,7 +773,7 @@ describe("runner", () => {
 		const t = setup();
 		const inner = t.deps.runAgent;
 		t.deps.runAgent = async (inv) => {
-			if (inv.cwd.includes("/none/")) throw new Error("boom");
+			if (!inv.args.includes("--append-system-prompt-file")) throw new Error("boom");
 			return inner(inv);
 		};
 		assert.equal(await t.run("--runs", "1"), 1);
@@ -744,7 +795,7 @@ describe("runner", () => {
 			assert.ok(settings.permissions.deny.includes("Read(~/.ssh/**)"));
 		}
 		// The skill still reaches the isolated session through the appended system prompt.
-		const local = t.calls.find((c) => c.cwd.includes("/local/"))!;
+		const local = t.calls.find((c) => existsSync(join(c.cwd, ".skills", "demo")))!;
 		assert.ok(local.args.includes("--append-system-prompt-file"));
 		assert.equal(JSON.parse(readFileSync(join(t.iterDir(1), "iteration.json"), "utf8")).isolated, true);
 		assert.equal(JSON.parse(readFileSync(join(t.iterDir(1), "c1", "local", "run-1", "meta.json"), "utf8")).isolated, true);
@@ -823,7 +874,7 @@ describe("runner", () => {
 				inv.stdoutPath,
 				`${[
 					use("Read", { file_path: join(inv.cwd, ".skills", "demo", "references", "a.md") }),
-					use("Bash", { command: "cat ../../none/run-1/index.html && git log -3" }),
+					use("Bash", { command: "cat ../0123456789ab/index.html && git log -3" }),
 					JSON.stringify({ type: "result", result: "ok" }),
 				].join("\n")}\n`,
 			);

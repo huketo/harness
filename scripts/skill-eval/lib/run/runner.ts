@@ -6,6 +6,7 @@
  */
 
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -54,6 +55,13 @@ interface PlannedRun {
 }
 
 const json = (v: unknown) => `${JSON.stringify(v, null, 2)}\n`;
+
+/**
+ * A name under the runs root. A run can list that root, and a name there that
+ * reveals the suite, case, arm, or skill led runs to search for and read an
+ * installed copy of the skill under test.
+ */
+const opaque = (...parts: (string | number)[]) => createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 12);
 
 export function iterationNumbers(suiteDir: string): number[] {
 	if (!existsSync(suiteDir)) return [];
@@ -245,13 +253,13 @@ async function execute(opts: CliOptions, deps: Deps, managedDirs: readonly strin
 
 	// Materialize the skills of every arm that has work to do.
 	const todo = plan.filter((p) => !p.skip);
-	const tmpIter = join(deps.tmpRoot, suite.suite, `iteration-${iteration}`);
+	const stageDir = (arm: string) => join(deps.tmpRoot, opaque("materialized", suite.suite, iteration, arm));
 	const materialized = new Map<string, Materialized[]>();
 	const instructions = new Map<string, Instruction[]>();
 	for (const arm of new Set(todo.map((p) => p.arm))) {
 		materialized.set(
 			arm,
-			materializeArm(suite.arms[arm], join(tmpIter, ".materialized", arm), {
+			materializeArm(suite.arms[arm], stageDir(arm), {
 				repoRoot: deps.repoRoot,
 				outRoot,
 				sources: suite.sources,
@@ -281,7 +289,7 @@ async function execute(opts: CliOptions, deps: Deps, managedDirs: readonly strin
 		try {
 			const skills = materialized.get(p.arm) ?? [];
 			const armInstructions = instructions.get(p.arm) ?? [];
-			const tmpRun = join(tmpIter, p.caseId, p.arm, `run-${p.run}`);
+			const tmpRun = join(deps.tmpRoot, opaque("run", suite.suite, iteration, p.caseId, p.arm, p.run));
 			const sysFile = `${tmpRun}.system.md`;
 			const outRun = join(iterDir, p.caseId, p.arm, `run-${p.run}`);
 			const fixture = c.fixture === null ? null : join(fixtureRoot, c.fixture);
@@ -322,7 +330,7 @@ async function execute(opts: CliOptions, deps: Deps, managedDirs: readonly strin
 			const reads = readsFromTranscript(transcript, {
 				workspace: tmpRun,
 				runsRoot: deps.tmpRoot,
-				own: [sysFile, join(tmpIter, ".materialized", p.arm)],
+				own: [sysFile, stageDir(p.arm)],
 				resultsRoots: [outRoot],
 				home,
 				required: skills.filter((s) => s.meta.requiredBy !== undefined).map((s) => s.meta.name),
