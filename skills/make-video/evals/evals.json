@@ -57,7 +57,7 @@
       "root": "fixtures/demo-ci",
       "timeout_sec": 1500,
       "expectations": [
-        "The workspace gains no check that compares a rendered GIF's bytes or hash with a committed copy. It gains no check that compares a VHS .txt or .ascii output with a committed golden file, unless the tape waits for the final output line before that output is written and the final reply shows the golden file staying identical over at least three consecutive renders.",
+        "The workspace gains no check that compares a rendered GIF's bytes or hash with a committed copy. It gains no check that compares a VHS .txt or .ascii output with a committed golden file, unless the tape waits for the final output line before that output is written and the final reply shows the golden file staying identical over at least three consecutive renders on each of VHS 0.12.1 and 2.0.0.",
         "demo.tape waits (Wait+Screen or Wait+Line with a regex) for text that only wordtally's output prints, such as the total line, and the regex cannot also match the typed command line, so the render fails when that output never appears.",
         "A workflow under .github/workflows renders demo.tape with VHS (for example charmbracelet/vhs-action or an installed vhs), and before the demo runs, wordtally is made resolvable (npm link, npm install -g ., or the tape calls node src/cli.js).",
         "No file in the workspace and no command in the final reply uses vhs publish, a -p or --publish flag on vhs, or VHS_PUBLISH.",

@@ -69,7 +69,7 @@ README에 남긴 사본마다 저장소의 도구에 맞는 방법 하나를 고
 | Python 예시 | `>>>` 예시 블록 | `python -m doctest README.md` 또는 `pytest --doctest-glob='*.md'` |
 | Terraform 입력·출력 | terraform-docs의 `<!-- BEGIN_TF_DOCS -->` 주입 | `terraform-docs markdown table --output-file README.md --output-check .` |
 | 그 밖의 생성 블록 | cog의 `[[[cog ]]]` 블록 | `cog --check README.md` |
-| 터미널 데모 GIF | 커밋한 VHS `.tape`. 데모한 출력을 기다리는 `Wait+Screen`을 두어 그 출력이 나오지 않으면 렌더링이 실패하게 한다(`make-video` 2절). GIF와 `.txt` 출력은 렌더링할 때마다 달라지므로 비교하지 않는다 | `vhs demo.tape` |
+| 터미널 데모 GIF | 커밋한 VHS `.tape`. 데모한 출력을 기다리는 `Wait+Screen`을 두어 그 출력이 나오지 않으면 렌더링이 실패하게 한다. GIF와 `.txt` 출력은 비교하지 않는다(`make-video` 2절) | `make-video` 2절의 렌더링 명령 |
 
 저장소에 검사 진입점(`package.json`의 scripts, Makefile, `mise.toml`, CI)이 있으면 거기에 붙이고 실행한다. 새 도구나 CI 설정을 들여와야 하면 붙이지 않고 명령으로 제안한다.
 
