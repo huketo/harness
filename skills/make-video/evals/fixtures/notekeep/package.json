@@ -1,0 +1,8 @@
+{
+  "name": "notekeep",
+  "version": "0.3.0",
+  "description": "Keep short notes from the terminal",
+  "type": "module",
+  "bin": { "notekeep": "src/cli.js" },
+  "engines": { "node": ">=20" }
+}

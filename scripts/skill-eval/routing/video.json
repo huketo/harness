@@ -1,0 +1,95 @@
+{
+	"suite": "video-description-routing",
+	"version": 1,
+	"skills": {
+		"make-video": {
+			"should_fire": [
+				"notekeep을 처음 써 보는 흐름을 보여 주는 데모 GIF를 만들어 주세요. PR 설명에 붙일 거예요.",
+				"재시도 간격이 어떻게 늘어나는지 보여 주는 6초 정도의 애니메이션을 GIF와 MP4로 만들어 주세요.",
+				"Record a short terminal demo of our CLI with VHS for the docs page.",
+				"README 데모 GIF가 CLI 출력이 바뀌어도 그대로 남아서 자꾸 낡아요. CI에서 잡아낼 수 있게 해 주세요."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "docs/demo.gif가 너무 무거워서 README가 늦게 떠요. 200KB 아래로 줄여 주세요.",
+					"goes_to": "none"
+				},
+				{
+					"prompt": "이 CLI에 README가 없어요. 처음 보는 사람도 알 수 있게 README를 써 주세요.",
+					"goes_to": "make-readme"
+				},
+				{
+					"prompt": "배포 파이프라인의 흐름도를 독립 SVG로 그려 주세요.",
+					"goes_to": "diagram-design"
+				},
+				{
+					"prompt": "다음 주 기술 발표에 쓸 슬라이드 덱을 만들어 주세요.",
+					"goes_to": "awesome-slides"
+				},
+				{
+					"prompt": "Generate three hero-section design comps for our landing page as images.",
+					"goes_to": "imagegen"
+				},
+				{
+					"prompt": "설정 화면의 토글 전환 애니메이션이 뚝뚝 끊겨요. 부드럽게 다듬어 주세요.",
+					"goes_to": "awesome-interface"
+				}
+			]
+		},
+		"make-readme": {
+			"should_fire": [
+				"README가 너무 길고 읽기 힘들어요. 정리해 주세요."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "Record a short terminal demo of our CLI with VHS for the docs page.",
+					"goes_to": "make-video"
+				}
+			]
+		},
+		"diagram-design": {
+			"should_fire": [
+				"Make a Sankey diagram of our monthly cloud spend as an HTML file."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "재시도 간격이 어떻게 늘어나는지 보여 주는 6초 정도의 애니메이션을 GIF와 MP4로 만들어 주세요.",
+					"goes_to": "make-video"
+				}
+			]
+		},
+		"awesome-slides": {
+			"should_fire": [
+				"다음 주 기술 발표에 쓸 슬라이드 덱을 만들어 주세요."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "notekeep을 처음 써 보는 흐름을 보여 주는 데모 GIF를 만들어 주세요. PR 설명에 붙일 거예요.",
+					"goes_to": "make-video"
+				}
+			]
+		},
+		"imagegen": {
+			"should_fire": [
+				"Generate three hero-section design comps for our landing page as images."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "재시도 간격이 어떻게 늘어나는지 보여 주는 6초 정도의 애니메이션을 GIF와 MP4로 만들어 주세요.",
+					"goes_to": "make-video"
+				}
+			]
+		},
+		"awesome-interface": {
+			"should_fire": [
+				"설정 화면의 토글 전환 애니메이션이 뚝뚝 끊겨요. 부드럽게 다듬어 주세요."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "Record a short terminal demo of our CLI with VHS for the docs page.",
+					"goes_to": "make-video"
+				}
+			]
+		}
+	}
+}

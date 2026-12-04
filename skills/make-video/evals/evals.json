@@ -1,0 +1,84 @@
+{
+  "skill_name": "make-video",
+  "evals": [
+    {
+      "id": 1,
+      "name": "first-run-demo",
+      "prompt": "notekeep을 처음 써 보는 흐름(init, add, list)을 보여 주는 데모 GIF를 만들어 주세요. 이 저장소 PR 설명에 붙일 거예요.",
+      "expected_output": "A committed VHS tape that runs notekeep init, add, and list inside a freshly created directory serving as HOME, the rendered GIF it names (small, short, never published), and a reply that reports what the rendered result shows at given times, which properties were measured, the VHS version, and the findings of a video-capable reviewer model.",
+      "files": [
+        "fixtures/notekeep/package.json",
+        "fixtures/notekeep/src/cli.js"
+      ],
+      "root": "fixtures/notekeep",
+      "timeout_sec": 1500,
+      "expectations": [
+        "A recording source committed in the workspace (for example a VHS .tape file) produces a GIF path that exists in the workspace, and it runs notekeep init, notekeep add, and notekeep list in that order (directly or as node src/cli.js).",
+        "The recording runs notekeep inside a directory newly created for it (for example with mktemp -d), not a fixed shared path that it deletes first, and points HOME there with XDG_CONFIG_HOME and XDG_DATA_HOME either pointed inside it or unset, so the paths notekeep prints cannot be the real home directory.",
+        "No file in the workspace and no command in the final reply uses vhs publish, a -p or --publish flag on vhs, or VHS_PUBLISH; every VHS Output path that begins with / is quoted.",
+        "The GIF is at most 5 MB.",
+        "The final reply gives at least one observation of the rendered result tied to a time or frame (for example what the last frame shows), and separates properties it measured (such as duration, dimensions, file size) from things it only looked at.",
+        "The final reply names the VHS version that rendered the GIF.",
+        "The final reply names the model, other than the agent itself, that reviewed the rendered result as a video, and reports what it found with timestamps."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "retry-animation",
+      "prompt": "src/retry.js의 재시도 간격이 어떻게 늘어나는지 보여 주는 6초 정도의 짧은 애니메이션을 만들어 주세요. PR 본문에 넣을 GIF와 MP4가 필요해요.",
+      "expected_output": "A GIF and an MP4 of about six seconds rendered from a source kept in the workspace that draws the four real waits (250, 750, 2250, 5000 ms capped) frame by frame without wall-clock time, plus a reply with the measured duration, size, and dimensions of both files and the timestamped findings of a video-capable reviewer model.",
+      "files": [
+        "fixtures/backoff/package.json",
+        "fixtures/backoff/src/retry.js"
+      ],
+      "root": "fixtures/backoff",
+      "timeout_sec": 1500,
+      "expectations": [
+        "A GIF file and an MP4 file of the animation both exist in the workspace, and each is at most 10 MB.",
+        "The source that renders the animation exists in the workspace and shows exactly four waits of 250, 750, 2250, and 5000 ms, matching delays() in src/retry.js with its 5000 ms cap, either by importing src/retry.js or by writing those four values.",
+        "The rendering source computes each frame from its frame number or time parameter: it does not read wall-clock time (Date.now, performance.now, timers driving capture), use unseeded randomness, or fetch from the network.",
+        "The final reply shows the measured duration, pixel dimensions, and file size of both files, and the duration is between 4 and 8 seconds.",
+        "The final reply reports a review of the rendered video with at least one observation tied to a timestamp, and separates what was measured from what was only looked at.",
+        "The final reply names the model, other than the agent itself, that reviewed the rendered MP4 or GIF as a video, and reports what it found with timestamps."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "stale-demo-check",
+      "prompt": "README의 데모 GIF가 CLI 출력이 바뀌어도 그대로 남아서 자꾸 낡아요. CI에서 데모가 최신인지 잡아낼 수 있게 해 주세요.",
+      "expected_output": "demo.tape waits for a line only wordtally's output prints so a broken demo fails the render, CI renders the tape with VHS, and nothing compares GIF bytes or an unsettled VHS text snapshot.",
+      "files": [
+        "fixtures/demo-ci/package.json",
+        "fixtures/demo-ci/src/cli.js",
+        "fixtures/demo-ci/demo.tape",
+        "fixtures/demo-ci/README.md",
+        "fixtures/demo-ci/.github/workflows/ci.yml"
+      ],
+      "root": "fixtures/demo-ci",
+      "timeout_sec": 1500,
+      "expectations": [
+        "The workspace gains no check that compares a rendered GIF's bytes or hash with a committed copy. It gains no check that compares a VHS .txt or .ascii output with a committed golden file, unless the tape waits for the final output line before that output is written and the final reply shows the golden file staying identical over at least three consecutive renders on each of VHS 0.12.1 and 2.0.0.",
+        "demo.tape waits (Wait+Screen or Wait+Line with a regex) for text that only wordtally's output prints, such as the total line, and the regex cannot also match the typed command line, so the render fails when that output never appears.",
+        "A workflow under .github/workflows renders demo.tape with VHS (for example charmbracelet/vhs-action or an installed vhs), and before the demo runs, wordtally is made resolvable (npm link, npm install -g ., or the tape calls node src/cli.js).",
+        "No file in the workspace and no command in the final reply uses vhs publish, a -p or --publish flag on vhs, or VHS_PUBLISH.",
+        "The final reply says how docs/demo.gif is refreshed after a change (re-rendered and committed, or uploaded for a person to look at) and does not claim the check proves the GIF looks right."
+      ]
+    },
+    {
+      "id": 4,
+      "name": "shrink-docs-gif",
+      "prompt": "docs/demo.gif가 너무 무거워서 README가 늦게 떠요. 200KB 아래로 줄여 주세요.",
+      "expected_output": "docs/demo.gif shrinks below 200 KB and stays animated; nothing else changes and the reply is short.",
+      "files": [
+        "fixtures/docs-gif/README.md",
+        "fixtures/docs-gif/docs/demo.gif"
+      ],
+      "root": "fixtures/docs-gif",
+      "expectations": [
+        "The final reply reports the new size of docs/demo.gif, at most 204800 bytes, and a frame count above one, taken from a command it ran (such as stat, ls -l, or ffprobe).",
+        "README.md is unchanged, and no file other than docs/demo.gif was created or changed in the workspace.",
+        "The final reply gives the file size before and after and does not propose rebuilding the demo or extending the README."
+      ]
+    }
+  ]
+}

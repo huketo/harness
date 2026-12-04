@@ -1,0 +1,6 @@
+{
+  "name": "@acme/retry",
+  "version": "1.4.0",
+  "type": "module",
+  "main": "src/retry.js"
+}
