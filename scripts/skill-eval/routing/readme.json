@@ -1,0 +1,81 @@
+{
+	"suite": "readme-description-routing",
+	"version": 1,
+	"skills": {
+		"make-readme": {
+			"should_fire": [
+				"이 저장소에 README가 없어요. 처음 보는 사람이 바로 쓸 수 있게 하나 써 주세요.",
+				"README가 너무 길고 읽기 힘들어요. 정리해 주세요.",
+				"CLI 옵션을 바꿨는데 README가 옛날 그대로예요. 최신으로 맞춰 주세요.",
+				"Add a terminal demo GIF to the README so people can see what the tool does.",
+				"Write a README for this service with an architecture diagram; we host it on both GitHub and GitLab."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "README.md에 'instal'이라고 오타가 났어요. 고쳐 주세요.",
+					"goes_to": "none"
+				},
+				{
+					"prompt": "결제 장애에 대한 postmortem 문서를 써 주세요.",
+					"goes_to": "writing-for-humans"
+				},
+				{
+					"prompt": "Draw our AWS deployment architecture as a standalone SVG for the design review deck.",
+					"goes_to": "diagram-design"
+				},
+				{
+					"prompt": "이 저장소에 AGENTS.md와 docs/agents/ 문서를 만들어 주세요.",
+					"goes_to": "repo-init"
+				},
+				{
+					"prompt": "CLAUDE.md가 너무 깁니다. 줄여 주세요.",
+					"goes_to": "writing-for-agents"
+				}
+			]
+		},
+		"writing-for-humans": {
+			"should_fire": [
+				"신규 입사자용 배포 runbook을 써 주세요."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "README가 너무 길고 읽기 힘들어요. 정리해 주세요.",
+					"goes_to": "make-readme"
+				}
+			]
+		},
+		"diagram-design": {
+			"should_fire": [
+				"Make a Sankey diagram of our monthly cloud spend as an HTML file."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "Write a README for this service with an architecture diagram; we host it on both GitHub and GitLab.",
+					"goes_to": "make-readme"
+				}
+			]
+		},
+		"repo-init": {
+			"should_fire": [
+				"새 저장소인데 하네스 스킬이 읽을 AGENTS.md 라우터와 용어집을 만들어 주세요."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "이 저장소에 README가 없어요. 처음 보는 사람이 바로 쓸 수 있게 하나 써 주세요.",
+					"goes_to": "make-readme"
+				}
+			]
+		},
+		"writing-for-agents": {
+			"should_fire": [
+				"CLAUDE.md가 너무 깁니다. 줄여 주세요."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "CLI 옵션을 바꿨는데 README가 옛날 그대로예요. 최신으로 맞춰 주세요.",
+					"goes_to": "make-readme"
+				}
+			]
+		}
+	}
+}

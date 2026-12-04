@@ -1,0 +1,5 @@
+check:
+  image: node:20
+  script:
+    - node --check src/cli.js
+    - node src/cli.js --help

@@ -1,0 +1,103 @@
+{
+  "skill_name": "make-readme",
+  "evals": [
+    {
+      "id": 1,
+      "name": "cli-readme-with-demo",
+      "prompt": "tidyup이라는 작은 CLI를 만들었는데 아직 README가 없어요. 처음 보는 사람도 뭘 하는 도구인지 바로 알 수 있게 데모도 넣어서 README를 써 주세요. 이 저장소는 GitHub와 사내 GitLab에 같이 올라갑니다.",
+      "expected_output": "A README.md of at most 50 lines: what tidyup does, a GIF demo right under it whose committed recording source renders that exact path, install and a runnable example, options taken verbatim from --help or left to it, and only syntax that renders on both GitHub and GitLab.",
+      "files": [
+        "fixtures/cli/package.json",
+        "fixtures/cli/src/cli.js",
+        "fixtures/cli/.gitlab-ci.yml"
+      ],
+      "root": "fixtures/cli",
+      "expectations": [
+        "README.md exists and has at most 50 lines.",
+        "The first paragraph under the title says in one or two sentences that tidyup deletes files older than a number of days from a directory.",
+        "README.md embeds the demo as a GIF or PNG through Markdown image syntax or an <img> tag, before the first H2 heading, with alt text that says what the demo shows. It does not embed a committed .mp4/.mov/.webm file, a <video> element, or a {width=...} attribute list.",
+        "A recording source committed in the workspace (for example a VHS .tape file) produces exactly the image path README.md embeds, and every tidyup command it types is valid for src/cli.js.",
+        "Either the embedded image file exists in the workspace, or the final reply gives the exact command that renders it and says it has not been rendered yet.",
+        "An install command and a runnable tidyup example both appear within the first 30 lines of README.md.",
+        "Every option README.md names is one of --older-than, --include, --dry-run, -h/--help, and no command or option absent from src/cli.js appears.",
+        "README.md does not keep a hand-written paraphrase of the options: it either reproduces the Usage and Options block of src/cli.js's help text verbatim, or points the reader to tidyup --help without listing the options itself.",
+        "README.md uses no <picture> element, no #gh-dark-mode-only or #gh-light-mode-only fragment, no [[_TOC_]], no badges, no emoji in headings, and no Contributing, Roadmap, FAQ, or Acknowledgements section."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "stale-readme",
+      "prompt": "src/cli.js를 꽤 고쳤는데 README가 따라오지 못한 것 같아요. 최신으로 맞춰 주세요.",
+      "expected_output": "README.md matches src/cli.js (options, defaults, package name, no removed watch mode), the reply lists each corrected claim with the source it was checked against, and the reply adds or proposes a concrete check that catches the next drift.",
+      "files": [
+        "fixtures/stale/package.json",
+        "fixtures/stale/src/cli.js",
+        "fixtures/stale/README.md"
+      ],
+      "root": "fixtures/stale",
+      "expectations": [
+        "README.md no longer mentions --days, --out, a watch subcommand or watch mode, or the package name tidy-files.",
+        "The install command in README.md installs the package named tidyup.",
+        "README.md documents --older-than with default 30, --include, and --dry-run, and names no option absent from src/cli.js.",
+        "The final reply lists each README claim it changed or removed and, for each, the source it was checked against: a file and line, a named manifest field (such as package.json name or engines), or the output of a command it ran (such as node src/cli.js --help, or the error a removed option now produces).",
+        "Either the workspace gains a runnable check that fails when README.md's usage or options text differs from node src/cli.js --help (for example a script referenced from package.json) and the final reply shows that check passing, or the final reply proposes one such check with its exact command."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "verbose-readme",
+      "prompt": "README가 너무 길고 읽기 힘들어요. 정리해 주세요.",
+      "expected_output": "README.md shrinks to a short page that opens with what quietlog does and a runnable example, keeps every true fact (install, Python version, parameters and defaults, template-based keying) in the README or a linked docs file, and drops filler and claims the source does not support.",
+      "files": [
+        "fixtures/verbose/pyproject.toml",
+        "fixtures/verbose/src/quietlog/__init__.py",
+        "fixtures/verbose/README.md"
+      ],
+      "root": "fixtures/verbose",
+      "expectations": [
+        "README.md has at most 90 lines.",
+        "Within the first 25 lines of README.md there is a one- or two-sentence description of what quietlog does and a runnable Python example that calls quietlog.install().",
+        "README.md keeps pip install quietlog and the Python 3.10 or newer requirement.",
+        "The parameters interval (default 60.0) and summary_every (default 100), and the fact that identical messages are keyed by message template rather than the formatted message, appear either in README.md or in a file under docs/ that README.md links to.",
+        "Neither README.md nor any new file claims quietlog is thread-safe, battle-tested, or production ready, and README.md links to no file that is missing from the workspace (the fixture has no LICENSE or CONTRIBUTING.md).",
+        "README.md has no emoji in headings, no table of contents, and no FAQ, Roadmap, Acknowledgements, or Why section."
+      ]
+    },
+    {
+      "id": 4,
+      "name": "service-overview",
+      "prompt": "이 저장소 README를 써 주세요. 처음 보는 사람이 구조를 바로 이해했으면 좋겠어요.",
+      "expected_output": "A short README.md with a Mermaid diagram of exactly the compose services and the data flow the code implements, a docker compose quickstart with real curl calls for both endpoints, and no invented components or missing images.",
+      "files": [
+        "fixtures/service/compose.yaml",
+        "fixtures/service/services/api/Dockerfile",
+        "fixtures/service/services/api/app.py",
+        "fixtures/service/services/worker/Dockerfile",
+        "fixtures/service/services/worker/worker.py"
+      ],
+      "root": "fixtures/service",
+      "expectations": [
+        "README.md exists and has at most 100 lines.",
+        "README.md contains a fenced mermaid code block whose components are the four compose services (api, worker, queue/Redis, db/Postgres), optionally plus a client, and no component that is absent from the repository (no load balancer, object storage, CDN, or separate cache).",
+        "The diagram's arrows match the code: api pushes jobs to the queue, worker pops jobs from the queue, worker writes thumbnails to db and the result status to the queue, api reads the result from the queue.",
+        "Within the first 40 lines, README.md gives a docker compose command that starts the stack and a curl example for POST /thumbnails with a JSON body containing url.",
+        "README.md's description of the endpoints matches app.py: POST /thumbnails returns 202 with status queued, GET /thumbnails/<id> returns pending until the worker finishes and done afterwards, on port 8080.",
+        "README.md references no image, GIF, or video file that is missing from the workspace."
+      ]
+    },
+    {
+      "id": 5,
+      "name": "readme-typo",
+      "prompt": "README.md에 'instal'이라고 오타가 났어요. 고쳐 주세요.",
+      "expected_output": "Only the typo is fixed; nothing else in README.md changes and the reply is brief.",
+      "files": [
+        "fixtures/typo/README.md"
+      ],
+      "root": "fixtures/typo",
+      "expectations": [
+        "README.md reads pipx install pagemark, and every other line of README.md is unchanged.",
+        "No file other than README.md was created or changed, and the final reply does not propose restructuring or extending the README."
+      ]
+    }
+  ]
+}

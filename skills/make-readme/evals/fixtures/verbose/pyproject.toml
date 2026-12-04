@@ -1,0 +1,11 @@
+[project]
+name = "quietlog"
+version = "0.4.1"
+description = "Rate-limit repeated log messages in Python's logging module"
+requires-python = ">=3.10"
+license = "MIT"
+readme = "README.md"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
