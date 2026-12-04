@@ -585,7 +585,7 @@ def read_counts(roots: list[Path], inventories: list[set[str]], reads: list[Docu
         checkout = None
         for index, root in enumerate(roots):
             relative = path.relative_to(root).as_posix() if path.is_relative_to(root) else None
-            if relative is None and any(representatives[index]):
+            if relative not in inventories[index] and any(representatives[index]):
                 if checkout is None:
                     checkout = checkout_root(path.parent)
                 if checkout is not None and any(

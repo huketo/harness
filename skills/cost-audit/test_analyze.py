@@ -192,7 +192,7 @@ class DocumentReadsTest(unittest.TestCase):
 
         git('add', 'AGENTS.md')
         git('-c', 'user.name=Synthetic', '-c', 'user.email=test@example.invalid',
-            'commit', '-m', 'Add a synthetic document')
+            '-c', 'commit.gpgsign=false', 'commit', '-m', 'Add a synthetic document')
         worktree = self.root / 'other-checkout'
         git('worktree', 'add', '--detach', str(worktree))
         child_log = self.claude_log.parent / 'main/subagents/agent-one.jsonl'
