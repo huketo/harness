@@ -74,3 +74,11 @@ test("a badge image nested in a link has both targets checked", () => {
 	assert.deepEqual(errors, ["line 3: LICENSE does not exist"]);
 	assert.ok(warnings.some((message) => message.includes("table of contents")));
 });
+
+test("a missing GIF that a committed tape renders is a warning naming the render command", () => {
+	const dir = repo({ "demo/run.tape": "Output demo/run.gif\nType \"x\"\n" });
+	const text = "# x\n\n![Terminal running x](demo/run.gif)\n![Other](demo/other.gif)\n";
+	const { errors, warnings } = checkReadme(text, join(dir, "README.md"));
+	assert.deepEqual(errors, ["line 4: demo/other.gif does not exist"]);
+	assert.deepEqual(warnings, ["line 3: demo/run.gif is not rendered yet; render it with: vhs demo/run.tape"]);
+});

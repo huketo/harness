@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // Mechanical checks for a README that must render on GitHub and GitLab.
 // Usage: node readme-check.mjs [README.md]   (exit 1 when an error is found)
-// Errors: a relative link or image whose target file is missing.
+// Errors: a relative link or image whose target file is missing, unless a committed VHS .tape
+// names it in an Output line (a demo not rendered yet is a warning).
 // Warnings: syntax that renders on only one host, and shapes that make a README long or stale.
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** Syntax that one host renders and the other shows as raw text or drops. */
@@ -56,11 +57,30 @@ export function checkReadme(text, file) {
 			const path = decodeURIComponent(target.replace(/[?#].*$/, ""));
 			if (path === "") continue;
 			const absolute = path.startsWith("/") ? resolve(repoRoot(file), `.${path}`) : resolve(dirname(file), path);
-			if (!existsSync(absolute)) errors.push(`line ${at}: ${target} does not exist`);
+			if (existsSync(absolute)) continue;
+			const tape = tapes(repoRoot(file)).get(absolute);
+			if (tape) warnings.push(`line ${at}: ${target} is not rendered yet; render it with: vhs ${relative(repoRoot(file), tape)}`);
+			else errors.push(`line ${at}: ${target} does not exist`);
 		}
 	}
 	if (badges > 4) warnings.push(`${badges} badges; keep the ones a reader acts on (version, build status, license)`);
 	return { errors, warnings, facts: { lines: lines.length - (text.endsWith("\n") ? 1 : 0), firstCode } };
+}
+
+/** Absolute output path -> .tape file, for every VHS tape under `root` (Output paths resolve from `root`). */
+function tapes(root) {
+	const found = new Map();
+	const walk = (dir) => {
+		for (const entry of readdirSync(dir, { withFileTypes: true })) {
+			if (entry.name === ".git" || entry.name === "node_modules") continue;
+			const path = join(dir, entry.name);
+			if (entry.isDirectory()) walk(path);
+			else if (entry.name.endsWith(".tape"))
+				for (const match of readFileSync(path, "utf8").matchAll(/^\s*Output\s+["']?([^"'\s]+)/gm)) found.set(resolve(root, match[1]), path);
+		}
+	};
+	walk(root);
+	return found;
 }
 
 /** The nearest ancestor holding .git, else the README's own directory. */
