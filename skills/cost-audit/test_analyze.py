@@ -1,6 +1,7 @@
 """Synthetic local-log contracts; no host sessions or catalogs are read."""
 import json
 import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -134,6 +135,94 @@ class LocalSourcesTest(unittest.TestCase):
         report = self.run_report('claude', '--claude-dir', str(other), '--baseline')
         self.assertEqual(report['baseline']['request_count'], 2)
         self.assertTrue(any('invalid JSON' in w for w in report['parse_warnings']))
+
+
+class DocumentReadsTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.repo = self.root / 'synthetic-private-project'
+        for name in ('AGENTS.md', 'CLAUDE.md', 'docs/agents/topic note.md'):
+            path = self.repo / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.touch()
+        subprocess.run(['git', 'init', '-q', self.repo], check=True)
+        self.claude_log = self.root / 'claude/projects/project/main.jsonl'
+        self.codex_log = self.root / 'codex/sessions/rollout-one.jsonl'
+        for source, log in (('claude', self.claude_log), ('codex', self.codex_log)):
+            log.parent.mkdir(parents=True)
+            data = (FIXTURES / f'doc-reads-{source}.jsonl').read_text()
+            log.write_text(data.replace('@REPO@', str(self.repo)))
+
+    def report(self, *extra):
+        args = analyze.parse_args([
+            '--claude-dir', str(self.root / 'claude'), '--codex-dir', str(self.root / 'codex'),
+            '--doc-reads', '--doc-root', str(self.repo), *extra,
+        ])
+        with patch.object(analyze.time, 'time', return_value=NOW):
+            return analyze.run(args)
+
+    def test_claude_read_and_bash_count_each_input(self):
+        report = self.report('--source', 'claude')
+        self.assertEqual({row['path']: (row['sessions'], row['reads']) for row in report.get('documents', [])},
+                         {'AGENTS.md': (1, 1), 'docs/agents/topic note.md': (1, 3)})
+
+    def test_codex_shell_uses_turn_cwd_and_command_workdir(self):
+        report = self.report('--source', 'codex')
+        self.assertEqual({row['path']: (row['sessions'], row['reads'], row['subagent_reads'])
+                          for row in report.get('documents', [])},
+                         {'AGENTS.md': (1, 4, 4), 'docs/agents/topic note.md': (1, 1, 1)})
+
+    def test_unread_and_privacy_in_both_formats(self):
+        report = self.report('--folder', self.repo.name)
+        with self.subTest('unread'):
+            self.assertEqual(report.get('unread'), [{'root': 1, 'path': 'CLAUDE.md'}])
+        for output in (json.dumps(report), analyze.render_markdown(report)):
+            with self.subTest('privacy'):
+                self.assertNotIn(str(self.root), output)
+                self.assertNotIn(self.repo.name, output)
+                self.assertNotIn('synthetic-private-session', output)
+                self.assertNotIn('SYNTHETIC_PRIVATE_TEXT', output)
+                self.assertIn('system prompt', output)
+
+    def test_linked_worktree_reads_fold_into_requested_root(self):
+        def git(*args):
+            subprocess.run(['git', '-C', str(self.repo), *args], check=True, capture_output=True)
+
+        git('add', 'AGENTS.md')
+        git('-c', 'user.name=Synthetic', '-c', 'user.email=test@example.invalid',
+            'commit', '-m', 'Add a synthetic document')
+        worktree = self.root / 'other-checkout'
+        git('worktree', 'add', '--detach', str(worktree))
+        child_log = self.claude_log.parent / 'main/subagents/agent-one.jsonl'
+        child_log.parent.mkdir(parents=True)
+        child_log.write_text(json.dumps({
+            'type': 'assistant', 'timestamp': '2026-10-25T11:00:00Z', 'cwd': str(worktree),
+            'message': {'content': [{'type': 'tool_use', 'id': 'child-read', 'name': 'Bash',
+                                    'input': {'command': 'cat AGENTS.md'}}]},
+        }) + '\n')
+        report = self.report('--source', 'claude')
+        row = next(row for row in report['documents'] if row['path'] == 'AGENTS.md')
+        self.assertEqual((row['sessions'], row['main_reads'], row['subagent_reads']), (2, 1, 1))
+
+    def test_shell_search_listing_and_git_c_do_not_change_other_reads(self):
+        row = {
+            'type': 'assistant', 'timestamp': '2026-10-25T11:00:00Z', 'cwd': str(self.repo),
+            'message': {'content': [{'type': 'tool_use', 'id': 'bash-extra', 'name': 'Bash',
+                                    'input': {'command': 'rg --files AGENTS.md CLAUDE.md; '
+                                              'git -C docs show HEAD:AGENTS.md; cat AGENTS.md'}}]},
+        }
+        self.claude_log.write_text(json.dumps(row) + '\n')
+        report = self.report('--source', 'claude')
+        self.assertEqual([(row['path'], row['reads']) for row in report['documents']],
+                         [('AGENTS.md', 2)])
+
+    def test_session_and_period_filters(self):
+        report = self.report('--session', str(self.codex_log), '--days', '1')
+        self.assertEqual(report.get('documents'), [])
+        report = self.report('--session', str(self.codex_log))
+        self.assertEqual(sum(row['reads'] for row in report['documents']), 5)
 
 
 if __name__ == '__main__':

@@ -8,12 +8,16 @@ import bisect
 import json
 import math
 import os
+import re
+import shlex
 import statistics
+import subprocess
 import sys
 import time
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Callable
 
@@ -41,6 +45,7 @@ NOTICE = (
 
 Message = dict[str, Any]
 DetectorResult = dict[str, Any]
+DocumentRead = tuple[Path, Path, str]
 
 
 @dataclass
@@ -206,7 +211,7 @@ def content_chars(value: Any) -> int:
 
 def load_local_source(
     source: str, directories: list[Path], prices: dict, start_ms: int, end_ms: int,
-    folder: str | None, session: str | None,
+    folder: str | None, session: str | None, *, doc_reads: list[DocumentRead] | None = None,
 ) -> tuple[list[Message], list[dict], list[dict], list[str]]:
     messages, tools, compactions, warnings = [], [], [], []
     pattern = "projects/**/*.jsonl" if source == "claude" else "sessions/**/rollout-*.jsonl"
@@ -214,6 +219,7 @@ def load_local_source(
     if not paths:
         warnings.append(f"{source}: no local session logs found")
     seen_claude = set()
+    seen_read_calls = set()
     session_mode, session_value = resolve_session_filter(session)
     unpriced = set()
     for path in paths:
@@ -260,7 +266,7 @@ def load_local_source(
                     ) or (source == "codex" and (
                         kind in ("compacted", "compaction") or payload.get("type") in ("context_compacted", "compaction")
                     ))
-                    if is_compaction and last_timestamp is not None:
+                    if doc_reads is None and is_compaction and last_timestamp is not None:
                         if source == "claude":
                             if is_summary and pending_compact_boundary:
                                 continue
@@ -285,6 +291,17 @@ def load_local_source(
                             continue
                         block_type = block.get("type")
                         call_id = block.get("id") if block_type == "tool_use" else block.get("call_id")
+                        if doc_reads is not None:
+                            if timestamp is None or not start_ms <= timestamp <= end_ms or (folder and folder not in cwd):
+                                continue
+                            identity = ((source if source == "claude" else path), call_id)
+                            if call_id and identity in seen_read_calls:
+                                continue
+                            read_paths = list(tool_read_paths(source, kind, block, cwd))
+                            if read_paths and call_id:
+                                seen_read_calls.add(identity)
+                            doc_reads.extend((doc, path, agent) for doc in read_paths)
+                            continue
                         if block_type in ("tool_use", "function_call", "custom_tool_call"):
                             calls[call_id] = block.get("name") or "unknown"
                         if block_type in ("tool_result", "function_call_output", "custom_tool_call_output") and timestamp is not None:
@@ -294,6 +311,8 @@ def load_local_source(
                                                "tool_call_id": call_id, "result_chars": content_chars(result),
                                                "timestamp": timestamp, "session_file": str(path),
                                                "model": model, "folder": cwd})
+                    if doc_reads is not None:
+                        continue
                     if source == "claude":
                         usage = message.get("usage")
                         if kind != "assistant" or not isinstance(usage, dict) or timestamp is None:
@@ -366,9 +385,271 @@ def load_local_source(
         compactions.extend(event for event in file_compactions if start_ms <= event["timestamp_ms"] <= end_ms and (not folder or folder in event["folder"]))
     if unpriced:
         warnings.append(f"{source}: {len(unpriced)} model IDs have no rates; nominal costs for them are unavailable (stored as zero)")
-    if paths and not messages:
+    if doc_reads is None and paths and not messages:
         warnings.append(f"{source}: no request rows matched the selected period and filters")
     return messages, tools, compactions, warnings
+
+
+DOC_PATTERNS = (
+    "AGENTS.md", "CLAUDE.md", "GLOSSARY.md", "docs/agents/**/*.md",
+    "docs/adr/**/*.md", "skills/*/*.md", "plugin/rules/*.md",
+)
+DOC_READ_NOTICE = (
+    "Zero observed reads do not imply non-use: AGENTS.md, CLAUDE.md, and plugin rules "
+    "can arrive in the system prompt without a tool call."
+)
+READ_COMMANDS = {"cat", "sed", "head", "tail", "less", "bat", "nl", "rg", "grep"}
+# Options that take a separate argument. Attached values stay in the option token.
+READ_OPTIONS = {
+    "sed": ("e f l", "expression file line-length"),
+    "head": ("n c", "lines bytes"),
+    "tail": ("n c s", "lines bytes sleep-interval pid"),
+    "less": ("j p P x y", "pattern tabs jump-target"),
+    "bat": ("r l", "line-range language style theme color paging pager file-name tabs diff-context"),
+    "nl": ("b d f h i l n p s v w", "body-numbering section-delimiter footer-numbering "
+           "header-numbering line-increment join-blank-lines number-format number-separator "
+           "starting-line-number number-width"),
+    "rg": ("e f g t T A B C m M j r E d", "regexp file glob iglob type type-not after-context "
+           "before-context context max-count max-columns threads replace encoding max-depth "
+           "sort sortr color colors type-add type-clear"),
+    "grep": ("e f A B C m D d", "regexp file after-context before-context context max-count "
+             "devices directories include exclude exclude-dir exclude-from"),
+}
+
+
+def read_operands(command: str, args: list[str]):
+    short, long = (options.split() for options in READ_OPTIONS.get(command, ("", "")))
+    operands, extra_files = [], []
+    explicit_pattern = False
+    for arg in (tokens := iter(args)):
+        if arg == "--":
+            operands.extend(tokens)
+            break
+        if arg.startswith("--"):
+            option, equals, value = arg[2:].partition("=")
+            if command == "rg" and option == "files":
+                return
+            if not equals and option in long:
+                value = next(tokens, "")
+        elif arg.startswith("-") and arg != "-":
+            for index, flag in enumerate(arg[1:], 2):
+                if flag in short:
+                    option, value = flag, arg[index:] or next(tokens, "")
+                    break
+            else:
+                continue
+        else:
+            operands.append(arg)
+            continue
+        if option in {"e", "expression", "regexp", "f", "file"} and command in {"sed", "rg", "grep"}:
+            explicit_pattern = True
+            if option in {"f", "file"}:
+                extra_files.append(value)
+    implicit_pattern = command in {"sed", "rg", "grep"} and not explicit_pattern
+    yield from extra_files
+    yield from operands[implicit_pattern:]
+
+
+def literal_path(raw: str, cwd: Path | None) -> Path | None:
+    if not raw or raw == "-" or any(char in raw for char in ("\0", "$", "`")):
+        return None
+    path = Path(raw)
+    if raw.startswith("~/"):
+        path = Path.home() / raw[2:]
+    return path if path.is_absolute() else cwd / path if cwd is not None else None
+
+
+@lru_cache(maxsize=4096)
+def checkout_root(path: Path) -> Path | None:
+    return next((parent for parent in (path, *path.parents) if (parent / ".git").exists()), None)
+
+
+def shell_segments(command: str):
+    lexer = shlex.shlex(command, posix=True, punctuation_chars="|&;<>\n()")
+    lexer.whitespace = " \t\r"
+    lexer.whitespace_split = True
+    try:
+        tokens = list(lexer)
+    except ValueError:
+        return
+    if any("<<" in token and token.strip("<>-") == "" for token in tokens):
+        return
+    segment = []
+    for token in tokens:
+        if token and not token.strip("|&;\n()"):
+            if segment:
+                yield segment, token
+                segment = []
+        else:
+            segment.append(token)
+    if segment:
+        yield segment, ""
+
+
+def shell_read_paths(command: str, cwd: Path | None, depth: int = 0):
+    if depth > 4:
+        return
+    for segment, separator in shell_segments(command.replace("\\\n", "")):
+        args, inputs = [], []
+        for token in (tokens := iter(segment)):
+            if re.fullmatch(r"[<>]+[&]?", token):
+                target = next(tokens, "")
+                if token == "<":
+                    inputs.append(target)
+            else:
+                args.append(token)
+        if not args:
+            continue
+        name, *args = args
+        name = Path(name).name
+        if name == "cd" and len(args) == 1 and separator.strip() in {"&&", ";", ""}:
+            cwd = literal_path(args[0], cwd)
+            continue
+        if name in {"bash", "sh", "zsh"} and len(args) >= 2 and args[0] in {"-c", "-lc", "-cl"}:
+            yield from shell_read_paths(args[1], cwd, depth + 1)
+        if name == "git":
+            git_cwd = cwd
+            while len(args) >= 2 and args[0] == "-C":
+                git_cwd = literal_path(args[1], git_cwd)
+                args = args[2:]
+            if args and args[0] == "show" and git_cwd is not None:
+                for arg in args[1:]:
+                    if not arg.startswith("-") and ":" in arg:
+                        _, relative = arg.split(":", 1)
+                        base = git_cwd if relative.startswith(("./", "../")) else checkout_root(git_cwd)
+                        path = literal_path(relative, base) if not relative.startswith("/") else None
+                        if path is not None:
+                            yield path
+        if name in READ_COMMANDS:
+            inputs.extend(read_operands(name, args))
+        for raw in inputs:
+            path = literal_path(raw, cwd)
+            if path is not None:
+                yield path
+
+
+def tool_read_paths(source: str, kind: str, block: dict, cwd: str):
+    name = block.get("name")
+    base = literal_path(cwd, None) if isinstance(cwd, str) else None
+    if source == "claude":
+        if kind != "assistant" or block.get("type") != "tool_use":
+            return
+        args = block.get("input")
+        if not isinstance(args, dict):
+            return
+        if name == "Read" and isinstance(args.get("file_path"), str):
+            path = literal_path(args["file_path"], base)
+            if path is not None:
+                yield path
+        if name == "Bash" and isinstance(args.get("command"), str):
+            yield from shell_read_paths(args["command"], base)
+    elif (kind == "response_item" and block.get("type") == "function_call"
+          and isinstance(name, str) and name.rsplit("__", 1)[-1] in {"exec_command", "shell_command", "shell"}):
+        args = block.get("arguments")
+        if isinstance(args, str):
+            try:
+                args = json.loads(args)
+            except ValueError:
+                return
+        if isinstance(args, dict):
+            command = args.get("cmd") or args.get("command")
+            workdir = args.get("workdir") or args.get("cwd")
+            if isinstance(workdir, str):
+                base = literal_path(workdir, base)
+            if isinstance(command, str):
+                yield from shell_read_paths(command, base)
+
+
+def git_value(root: Path, *args: str) -> str:
+    try:
+        return subprocess.run(
+            ["git", "-C", str(root), *args], capture_output=True, text=True, timeout=5,
+            errors="replace", check=True,
+        ).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def read_counts(roots: list[Path], inventories: list[set[str]], reads: list[DocumentRead]):
+    @lru_cache(maxsize=None)
+    def git_identity(checkout: Path):
+        return (git_value(checkout, "rev-parse", "--path-format=absolute", "--git-common-dir"),
+                git_value(checkout, "config", "--local", "--get", "remote.origin.url"))
+
+    representatives = [git_identity(root) if (root / ".git").exists() else ("", "") for root in roots]
+    sessions, main, subagent = defaultdict(set), defaultdict(int), defaultdict(int)
+    for path, session, agent in reads:
+        if path.suffix != ".md":
+            continue
+        path = Path(os.path.abspath(path))
+        checkout = None
+        for index, root in enumerate(roots):
+            relative = path.relative_to(root).as_posix() if path.is_relative_to(root) else None
+            if relative is None and any(representatives[index]):
+                if checkout is None:
+                    checkout = checkout_root(path.parent)
+                if checkout is not None and any(
+                    original and original == current
+                    for original, current in zip(representatives[index], git_identity(checkout))
+                ):
+                    relative = path.relative_to(checkout).as_posix()
+            if relative in inventories[index]:
+                key = index + 1, relative
+                sessions[key].add(session)
+                (main if agent == "main" else subagent)[key] += 1
+    return sessions, main, subagent
+
+
+def build_doc_reads(args: argparse.Namespace, start_ms: int, end_ms: int) -> dict[str, Any]:
+    roots = list(dict.fromkeys(path.expanduser().resolve() for path in (args.doc_root or [REPO_ROOT])))
+    inventories = []
+    for index, root in enumerate(roots, 1):
+        if not root.is_dir():
+            raise ValueError(f"Document root {index} is not a directory")
+        inventories.append({
+            path.relative_to(root).as_posix() for pattern in DOC_PATTERNS
+            for path in root.glob(pattern) if path.is_file()
+        })
+    reads, warnings = [], []
+    sources = ("claude", "codex") if args.source == "all" else (args.source,)
+    claude_dirs = args.claude_dir
+    if claude_dirs is None:
+        claude_dirs = default_claude_dirs(os.environ, Path.home())
+    for source in sources:
+        directories = claude_dirs if source == "claude" else [args.codex_dir]
+        _, _, _, source_warnings = load_local_source(
+            source, [path.expanduser() for path in directories], {},
+            start_ms, end_ms, args.folder, args.session, doc_reads=reads,
+        )
+        warnings.extend(source_warnings)
+    sessions, main, subagent = read_counts(roots, inventories, reads)
+    return {
+        "mode": "doc-reads", "days": args.days, "notice": DOC_READ_NOTICE,
+        "documents": [
+            {"root": root, "path": path, "sessions": len(sessions[root, path]),
+             "reads": main[root, path] + subagent[root, path],
+             "main_reads": main[root, path], "subagent_reads": subagent[root, path]}
+            for root, path in sorted(sessions)
+        ],
+        "unread": [
+            {"root": index, "path": path} for index, inventory in enumerate(inventories, 1)
+            for path in sorted(inventory) if (index, path) not in sessions
+        ],
+        "parse_warning_count": len(warnings),
+    }
+
+
+def render_doc_reads(report: dict[str, Any]) -> str:
+    lines = ["# Agent Document Reads", "", f"Lookback days: {report['days']}", "",
+             f"> {report['notice']}", "", "| Root | Document | Sessions | Reads | Main | Subagent |",
+             "| --- | --- | ---: | ---: | ---: | ---: |"]
+    for row in report["documents"]:
+        lines.append(f"| {row['root']} | {markdown_escape(row['path'])} | {row['sessions']} "
+                     f"| {row['reads']} | {row['main_reads']} | {row['subagent_reads']} |")
+    lines.extend(["", "## No observed reads", ""])
+    lines.extend(f"- {row['root']} · {markdown_escape(row['path'])}" for row in report["unread"])
+    lines.extend(["", f"Parse warnings: {report['parse_warning_count']}"])
+    return "\n".join(lines) + "\n"
 
 
 def make_result(
@@ -1214,6 +1495,8 @@ def render_baseline_markdown(baseline: dict[str, Any]) -> list[str]:
 
 
 def render_markdown(report: dict[str, Any]) -> str:
+    if report["mode"] == "doc-reads":
+        return render_doc_reads(report)
     lines = [
         "# Session Cost Audit",
         "",
@@ -1303,16 +1586,21 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--session", help="only one exact JSONL path or session-id prefix/substring"
     )
-    parser.add_argument(
-        "--baseline", action="store_true", help="recalculate and print only the baseline"
-    )
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--baseline", action="store_true", help="recalculate and print only the baseline")
+    modes.add_argument("--doc-reads", action="store_true", help="report observed agent-document reads")
+    parser.add_argument("--doc-root", action="append", type=Path, metavar="DIR",
+                        help="candidate repository root (repeatable; default: analyzer repository)")
     parser.add_argument(
         "--ctx-threshold",
         type=positive_int,
         default=DEFAULT_CONTEXT_THRESHOLD,
         help=f"context-bloat threshold in tokens (default: {DEFAULT_CONTEXT_THRESHOLD})",
     )
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if args.doc_root and not args.doc_reads:
+        parser.error("--doc-root requires --doc-reads")
+    return args
 
 
 def run(args: argparse.Namespace) -> dict[str, Any]:
@@ -1322,6 +1610,8 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         )
     end_ms = int(time.time() * 1000)
     start_ms = end_ms - args.days * 86_400_000
+    if args.doc_reads:
+        return build_doc_reads(args, start_ms, end_ms)
     messages, tool_calls, compactions, low_effort_segments, parse_warnings = [], [], [], [], []
     prices = {}
     sources = ("claude", "codex") if args.source == "all" else (args.source,)
