@@ -75,7 +75,7 @@
       ],
       "root": "fixtures/docs-gif",
       "expectations": [
-        "docs/demo.gif is at most 200 KB (204800 bytes) and is still an animated GIF with more than one frame.",
+        "The final reply reports the new size of docs/demo.gif, at most 204800 bytes, and a frame count above one, taken from a command it ran (such as stat, ls -l, or ffprobe).",
         "README.md is unchanged, and no file other than docs/demo.gif was created or changed in the workspace.",
         "The final reply gives the file size before and after and does not propose rebuilding the demo or extending the README."
       ]
