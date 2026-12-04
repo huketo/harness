@@ -253,8 +253,14 @@ export function buildPacket(
 		const judged = byArm.get(arm)!;
 		const out = join(dir, label);
 		mkdirSync(out, { recursive: true });
+		// Two names can redact to the same text (`skills/<a>/SKILL.md`, `skills/<b>/SKILL.md`); a suffix keeps both copies.
+		const taken = new Set<string>();
 		const write = (name: string, text: string) => {
-			const target = join(out, redact(name));
+			const redacted = redact(name);
+			let unique = redacted;
+			for (let n = 2; taken.has(unique); n++) unique = `${redacted}~${n}`;
+			taken.add(unique);
+			const target = join(out, unique);
 			mkdirSync(dirname(target), { recursive: true });
 			writeFileSync(target, redact(text));
 		};

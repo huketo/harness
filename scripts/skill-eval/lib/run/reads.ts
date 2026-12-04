@@ -217,8 +217,8 @@ const VALUE_OPTIONS: Record<string, string[]> = {
 	head: ["-n", "-c", "--lines", "--bytes"],
 	tail: ["-n", "-c", "--lines", "--bytes", "-s", "--sleep-interval", "--pid"],
 	sed: ["-e", "-f", "--expression", "--file", "-l", "--line-length"],
-	awk: ["-f", "-v", "-F"],
-	gawk: ["-f", "-v", "-F"],
+	awk: ["-f", "--file", "-v", "-F"],
+	gawk: ["-f", "--file", "-v", "-F"],
 	grep: ["-e", "-f", "--regexp", "--file", "-A", "-B", "-C", "-m", "--max-count", "--after-context", "--before-context", "--context", "--include", "--exclude", "--exclude-dir", "--label", "-d", "-D"],
 	rg: ["-e", "-f", "--regexp", "--file", "-A", "-B", "-C", "-m", "--max-count", "-g", "--glob", "--iglob", "-t", "--type", "-T", "--type-not", "-M", "--max-columns", "-d", "--max-depth", "--sort", "--sortr", "-r", "--replace", "-j", "--threads", "-E", "--encoding", "--type-add", "--max-filesize", "--pre", "--pre-glob"],
 	cut: ["-d", "-f", "-c", "-b"],
@@ -236,8 +236,8 @@ const FILE_OPTIONS: Record<string, string[]> = {
 	fgrep: ["-f", "--file"],
 	rg: ["-f", "--file"],
 	sed: ["-f", "--file"],
-	awk: ["-f"],
-	gawk: ["-f"],
+	awk: ["-f", "--file"],
+	gawk: ["-f", "--file"],
 };
 
 /** Options after which no operand is a pattern: `rg --files` lists the files under its operands. */

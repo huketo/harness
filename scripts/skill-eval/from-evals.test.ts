@@ -23,7 +23,11 @@ function repoWith(files: Record<string, string>): string {
 		writeFileSync(join(repo, path), text);
 	}
 	const git = (...args: string[]) => {
-		const result = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: repo });
+		const result = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], {
+			cwd: repo,
+			// The person's global config can sign commits through an agent that refuses parallel requests.
+			env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
+		});
 		if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
 	};
 	git("init", "-q", "-b", "main");

@@ -273,18 +273,24 @@ function checkCounts(runs: RunData[]) {
 	return { passed: evaluated.filter((c) => c.pass).length, evaluated: evaluated.length, nulls: all.length - evaluated.length };
 }
 
-/** Per run index: the arm's runs in `cases` and their judged numbers. */
+/**
+ * Per run index: the arm's judged numbers. `judged` holds every case's; `byRun` holds only the cases present at
+ * every run index (judged, for the judged numbers; run, for the checks), so its range is not a change of cases.
+ */
 function points(cases: CaseData[], arm: string): { byRun: RunPoint[]; judged: ArmAtRun[] } {
 	const runsOf = (c: CaseData) => c.arms.find((a) => a.key === arm)?.runs ?? [];
+	const judgedAt = (c: CaseData, k: number) => {
+		const rj = c.judgement?.runs.find((r) => r.run === k);
+		return rj ? armAt(rj, arm) : null;
+	};
 	const ks = [...new Set(cases.flatMap((c) => runsOf(c).map((r) => r.k)))].sort((a, b) => a - b);
-	const judged: ArmAtRun[] = [];
+	const judged = cases.flatMap((c) => ks.map((k) => judgedAt(c, k))).filter((a): a is ArmAtRun => a !== null);
+	const judgedKs = ks.filter((k) => cases.some((c) => judgedAt(c, k)));
+	const judgedEveryRun = cases.filter((c) => judgedKs.every((k) => judgedAt(c, k)));
+	const ranEveryRun = cases.filter((c) => ks.every((k) => runsOf(c).some((r) => r.k === k)));
 	const byRun = ks.map((k) => {
-		const at = cases
-			.map((c) => c.judgement?.runs.find((r) => r.run === k))
-			.map((rj) => (rj ? armAt(rj, arm) : null))
-			.filter((a): a is ArmAtRun => a !== null);
-		judged.push(...at);
-		const checks = checkCounts(cases.flatMap((c) => runsOf(c).filter((r) => r.k === k)));
+		const at = judgedEveryRun.map((c) => judgedAt(c, k)).filter((a): a is ArmAtRun => a !== null);
+		const checks = checkCounts(ranEveryRun.flatMap((c) => runsOf(c).filter((r) => r.k === k)));
 		return {
 			run: k,
 			expectations: ratio(
