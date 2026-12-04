@@ -934,20 +934,8 @@ describe("repeated runs", () => {
 	});
 	const c2By = (ai: number, none: number): Spec => ({ ai: { exp: [true], scores: [ai] }, none: { exp: [true], scores: [none] } });
 
-	test("an arm's per-run range comes from the cases judged at every run, not from cases present at only some", async () => {
-		// c1's ai scores 2 at runs 1 and 2; c2's ai scores 5 at run 1 only. Pooled, run 1 would read 3 and run 2 read 2.
-		addRun2();
-		c2WithNone(1);
-		const { benchmark } = await gradeIteration(
-			options({ invokeJudge: caseJudge({ c1: { 1: c1By(2, 1), 2: c1By(2, 1) }, c2: { 1: c2By(5, 4) } }) }),
-		);
-		const ai = benchmark.perArm.find((a) => a.arm === "ai")!;
-		assert.equal(ai.rubricMean, 2.6);
-		assert.deepEqual(ai.spread.rubricMean, { min: 2, max: 2 });
-		assert.deepEqual(ai.spread.expectations, { min: 1, max: 1 });
-	});
-	test("the summary range comes from the cases judged at every compared run, not from cases present at only some", async () => {
-		// c1 is judged at runs 1 and 2 (2 against 1 both times); c2 only at run 1 (5 against 4).
+	test("the summary and per-arm ranges come from the cases judged at every compared run, not from cases present at only some", async () => {
+		// c1 is judged at runs 1 and 2 (2 against 1 both times); c2 only at run 1 (5 against 4). Pooled, ai's run 1 would read 3.
 		addRun2();
 		c2WithNone(1);
 		const { benchmark } = await gradeIteration(
@@ -960,6 +948,10 @@ describe("repeated runs", () => {
 		assert.equal(summary.spread, 0);
 		assert.equal(summary.conclusion, "higher");
 		assert.deepEqual(summary.repeated, { cases: 1, runs: [1, 2], rubricDiff: 1 });
+		const ai = benchmark.perArm.find((a) => a.arm === "ai")!;
+		assert.equal(ai.rubricMean, 2.6);
+		assert.deepEqual(ai.spread.rubricMean, { min: 2, max: 2 });
+		assert.deepEqual(ai.spread.expectations, { min: 1, max: 1 });
 		const md = readFileSync(join(iterDir, "benchmark.md"), "utf8");
 		assert.ok(md.includes("| `none` | 2 | 3 | 3 | 0 | 0 | +1.00 | 1개 (run 1, 2) | +1.00 | 0.00 | `ai` 우세 |"), md);
 	});
