@@ -2,20 +2,21 @@
  * What a run read, from the tool calls in its stream-json transcript: the
  * `Read` file path, the `Glob` and `Grep` path, and the file arguments of read
  * commands (operands and file options such as `grep -f`) and `<` redirections
- * in `Bash`; and the reads that suggest the run
- * saw another run, git history, or its own grading (`ReadSignal` in
- * `../schema.ts`).
+ * in `Bash`; and the reads and commands that suggest the run saw another run,
+ * git history, its own grading, or an installed skill, or started another
+ * agent (`ReadSignal` in `../schema.ts`).
  *
  * The Bash reading is a small shell tokenizer, not a shell: it follows quotes,
- * escapes, pipelines, lists, redirections, and here-documents, but not `cd`,
- * variables, or command substitution inside quotes. Relative paths resolve
- * against the workspace root. A signal is therefore a lead to confirm in the
- * transcript, and a run can read a file this misses (for example through a
- * script it wrote).
+ * escapes, pipelines, lists, redirections, here-documents, and `cd <dir>`
+ * within one command string, but not subshells, `pushd`, variables, or command
+ * substitution inside quotes. Other relative paths resolve against the
+ * workspace root. A signal is therefore a lead to confirm in the transcript,
+ * and a run can read a file this misses (for example through a script it
+ * wrote).
  */
 
 import { realpathSync } from "node:fs";
-import { basename, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, isAbsolute, join, posix, relative, resolve } from "node:path";
 import type { ReadSignal, ReadSignalKind, RunReads } from "../schema.ts";
 
 export interface ReadContext {
@@ -321,18 +322,39 @@ function readsHistory(args: string[]): boolean {
 	return false;
 }
 
-/** File operands and `<` inputs of the read commands in `command`, and whether it reads git history. */
-export function bashReads(command: string): { paths: string[]; history: boolean } {
+/** Model CLIs whose session, started from Bash, the runner neither records nor bills. */
+const AGENT_PROGRAMS = new Set(["claude", "codex", "gemini", "agy", "opencode", "cursor-agent"]);
+
+const isTilde = (p: string) => p === "~" || p.startsWith("~/");
+
+/** `path` as seen from the directory `dir` (relative to the workspace, absolute, or under `~`). */
+function within(dir: string | undefined, path: string): string {
+	if (dir === undefined || isAbsolute(path) || isTilde(path)) return path;
+	if (isTilde(dir)) return `~/${posix.join(dir.slice(2) || ".", path)}`;
+	return posix.join(dir, path);
+}
+
+/**
+ * File operands and `<` inputs of the read commands in `command`, seen from the
+ * directory earlier `cd <dir>` commands moved to; whether it reads git history;
+ * and whether it starts another model CLI.
+ */
+export function bashReads(command: string): { paths: string[]; history: boolean; agent: boolean } {
 	const paths: string[] = [];
 	let history = false;
+	let agent = false;
+	let dir: string | undefined;
 	for (const cmd of simpleCommands(command)) {
-		paths.push(...cmd.inputs);
+		paths.push(...cmd.inputs.map((i) => within(dir, i)));
 		const p = program(cmd.words);
 		if (!p) continue;
+		const cd = p.name === "cd" ? (p.args[0] === "--" ? p.args.slice(1) : p.args) : [];
+		if (cd.length === 1 && cd[0] !== "-") dir = within(dir, cd[0]);
 		if (p.name === "git" && readsHistory(p.args)) history = true;
-		if (READ_PROGRAMS.has(p.name)) paths.push(...operands(p.name, p.args));
+		if (AGENT_PROGRAMS.has(p.name)) agent = true;
+		if (READ_PROGRAMS.has(p.name)) paths.push(...operands(p.name, p.args).map((o) => within(dir, o)));
 	}
-	return { paths, history };
+	return { paths, history, agent };
 }
 
 // ---------------------------------------------------------------- classification
@@ -381,9 +403,11 @@ export function readsFromTranscript(transcript: string, ctx: ReadContext): RunRe
 				skillFiles.push(shown);
 			return;
 		}
-		if (runsRoots.some((r) => under(abs, r)) && !own.some((o) => under(abs, o))) signal("other-run", tool, abs);
+		const ownPath = own.some((o) => under(abs, o));
+		if (runsRoots.some((r) => under(abs, r)) && !ownPath) signal("other-run", tool, abs);
 		if (results.some((r) => under(abs, r)) || /(^|\/)var\/skill-eval(\/|$)/.test(abs)) signal("results", tool, abs);
 		if (evalMaterial) signal("eval-material", tool, abs);
+		if (!ownPath && (abs.split("/").includes("skills") || basename(abs) === "SKILL.md")) signal("installed-skill", tool, abs);
 	};
 	for (const use of toolUses(transcript)) {
 		const str = (key: string) => (typeof use.input[key] === "string" ? (use.input[key] as string) : null);
@@ -396,9 +420,10 @@ export function readsFromTranscript(transcript: string, ctx: ReadContext): RunRe
 		} else if (use.name === "Bash") {
 			const command = str("command");
 			if (!command) continue;
-			const { paths, history } = bashReads(command);
+			const { paths, history, agent } = bashReads(command);
 			for (const p of paths) record("Bash", p);
 			if (history) signal("history", "Bash", command);
+			if (agent) signal("nested-agent", "Bash", command);
 			// Paths a read command did not name (a script's open(), find, cd) still show in the text.
 			for (const root of runsRoots)
 				for (const m of command.matchAll(new RegExp(`${escapeRegex(root)}(?=$|[/\\s'"\`;|&<>()])[^\\s'"\`;|&<>()]*`, "g"))) {

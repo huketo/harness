@@ -202,7 +202,7 @@ details > summary { cursor: pointer; color: var(--muted); font-size: 13px; margi
       ? `${fmt(m.secs, 1)}초 · 종료 코드 ${m.rc ?? "없음"}${m.timedOut ? " · 시간 초과" : ""}${m.usage ? ` · 출력 토큰 ${m.usage.outputTokens}` : ""}${m.costUsd !== null ? ` · $${fmt(m.costUsd)}` : ""}${m.isolated ? " · 격리 실행" : ""}`
       : "실행 실패 (meta.json 없음)"));
     if (m && m.reads) {
-      const kinds = { "other-run": "다른 실행의 작업공간", history: "git 이력 조회", results: "결과 디렉터리", "eval-material": "채점 자료" };
+      const kinds = { "other-run": "다른 실행의 작업공간", history: "git 이력 조회", results: "결과 디렉터리", "eval-material": "채점 자료", "installed-skill": "작업공간 밖의 스킬", "nested-agent": "다른 에이전트 CLI 실행" };
       parts.push(el("details", {},
         el("summary", {}, `읽은 경로 ${m.reads.files.length}개 · 스킬 참고 파일 ${m.reads.skillFiles.length}개 (나열한 스킬의 SKILL.md 제외) · 오염 신호 ${m.reads.signals.length}개`),
         m.reads.signals.length

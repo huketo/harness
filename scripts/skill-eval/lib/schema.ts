@@ -176,10 +176,12 @@ export interface MaterializedInstruction {
  * - `history`: a git command that reads history (`git log`, `git show`, `git diff`, ...).
  * - `results`: a path in a results directory (`var/skill-eval` or the runner's out root).
  * - `eval-material`: a path in an `evals/` directory or named `METHOD.md`, inside the workspace (judged below it) or outside.
+ * - `installed-skill`: a path outside the workspace and this run's own files with a `skills` segment or named `SKILL.md`.
+ * - `nested-agent`: a Bash command that starts another model CLI (`claude`, `codex`, `gemini`, `agy`, `opencode`, `cursor-agent`).
  */
-export type ReadSignalKind = "other-run" | "history" | "results" | "eval-material";
+export type ReadSignalKind = "other-run" | "history" | "results" | "eval-material" | "installed-skill" | "nested-agent";
 
-/** A lead that a run may have seen another run, history, or its own grading; confirm it in `transcript.jsonl`. */
+/** A lead that a run may have seen another run, history, its own grading, or an installed skill, or started another agent; confirm it in `transcript.jsonl`. */
 export interface ReadSignal {
 	kind: ReadSignalKind;
 	/** The tool that made the call (`Read`, `Glob`, `Grep`, `Bash`). */

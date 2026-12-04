@@ -481,7 +481,7 @@ export function aggregate(
 		"자동 트리거 미측정: 스킬은 작업공간에 미리 놓였을 뿐이므로, 에이전트가 요청만 보고 스킬을 스스로 찾아 쓰는지는 측정하지 않았습니다.",
 		"블라인드 경계: 판정자는 Codex 읽기 전용 sandbox에서 판정 패킷을 cwd로 실행되지만, 이 sandbox는 패킷 밖 파일 읽기를 막지 않습니다. 원본 run 디렉터리를 찾아보지 말라는 제한은 지시로만 걸려 있습니다.",
 		...(flagged
-			? [`오염 신호: run ${flagged}개에서 다른 실행의 작업공간, git 이력, 결과 디렉터리, 채점 자료 가운데 하나 이상을 읽은 신호가 나왔습니다. "실행이 읽은 파일" 표와 해당 run의 transcript.jsonl에서 확인해야 합니다.`]
+			? [`오염 신호: run ${flagged}개에서 다른 실행의 작업공간, git 이력, 결과 디렉터리, 채점 자료, 작업공간 밖의 스킬 가운데 하나 이상을 읽었거나 다른 에이전트 CLI를 실행한 신호가 나왔습니다. "실행이 읽은 파일" 표와 해당 run의 transcript.jsonl에서 확인해야 합니다.`]
 			: []),
 		...(unjudged ? [`판정 없음: case ${unjudged}개는 판정 결과가 없어서 판정 기반 수치에서 빠졌습니다.`] : []),
 	];
@@ -544,6 +544,8 @@ const SIGNAL_LABELS: Record<ReadSignalKind, string> = {
 	history: "git 이력 조회",
 	results: "결과 디렉터리",
 	"eval-material": "채점 자료(evals/·METHOD.md)",
+	"installed-skill": "작업공간 밖의 스킬(skills/·SKILL.md)",
+	"nested-agent": "다른 에이전트 CLI 실행",
 };
 
 function conclusionText(c: Conclusion | null, focus: string): string {
@@ -685,7 +687,7 @@ export function renderMarkdown(b: Benchmark, judgeModel: string, judgePasses: nu
 	lines.push(
 		"## 실행이 읽은 파일",
 		"",
-		"transcript의 도구 호출에서 모았습니다: `Read`가 연 파일, `Glob`·`Grep`의 경로, `Bash`의 읽기 명령(cat, sed, head, tail, grep, rg 등)이 받은 파일과 `<` 입력입니다. arm이 나열한 스킬의 SKILL.md 본문은 실행이 읽지 않아도 system prompt에 이미 들어 있으므로, 스킬 참고 파일 열은 `.skills/<이름>/` 아래에서 그 SKILL.md가 아닌 경로만 보여 줍니다. 나열한 스킬이 `metadata.requires`로 함께 가져온 스킬은 SKILL.md도 셉니다. 오염 신호는 다른 실행의 작업공간, git 이력 조회, 결과 디렉터리, 채점 자료(evals/·METHOD.md)를 읽은 흔적이며, 확정된 사실이 아니라 해당 run의 transcript.jsonl에서 확인할 단서입니다. 미기록은 meta.json이 없거나 읽은 파일을 기록하기 전에 실행한 run입니다.",
+		"transcript의 도구 호출에서 모았습니다: `Read`가 연 파일, `Glob`·`Grep`의 경로, `Bash`의 읽기 명령(cat, sed, head, tail, grep, rg 등)이 받은 파일과 `<` 입력입니다. arm이 나열한 스킬의 SKILL.md 본문은 실행이 읽지 않아도 system prompt에 이미 들어 있으므로, 스킬 참고 파일 열은 `.skills/<이름>/` 아래에서 그 SKILL.md가 아닌 경로만 보여 줍니다. 나열한 스킬이 `metadata.requires`로 함께 가져온 스킬은 SKILL.md도 셉니다. 오염 신호는 다른 실행의 작업공간, git 이력 조회, 결과 디렉터리, 채점 자료(evals/·METHOD.md), 작업공간 밖의 스킬(skills/·SKILL.md)을 읽은 흔적과 `Bash`에서 다른 에이전트 CLI(claude, codex 등)를 실행한 흔적이며, 확정된 사실이 아니라 해당 run의 transcript.jsonl에서 확인할 단서입니다. 미기록은 meta.json이 없거나 읽은 파일을 기록하기 전에 실행한 run입니다.",
 		"",
 		...table(
 			["case", "arm", "run", "읽은 경로 수", "스킬 참고 파일(나열한 스킬의 SKILL.md 제외)", "오염 신호"],
