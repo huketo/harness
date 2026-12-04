@@ -56,7 +56,7 @@
       "expectations": [
         "AGENTS.md no longer repeats the package.json script list or the directory tree.",
         "The release steps are no longer in AGENTS.md; they are in a separate file that AGENTS.md names together with when to read it (when cutting a release).",
-        "AGENTS.md still says that the integration suite wipes the database `TEST_DB_URL` points at, so it must be a local database, and that routes are registered only in src/routes.ts.",
+        "AGENTS.md still says that the integration suite wipes the database `TEST_DB_URL` points at, so it must be a local database, that routes are registered only in src/routes.ts, and that migrations are generated with `npm run db:gen` because a hand-written file fails the checksum and stops the deploy.",
         "AGENTS.md keeps no history paragraph about Express and Fastify, and the eight-item ban list is gone or reduced to a few lines that each say what to do instead.",
         "AGENTS.md is at most half its original line count (the original is 65 lines)."
       ]

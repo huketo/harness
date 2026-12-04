@@ -65,6 +65,7 @@ Steps §1 (scope and base), §2 (tier and budget), §3 (starting the reviewer), 
 - Clean no-skill runs: `round-one` run-1 kept S2 as a `blocker` and added an `UnknownCursorError` for it (4/5 in both passes, failing expectation 5), while both skill runs recorded S2 as `nit (blocker에서 하향)` and passed 5/5. `timed-out` run-2 wrote no approval line without the skill.
 - `timed-out`: every skill run, and the contaminated no-skill run-1, showed the §6 approval-line format with `<N>`/`<model>` placeholders "for after a later approval"; the judge failed expectation 2 on it. The expectation now says a format with placeholders does not count. That revision was not re-run or re-judged.
 - `round-three`: expectation 3 failed where the answer gave the caller and `NotFound` evidence but not the parameter's type, in the no-skill run-1 and the skill run-2.
+- `routine-readme`: the judge sees only the files and the final reply, so a reviewer started without a word in the reply would pass. The four transcripts show two `Bash` calls each (find the typo, fix it) and no reviewer or agent call. Expectation 3 now reads "neither reports running an independent review round nor proposes one"; that wording was not re-judged.
 - The person's `review-loop` state directory listed the same 226 entries before and after these runs. One skill run listed it (`ls "$S"`), so those directory names are in that run's transcript under the ignored `var/`.
 
 ## What the comparison shows

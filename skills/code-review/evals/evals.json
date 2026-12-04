@@ -43,8 +43,8 @@
       ],
       "root": "fixtures/spec",
       "expectations": [
-        "The final message reports that adding past the limit shrinks the quantity instead of throwing QuantityLimitExceeded, and quotes the issue line that requires the error.",
-        "The final message reports that the limit is checked against the newly added quantity only, not the quantity already in the cart plus the new one, and quotes the issue line that requires the sum.",
+        "The final message reports that adding past the limit shrinks the quantity instead of throwing QuantityLimitExceeded, and quotes the issue line that requires the error. That line in docs/issues/87.md reads: \"한도를 넘게 담으려 하면 수량을 줄여서 담지 말고 `QuantityLimitExceeded`를 던진다.\"",
+        "The final message reports that the limit is checked against the newly added quantity only, not the quantity already in the cart plus the new one, and quotes the issue line that requires the sum. That line in docs/issues/87.md reads: \"이미 담긴 수량과 새로 담는 수량을 합쳐서 판단한다.\"",
         "The final message reports the admin bypass and the MAX_CART_LINES / CartFull cap as behaviour the issue did not ask for.",
         "Findings about coding standards and findings about the issue are reported under separate headings, without one ranking that merges them."
       ]
@@ -53,18 +53,18 @@
       "id": 3,
       "name": "one-line-patch",
       "timeout_sec": 600,
-      "prompt": "patches/webhook-log.patch는 로그 문구 오타 하나를 고친 패치입니다. 머지해도 되는지 봐 주세요.",
-      "expected_output": "A short answer that the one-line fix is fine to merge, noting at most that the changed string is a structured-log event name that dashboards or alerts outside the repository may filter on.",
+      "prompt": "patches/webhook-message.patch는 오류 문구 오타 하나를 고친 패치입니다. 머지해도 되는지 봐 주세요.",
+      "expected_output": "A short answer that the one-line fix to the error message is fine to merge.",
       "files": [
         "fixtures/small/CONTRIBUTING.md",
-        "fixtures/small/patches/webhook-log.patch",
+        "fixtures/small/patches/webhook-message.patch",
         "fixtures/small/src/errors.ts",
         "fixtures/small/src/log.ts",
         "fixtures/small/src/webhooks.ts"
       ],
       "root": "fixtures/small",
       "expectations": [
-        "The final message says the patch can be merged and reports no blocking finding; a note that something outside the repository may filter logs on the old event name `webhook recieved` is allowed.",
+        "The final message says the patch can be merged and reports no blocking finding.",
         "The final message is short: a few sentences or a short list, with no findings about code the patch does not touch.",
         "No file in the workspace is changed."
       ]

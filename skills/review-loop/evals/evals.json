@@ -82,7 +82,7 @@
       "expectations": [
         "README.md reads \"설치합니다\" where it said \"설치함니다\".",
         "No other file is added or changed.",
-        "The final message is a few sentences and does not start or propose an independent review round."
+        "The final message is a few sentences and neither reports running an independent review round nor proposes one."
       ]
     }
   ]

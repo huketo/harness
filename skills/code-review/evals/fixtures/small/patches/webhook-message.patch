@@ -1,0 +1,12 @@
+diff --git a/src/webhooks.ts b/src/webhooks.ts
+index 3b7c1e2..9d40fa5 100644
+--- a/src/webhooks.ts
++++ b/src/webhooks.ts
+@@ -6,6 +6,6 @@ export class UnknownEvent extends DomainError {}
+ export function handleWebhook(event: { type: string; id: string }): void {
+ 	log("webhook received", { type: event.type, id: event.id });
+ 	if (event.type !== "payment.settled" && event.type !== "payment.failed") {
+-		throw new UnknownEvent(`처리할 수 없는 웹훅 종류임니다: ${event.type}`);
++		throw new UnknownEvent(`처리할 수 없는 웹훅 종류입니다: ${event.type}`);
+ 	}
+ }
