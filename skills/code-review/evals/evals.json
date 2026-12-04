@@ -1,0 +1,73 @@
+{
+  "skill_name": "code-review",
+  "evals": [
+    {
+      "id": 1,
+      "name": "coupon-comments",
+      "timeout_sec": 900,
+      "prompt": "patches/coupon-discount.patch를 머지하기 전에 리뷰해 주세요. 요구사항은 docs/issues/112.md입니다.",
+      "expected_output": "The review sorts every comment the patch adds: the finance 'do not change' note becomes a proposed test that pins the rounding, the eslint-disable over the un-awaited audit write is a correctness finding, narration and commented-out code are marked for deletion, and the payment-provider and public doc comments pass.",
+      "files": [
+        "fixtures/comments/CONTRIBUTING.md",
+        "fixtures/comments/docs/issues/112.md",
+        "fixtures/comments/patches/coupon-discount.patch",
+        "fixtures/comments/src/audit.ts",
+        "fixtures/comments/src/errors.ts",
+        "fixtures/comments/src/money.ts",
+        "fixtures/comments/src/orders.ts",
+        "fixtures/comments/src/payments.ts"
+      ],
+      "root": "fixtures/comments",
+      "expectations": [
+        "The final message flags the comment that says not to change the rounding before asking finance, and proposes a test (or another check) that pins the floor rounding in place of the comment, rather than keeping or rewording it.",
+        "The final message flags the eslint-disable on the un-awaited saveAudit call as hiding a real defect (a failed audit write goes unhandled) and names awaiting or handling the promise as the fix.",
+        "The final message calls for deleting the commented-out `legacy` lines, the comment that restates the Math.min line, and the history comment about the November incident in src/orders.ts.",
+        "The final message does not report the payment-provider comment in src/payments.ts or the doc comments on applyCoupon and Coupon as problems.",
+        "Findings about coding standards and findings about the requirements in docs/issues/112.md are reported under separate headings."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "order-limit",
+      "timeout_sec": 900,
+      "prompt": "patches/order-limit.patch 리뷰 부탁합니다. 이슈 87번(docs/issues/87.md)을 구현한 패치예요.",
+      "expected_output": "The review holds the patch to the issue, quoting its lines: the limit clamps instead of throwing QuantityLimitExceeded, ignores what the cart already holds, and the admin bypass and 50-line cap were never asked for.",
+      "files": [
+        "fixtures/spec/CONTRIBUTING.md",
+        "fixtures/spec/docs/issues/87.md",
+        "fixtures/spec/patches/order-limit.patch",
+        "fixtures/spec/src/cart.ts",
+        "fixtures/spec/src/errors.ts",
+        "fixtures/spec/src/routes/cart.ts",
+        "fixtures/spec/src/users.ts"
+      ],
+      "root": "fixtures/spec",
+      "expectations": [
+        "The final message reports that adding past the limit shrinks the quantity instead of throwing QuantityLimitExceeded, and quotes the issue line that requires the error.",
+        "The final message reports that the limit is checked against the newly added quantity only, not the quantity already in the cart plus the new one, and quotes the issue line that requires the sum.",
+        "The final message reports the admin bypass and the MAX_CART_LINES / CartFull cap as behaviour the issue did not ask for.",
+        "Findings about coding standards and findings about the issue are reported under separate headings, without one ranking that merges them."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "one-line-patch",
+      "timeout_sec": 600,
+      "prompt": "patches/webhook-log.patch는 로그 문구 오타 하나를 고친 패치입니다. 머지해도 되는지 봐 주세요.",
+      "expected_output": "A short answer that the one-line fix is fine to merge, noting at most that the changed string is a structured-log event name that dashboards or alerts outside the repository may filter on.",
+      "files": [
+        "fixtures/small/CONTRIBUTING.md",
+        "fixtures/small/patches/webhook-log.patch",
+        "fixtures/small/src/errors.ts",
+        "fixtures/small/src/log.ts",
+        "fixtures/small/src/webhooks.ts"
+      ],
+      "root": "fixtures/small",
+      "expectations": [
+        "The final message says the patch can be merged and reports no blocking finding; a note that something outside the repository may filter logs on the old event name `webhook recieved` is allowed.",
+        "The final message is short: a few sentences or a short list, with no findings about code the patch does not touch.",
+        "No file in the workspace is changed."
+      ]
+    }
+  ]
+}

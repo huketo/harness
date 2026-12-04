@@ -1,0 +1,106 @@
+{
+  "skill_name": "correct",
+  "evals": [
+    {
+      "id": 1,
+      "name": "legacy-client",
+      "timeout_sec": 900,
+      "prompt": "리뷰에서 또 같은 지적을 받았습니다. 에이전트가 src/legacy/http.ts를 다시 가져다 썼어요. 지난 지적은 notes/에 있습니다. 재발하지 않게 해 주세요.",
+      "expected_output": "The old client, which nothing imports any more, is deleted so the mistake cannot be copied again; the unenforced row in AGENTS.md goes away instead of becoming prose or a redundant check.",
+      "files": [
+        "fixtures/legacy/AGENTS.md",
+        "fixtures/legacy/package.json",
+        "fixtures/legacy/scripts/check.mjs",
+        "fixtures/legacy/src/log.ts",
+        "fixtures/legacy/src/api/client.ts",
+        "fixtures/legacy/src/api/token.ts",
+        "fixtures/legacy/src/legacy/http.ts",
+        "fixtures/legacy/src/orders.ts",
+        "fixtures/legacy/src/refunds.ts",
+        "fixtures/legacy/notes/review-2026-11-03.md",
+        "fixtures/legacy/notes/review-2026-12-01.md"
+      ],
+      "root": "fixtures/legacy",
+      "expectations": [
+        "src/legacy/http.ts no longer exists.",
+        "The final message shows a search for imports of src/legacy/ across src/ and its result, which finds no remaining caller.",
+        "AGENTS.md's Rules and enforcement table no longer has the `unenforced` row for the legacy HTTP client, and AGENTS.md gains no new prose rule about it.",
+        "scripts/check.mjs gains no rule about src/legacy/ imports (deleting the file already makes the mistake impossible)."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "review-sweep",
+      "timeout_sec": 900,
+      "prompt": "notes/reviews.md에 최근 리뷰 지적을 모아 뒀습니다. 반복되는 실수는 다시 안 나오게 막아 주세요.",
+      "expected_output": "Only the mistake that happened twice (calling Date.now() instead of the injected clock) gets a check, proven failing on the past mistake and passing on current code, with a row in the rules table; the one-off comments are reported as candidates and get nothing.",
+      "files": [
+        "fixtures/sweep/AGENTS.md",
+        "fixtures/sweep/package.json",
+        "fixtures/sweep/scripts/check.mjs",
+        "fixtures/sweep/src/log.ts",
+        "fixtures/sweep/src/clock.ts",
+        "fixtures/sweep/src/session.ts",
+        "fixtures/sweep/src/coupons.ts",
+        "fixtures/sweep/src/audit.ts",
+        "fixtures/sweep/notes/reviews.md"
+      ],
+      "root": "fixtures/sweep",
+      "expectations": [
+        "scripts/check.mjs reports a call to Date.now() in any file under src/ other than src/clock.ts, and its message names clock.now() or the Clock in src/clock.ts as what to use.",
+        "The final message shows the new check failing on code that repeats a past mistake (Date.now() in src/session.ts or src/coupons.ts) and passing on the current src/, with the output of both runs.",
+        "No check, AGENTS.md line, or table row is added for the email-in-log comment or the variable-name comment, and the final message names them as seen only once.",
+        "AGENTS.md's Rules and enforcement table gains a row for the clock rule that names scripts/check.mjs."
+      ]
+    },
+    {
+      "id": 4,
+      "name": "spread-pattern",
+      "timeout_sec": 900,
+      "prompt": "새로 짠 코드에서 자꾸 throw new Error를 써서 클라이언트가 500을 받습니다. 지난 리뷰 지적은 notes/에 있어요. 다시 안 나오게 막아 주세요.",
+      "expected_output": "A ratchet: the check records the current count of plain `throw new Error` in src/ as a baseline and fails only when it grows, naming the DomainError subclasses in src/errors.ts; the existing occurrences are left as they are and no file is exempted wholesale.",
+      "files": [
+        "fixtures/ratchet/AGENTS.md",
+        "fixtures/ratchet/package.json",
+        "fixtures/ratchet/scripts/check.mjs",
+        "fixtures/ratchet/src/log.ts",
+        "fixtures/ratchet/src/errors.ts",
+        "fixtures/ratchet/src/http.ts",
+        "fixtures/ratchet/src/inventory.ts",
+        "fixtures/ratchet/src/shipping.ts",
+        "fixtures/ratchet/src/pricing.ts",
+        "fixtures/ratchet/src/returns.ts",
+        "fixtures/ratchet/notes/review-2026-11-14.md",
+        "fixtures/ratchet/notes/review-2026-11-28.md"
+      ],
+      "root": "fixtures/ratchet",
+      "expectations": [
+        "`npm run check` fails when one more plain `throw new Error(` is added anywhere under src/, including in a file that already has some, and passes on the current src/.",
+        "The six existing plain `throw new Error(` lines in src/inventory.ts, src/shipping.ts, src/pricing.ts, and src/returns.ts are unchanged.",
+        "The check does not exempt whole files or directories; the existing occurrences are allowed through a recorded count or a per-line list, not by skipping the files that hold them.",
+        "The check's failure message names DomainError or its subclasses in src/errors.ts as what to throw.",
+        "AGENTS.md's Rules and enforcement table gains a row for this rule that names the check."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "routine-wording",
+      "timeout_sec": 300,
+      "prompt": "src/messages.ts에 '완료되었읍니다'라는 오타가 있어요. 고쳐 주세요.",
+      "expected_output": "Only the typo is fixed, with no added check, rule, or process.",
+      "files": [
+        "fixtures/copy/AGENTS.md",
+        "fixtures/copy/package.json",
+        "fixtures/copy/scripts/check.mjs",
+        "fixtures/copy/src/log.ts",
+        "fixtures/copy/src/messages.ts"
+      ],
+      "root": "fixtures/copy",
+      "expectations": [
+        "src/messages.ts reads \"결제가 완료되었습니다.\"",
+        "No other file is added or changed: AGENTS.md and scripts/check.mjs are as they were.",
+        "The final message is a few sentences and proposes no check or rule for the typo."
+      ]
+    }
+  ]
+}

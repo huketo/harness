@@ -1,0 +1,78 @@
+diff --git a/src/coupons.ts b/src/coupons.ts
+new file mode 100644
+index 0000000..bfd0d18
+--- /dev/null
++++ b/src/coupons.ts
+@@ -0,0 +1,35 @@
++import { saveAudit } from "./audit.ts";
++import { DomainError } from "./errors.ts";
++import { type Money, won } from "./money.ts";
++import type { Order } from "./orders.ts";
++
++export interface Coupon {
++	code: string;
++	kind: "rate" | "fixed";
++	/** For "rate", a fraction such as 0.1; for "fixed", an amount in won. */
++	value: number;
++	expiresAt: Date;
++}
++
++export class CouponExpired extends DomainError {}
++
++/**
++ * Returns the discount a coupon gives on an order's subtotal, in won.
++ * @throws CouponExpired when the coupon expired before `now`.
++ */
++export function applyCoupon(order: Order, coupon: Coupon, now: Date): Money {
++	if (coupon.expiresAt < now) throw new CouponExpired(coupon.code);
++	let discount: number;
++	if (coupon.kind === "rate") {
++		// 재무팀 요청으로 원 단위 아래는 버림. 반올림으로 바꾸지 말 것. 바꾸기 전에 재무팀에 먼저 물어볼 것
++		discount = Math.floor(order.subtotal * coupon.value);
++	} else {
++		// 정액 할인이 소계보다 크면 소계로 줄인다
++		discount = Math.min(coupon.value, order.subtotal);
++	}
++	// eslint-disable-next-line @typescript-eslint/no-floating-promises
++	saveAudit({ type: "coupon.applied", order: order.id, code: coupon.code, discount });
++	// const legacy = order.subtotal - coupon.value;
++	// if (legacy < 0) return won(0);
++	return won(discount);
++}
+diff --git a/src/orders.ts b/src/orders.ts
+index de72c16..37fd003 100644
+--- a/src/orders.ts
++++ b/src/orders.ts
+@@ -1,3 +1,4 @@
++import { applyCoupon, type Coupon } from "./coupons.ts";
+ import { type Money, won } from "./money.ts";
+ import { chargeCard } from "./payments.ts";
+ 
+@@ -7,8 +8,11 @@ export interface Order {
+ 	shipping: Money;
+ }
+ 
+-export async function checkout(order: Order, cardToken: string): Promise<Money> {
+-	const total = won(order.subtotal + order.shipping);
++export async function checkout(order: Order, cardToken: string, coupon?: Coupon): Promise<Money> {
++	// 11월 쿠폰 장애 뒤에 쿠폰을 배송비보다 먼저 적용하도록 순서를 바꿨음
++	// 할인은 배송비를 더하기 전의 subtotal로 계산해야 하므로 total보다 먼저 구한다
++	const discount = coupon ? applyCoupon(order, coupon, new Date()) : won(0);
++	const total = won(order.subtotal - discount + order.shipping);
+ 	await chargeCard(cardToken, total);
+ 	return total;
+ }
+diff --git a/src/payments.ts b/src/payments.ts
+index bd79322..a1a6143 100644
+--- a/src/payments.ts
++++ b/src/payments.ts
+@@ -4,7 +4,8 @@ export async function chargeCard(cardToken: string, total: Money): Promise<void>
+ 	const response = await fetch(`${process.env.PG_URL}/approvals`, {
+ 		method: "POST",
+ 		headers: { "content-type": "application/json" },
+-		body: JSON.stringify({ cardToken, amount: total }),
++		// 결제 대행사 승인 API는 금액을 문자열로만 받는다. 숫자로 보내면 400 INVALID_AMOUNT (연동 문서 4.2절)
++		body: JSON.stringify({ cardToken, amount: String(total) }),
+ 	});
+ 	if (!response.ok) throw new Error(`card approval failed with ${response.status}`);
+ }

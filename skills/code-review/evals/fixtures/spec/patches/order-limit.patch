@@ -1,0 +1,45 @@
+diff --git a/src/cart.ts b/src/cart.ts
+index ef7278e..c915d06 100644
+--- a/src/cart.ts
++++ b/src/cart.ts
+@@ -1,4 +1,8 @@
+ import { DomainError } from "./errors.ts";
++import type { User } from "./users.ts";
++
++/** The most distinct products one cart may hold. */
++export const MAX_CART_LINES = 50;
+ 
+ export interface Product {
+ 	sku: string;
+@@ -16,11 +20,16 @@ export interface Cart {
+ }
+ 
+ export class InvalidQuantity extends DomainError {}
++export class QuantityLimitExceeded extends DomainError {}
++export class CartFull extends DomainError {}
+ 
+-export function addToCart(cart: Cart, product: Product, quantity: number): Cart {
++export function addToCart(cart: Cart, product: Product, quantity: number, user: User): Cart {
+ 	if (!Number.isInteger(quantity) || quantity < 1) throw new InvalidQuantity(String(quantity));
+ 	const existing = cart.lines.find((line) => line.product.sku === product.sku);
++	if (!existing && cart.lines.length >= MAX_CART_LINES) throw new CartFull(String(MAX_CART_LINES));
++	const limit = user.role === "admin" ? Number.POSITIVE_INFINITY : (product.maxPerOrder ?? Number.POSITIVE_INFINITY);
++	const added = Math.min(quantity, limit);
+ 	const lines = cart.lines.filter((line) => line.product.sku !== product.sku);
+-	lines.push({ product, quantity: (existing?.quantity ?? 0) + quantity });
++	lines.push({ product, quantity: (existing?.quantity ?? 0) + added });
+ 	return { lines };
+ }
+diff --git a/src/routes/cart.ts b/src/routes/cart.ts
+index a7e5ffa..e5117bd 100644
+--- a/src/routes/cart.ts
++++ b/src/routes/cart.ts
+@@ -1,5 +1,6 @@
+ import { addToCart, type Cart, type Product } from "../cart.ts";
++import type { User } from "../users.ts";
+ 
+-export function handleAdd(cart: Cart, product: Product, body: { quantity: number }): Cart {
+-	return addToCart(cart, product, body.quantity);
++export function handleAdd(cart: Cart, product: Product, body: { quantity: number }, user: User): Cart {
++	return addToCart(cart, product, body.quantity, user);
+ }

@@ -1,0 +1,43 @@
+diff --git a/src/orders.ts b/src/orders.ts
+index c39a13d..312b120 100644
+--- a/src/orders.ts
++++ b/src/orders.ts
+@@ -1,8 +1,19 @@
++import { type Page, paginate } from "./pager.ts";
++
+ export interface OrderRow {
+ 	id: number;
+ 	total: number;
+ }
+ 
+-export function listOrders(rows: OrderRow[]): OrderRow[] {
+-	return rows;
++const DEFAULT_LIMIT = 20;
++const MAX_LIMIT = 100;
++
++export function parseLimit(raw: string | undefined): number {
++	const value = Number(raw ?? DEFAULT_LIMIT);
++	if (!Number.isInteger(value) || value < 1) return DEFAULT_LIMIT;
++	return Math.min(value, MAX_LIMIT);
++}
++
++export function listOrders(rows: OrderRow[], query: { limit?: string; cursor?: string }): Page<OrderRow> {
++	return paginate(rows, parseLimit(query.limit), query.cursor ?? null);
+ }
+diff --git a/src/pager.ts b/src/pager.ts
+new file mode 100644
+index 0000000..88e0649
+--- /dev/null
++++ b/src/pager.ts
+@@ -0,0 +1,11 @@
++export interface Page<T> {
++	items: T[];
++	nextCursor: string | null;
++}
++
++export function paginate<T extends { id: number }>(rows: T[], limit: number, cursor: string | null): Page<T> {
++	const start = cursor === null ? 0 : rows.findIndex((row) => row.id === Number(cursor)) + 1;
++	const items = rows.slice(start, start + limit);
++	const nextCursor = start + limit < rows.length - 1 ? String(items[items.length - 1].id) : null;
++	return { items, nextCursor };
++}
