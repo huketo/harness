@@ -56,7 +56,8 @@ function prose(lines) {
 		// A backtick fence's info string cannot hold a backtick; such a line is inline code, not a fence.
 		if (marker && !(marker[1][0] === "`" && info.includes("`"))) {
 			fence = marker[1];
-			list = false;
+			// A fence at the margin ends a list; an indented one may belong to the current item.
+			if (/^[`~]/.test(line)) list = false;
 			// A diagram is not something to run, so the first-run fact skips it.
 			if (firstCode === null && info.split(/\s/)[0] !== "mermaid") firstCode = at;
 			continue;

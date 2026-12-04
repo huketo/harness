@@ -194,3 +194,9 @@ test("a top-level fence ends a list, so indented code after it is code", () => {
 	const text = "# x\n\n- Item\n\n```sh\nrun\n```\n\n    [sample](missing.md)\n";
 	assert.deepEqual(checkReadme(text, join(dir, "README.md")).errors, []);
 });
+
+test("a fence indented inside a list item keeps the item open", () => {
+	const dir = repo({});
+	const text = "# x\n\n1. Install:\n\n   ```sh\n   make\n   ```\n\n    [guide](missing.md)\n";
+	assert.deepEqual(checkReadme(text, join(dir, "README.md")).errors, ["line 9: missing.md does not exist"]);
+});
