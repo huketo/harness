@@ -605,7 +605,8 @@ describe("runner", () => {
 		mutate?.(suite);
 		const suiteFile = join(suiteDir, "suite.json");
 		writeFileSync(suiteFile, JSON.stringify(suite, null, 2));
-		const calls: AgentInvocation[] = [];
+		// What each run saw while it ran: the runner removes the workspace afterwards.
+		const calls: (AgentInvocation & { files: string[]; rootEntries: string[] })[] = [];
 		const lines: string[] = [];
 		const outRoot = tmp();
 		const deps = {
@@ -617,7 +618,7 @@ describe("runner", () => {
 			log: (l: string) => lines.push(l),
 			warn: (l: string) => lines.push(l),
 			runAgent: async (inv: AgentInvocation) => {
-				calls.push(inv);
+				calls.push({ ...inv, files: listFiles(inv.cwd), rootEntries: readdirSync(deps.tmpRoot) });
 				writeFileSync(join(inv.cwd, "index.html"), "<h1>hello</h1>\n");
 				writeFileSync(
 					inv.stdoutPath,
@@ -635,14 +636,15 @@ describe("runner", () => {
 		const t = setup();
 		assert.equal(await t.run("--model", "test-model"), 0);
 		assert.equal(t.calls.length, 4);
-		const none = t.calls.find((c) => !existsSync(join(c.cwd, ".skills")))!;
-		const local = t.calls.find((c) => existsSync(join(c.cwd, ".skills", "demo")))!;
+		const none = t.calls.find((c) => !c.files.some((f) => f.startsWith(".skills/")))!;
+		const local = t.calls.find((c) => c.files.includes(".skills/demo/SKILL.md"))!;
 		assert.ok(!none.args.includes("--append-system-prompt-file"));
 		assert.ok(local.args.includes("--append-system-prompt-file"));
 		// A run can list the runs root: the workspaces, system prompt files, and skill staging there name no suite, case, arm, or skill.
 		const systemFile = local.args[local.args.indexOf("--append-system-prompt-file") + 1];
-		const entries = readdirSync(t.deps.tmpRoot).map((e) => join(t.deps.tmpRoot, e));
+		const entries = [...new Set(t.calls.flatMap((c) => c.rootEntries))].map((e) => join(t.deps.tmpRoot, e));
 		assert.equal(entries.length, 7, "four workspaces, two system prompt files, one staging directory");
+		assert.deepEqual(readdirSync(t.deps.tmpRoot), [], "the runner removes them when the runs end");
 		for (const path of [...t.calls.map((c) => c.cwd), systemFile, ...entries]) {
 			const rel = relative(t.deps.tmpRoot, path);
 			assert.match(rel, /^[0-9a-f]{12}(\.system\.md)?$/);
@@ -676,7 +678,7 @@ describe("runner", () => {
 		assert.ok(readFileSync(join(run, "diff.patch"), "utf8").includes("+<h1>hello</h1>"));
 		assert.deepEqual(listFiles(join(run, "workspace")), ["index.html"]);
 		assert.ok(readFileSync(join(run, "system-append.md"), "utf8").includes("## Skill: demo\n\n# demo v2\n"));
-		assert.equal(existsSync(join(local.cwd, ".skills", "demo", "evals")), false);
+		assert.ok(!local.files.some((f) => f.startsWith(".skills/demo/evals/")));
 		assert.equal(t.lines.some((l) => /^c1 local run-1 rc=0 [0-9.]+s$/.test(l)), true);
 		assert.equal(runMeta.isolated, false);
 		assert.deepEqual(runMeta.reads, { files: [], skillFiles: [], signals: [] });
@@ -795,7 +797,7 @@ describe("runner", () => {
 			assert.ok(settings.permissions.deny.includes("Read(~/.ssh/**)"));
 		}
 		// The skill still reaches the isolated session through the appended system prompt.
-		const local = t.calls.find((c) => existsSync(join(c.cwd, ".skills", "demo")))!;
+		const local = t.calls.find((c) => c.files.includes(".skills/demo/SKILL.md"))!;
 		assert.ok(local.args.includes("--append-system-prompt-file"));
 		assert.equal(JSON.parse(readFileSync(join(t.iterDir(1), "iteration.json"), "utf8")).isolated, true);
 		assert.equal(JSON.parse(readFileSync(join(t.iterDir(1), "c1", "local", "run-1", "meta.json"), "utf8")).isolated, true);
@@ -867,7 +869,7 @@ describe("runner", () => {
 	test("meta.json records what the run read and its contamination signals", async () => {
 		const t = setup();
 		t.deps.runAgent = async (inv) => {
-			t.calls.push(inv);
+			t.calls.push({ ...inv, files: listFiles(inv.cwd), rootEntries: readdirSync(t.deps.tmpRoot) });
 			const use = (name: string, input: object) =>
 				JSON.stringify({ type: "assistant", message: { content: [{ type: "tool_use", id: "t", name, input }] } });
 			writeFileSync(

@@ -164,7 +164,6 @@ function createTestHarness(suiteSuffix) {
 
 	const cleanup = () => {
 		rmSync(root, { recursive: true, force: true });
-		rmSync(join("/tmp/skill-eval", suiteName), { recursive: true, force: true });
 	};
 
 	return { root, outRoot, suiteName, env, writeSuiteFile, readCalls, cleanup };

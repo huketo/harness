@@ -286,11 +286,11 @@ async function execute(opts: CliOptions, deps: Deps, managedDirs: readonly strin
 	const runOne = async (p: PlannedRun) => {
 		const c = cases.find((x) => x.id === p.caseId)!;
 		const label = `${p.caseId} ${p.arm} run-${p.run}`;
+		const tmpRun = join(deps.tmpRoot, opaque("run", suite.suite, iteration, p.caseId, p.arm, p.run));
+		const sysFile = `${tmpRun}.system.md`;
 		try {
 			const skills = materialized.get(p.arm) ?? [];
 			const armInstructions = instructions.get(p.arm) ?? [];
-			const tmpRun = join(deps.tmpRoot, opaque("run", suite.suite, iteration, p.caseId, p.arm, p.run));
-			const sysFile = `${tmpRun}.system.md`;
 			const outRun = join(iterDir, p.caseId, p.arm, `run-${p.run}`);
 			const fixture = c.fixture === null ? null : join(fixtureRoot, c.fixture);
 			rmSync(tmpRun, { recursive: true, force: true });
@@ -368,6 +368,10 @@ async function execute(opts: CliOptions, deps: Deps, managedDirs: readonly strin
 		} catch (e) {
 			failed++;
 			log(`${label} failed: ${(e as Error).message}`);
+		} finally {
+			// The workspace is captured under the out root; a left-over one is another run's to list or read.
+			rmSync(tmpRun, { recursive: true, force: true });
+			rmSync(sysFile, { force: true });
 		}
 	};
 
@@ -376,6 +380,7 @@ async function execute(opts: CliOptions, deps: Deps, managedDirs: readonly strin
 		for (let p = queue.shift(); p; p = queue.shift()) await runOne(p);
 	});
 	await Promise.all(workers);
+	for (const arm of materialized.keys()) rmSync(stageDir(arm), { recursive: true, force: true });
 	log(`done: ${ok} ok, ${failed} failed, ${skipped} skipped (${iterDir})`);
 	return failed ? 1 : 0;
 }
