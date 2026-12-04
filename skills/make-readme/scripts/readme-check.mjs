@@ -7,7 +7,7 @@
 // Warnings: syntax that renders on only one host, and shapes that make a README long or stale.
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** Syntax that one host renders and the other shows as raw text or drops. */
@@ -23,11 +23,9 @@ const EMOJI_HEADING = /^#{1,6}\s.*\p{Extended_Pictographic}/u;
 const BADGE = /shields\.io|badge(\.svg|s?\/)|\/badges?\//i;
 const VIDEO = /\.(mp4|mov|webm)(\?|#|$)/i;
 
-/** Links and images outside code spans: [text](target), ![alt](target) (nested too), [id]: target, src=, srcset=, href=. */
-function targets(line, imageRefs) {
+/** Links and images in a prose line: [text](target), ![alt](target) (nested too), [id]: target, src=, srcset=, href=. */
+function targets(text, imageRefs) {
 	const found = [];
-	// A code span opens and closes with backtick runs of the same length.
-	const text = line.replace(/(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g, (span) => " ".repeat(span.length));
 	const definition = text.match(/^ {0,3}\[([^\]]+)\]:\s*(?:<([^>]+)>|(\S+))/);
 	if (definition) found.push({ target: definition[2] ?? definition[3], embed: imageRefs.has(definition[1].toLowerCase()) });
 	for (const match of text.matchAll(/\]\(\s*(?:<([^>]+)>|([^)\s]+))(?:\s+"[^"]*")?\s*\)/g)) found.push({ target: match[1] ?? match[2], embed: opener(text, match.index) > 0 && text[opener(text, match.index) - 1] === "!" });
@@ -35,30 +33,17 @@ function targets(line, imageRefs) {
 	return found;
 }
 
-/** Index of the `[` that the `]` at `close` ends. */
-function opener(text, close) {
-	let depth = 0;
-	for (let index = close - 1; index >= 0; index--) {
-		if (text[index] === "]") depth++;
-		else if (text[index] === "[" && depth-- === 0) return index;
-	}
-	return -1;
-}
-
-const external = (target) => /^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(target);
-
-/** Returns { errors, warnings, facts } for the README text located at `file`. */
-export function checkReadme(text, file) {
-	const errors = [];
-	const warnings = [];
-	const lines = text.split("\n");
-	const root = repoRoot(file);
-	const tracked = trackedPaths(root);
-	// Reference ids that an image uses: ![alt][id] and ![alt][].
-	const imageRefs = new Set([...text.matchAll(/!\[([^\]]*)\]\[([^\]]*)\]/g)].map((match) => (match[2] || match[1]).toLowerCase()));
+/**
+ * The lines a host renders as prose, with code spans blanked, and the line of the first code block that is not a
+ * diagram. Fenced code and indented code (four spaces after a blank line, outside a list) are left out.
+ */
+function prose(lines) {
+	const found = [];
 	let fence = null;
 	let firstCode = null;
-	let badges = 0;
+	let list = false;
+	let afterBlank = true;
+	let indentedCode = false;
 	for (const [index, line] of lines.entries()) {
 		const at = index + 1;
 		const marker = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
@@ -75,6 +60,50 @@ export function checkReadme(text, file) {
 			if (firstCode === null && info.split(/\s/)[0] !== "mermaid") firstCode = at;
 			continue;
 		}
+		if (line.trim() === "") {
+			afterBlank = true;
+			continue;
+		}
+		const indented = /^( {4}|\t)/.test(line);
+		if (indented && !list && (afterBlank || indentedCode)) {
+			indentedCode = true;
+			afterBlank = false;
+			continue;
+		}
+		indentedCode = false;
+		if (/^ {0,3}([-*+]|\d{1,9}[.)])(\s|$)/.test(line)) list = true;
+		else if (!indented && afterBlank) list = false;
+		afterBlank = false;
+		// A code span opens and closes with backtick runs of the same length.
+		found.push({ at, text: line.replace(/(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g, (span) => " ".repeat(span.length)) });
+	}
+	return { lines: found, firstCode };
+}
+
+/** Index of the `[` that the `]` at `close` ends. */
+function opener(text, close) {
+	let depth = 0;
+	for (let index = close - 1; index >= 0; index--) {
+		if (text[index] === "]") depth++;
+		else if (text[index] === "[" && depth-- === 0) return index;
+	}
+	return -1;
+}
+
+const external = (target) => /^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(target);
+
+/** Returns { errors, warnings, facts } for the README text located at `file`. */
+export function checkReadme(source, file) {
+	const errors = [];
+	const warnings = [];
+	const lines = source.replace(/\r\n?/g, "\n").split("\n");
+	const root = repoRoot(file);
+	const tracked = trackedPaths(root);
+	const { lines: rendered, firstCode } = prose(lines);
+	// Reference ids that an image uses: ![alt][id] and ![alt][].
+	const imageRefs = new Set(rendered.flatMap(({ text }) => [...text.matchAll(/!\[([^\]]*)\]\[([^\]]*)\]/g)].map((match) => (match[2] || match[1]).toLowerCase())));
+	let badges = 0;
+	for (const { at, text: line } of rendered) {
 		for (const rule of HOST_ONLY) if (rule.pattern.test(line)) warnings.push(`line ${at}: ${rule.message}`);
 		if (EMOJI_HEADING.test(line)) warnings.push(`line ${at}: emoji in a heading`);
 		if (/^#{1,6}\s+[^\p{L}]*(table of contents|contents|목차)\s*$/iu.test(line)) warnings.push(`line ${at}: hand-written table of contents; GitHub and GitLab outline headings already`);
@@ -89,22 +118,23 @@ export function checkReadme(text, file) {
 			if (path === "") continue;
 			const absolute = path.startsWith("/") ? resolve(root, `.${path}`) : resolve(dirname(file), path);
 			const inRepo = relative(root, absolute);
-			if (inRepo.startsWith("..") || isAbsolute(inRepo)) {
+			if (inRepo === ".." || inRepo.startsWith(`..${sep}`) || isAbsolute(inRepo)) {
 				errors.push(`line ${at}: ${target} points outside the repository`);
 				continue;
 			}
-			if (existsSync(absolute) && (!tracked || tracked.has(inRepo))) continue;
-			if (existsSync(absolute)) {
+			const exists = existsSync(absolute);
+			if (exists && (!tracked || tracked.has(inRepo))) continue;
+			if (exists) {
 				errors.push(`line ${at}: ${target} is not tracked by Git, so the hosted README cannot reach it`);
 				continue;
 			}
-			const tape = tapes(root, tracked).get(absolute);
+			const tape = tracked?.has(inRepo) ? undefined : tapes(root, tracked).get(absolute);
 			if (tape) warnings.push(`line ${at}: ${target} is not rendered yet; render it with: vhs ${relative(root, tape)}`);
 			else errors.push(`line ${at}: ${target} does not exist`);
 		}
 	}
 	if (badges > 4) warnings.push(`${badges} badges; keep the ones a reader acts on (version, build status, license)`);
-	return { errors, warnings, facts: { lines: lines.length - (text.endsWith("\n") ? 1 : 0), firstCode } };
+	return { errors, warnings, facts: { lines: lines.length - (lines.at(-1) === "" ? 1 : 0), firstCode } };
 }
 
 /** Tracked files and their parent directories relative to `root`, or null outside a Git work tree. */

@@ -157,3 +157,34 @@ test("a target outside the repository, or tracked but deleted from the work tree
 	const { errors } = checkReadme("# x\n\n[Out](../outside.md)\n[Gone](gone.md)\n", join(dir, "README.md"));
 	assert.deepEqual(errors, ["line 3: ../outside.md points outside the repository", "line 4: gone.md does not exist"]);
 });
+
+test("image references count only from prose, not from code", () => {
+	const dir = repo({ "demo.mp4": "" });
+	const text = "# x\n\n```md\n![Demo][d]\n```\n\nDownload [the video][d].\n\n[d]: demo.mp4\n";
+	assert.deepEqual(checkReadme(text, join(dir, "README.md")).warnings, []);
+});
+
+test("indented code after a blank line is skipped, a list continuation is not", () => {
+	const dir = repo({});
+	const text = "# x\n\nExample:\n\n    [sample](missing-sample.md)\n\n- Item\n\n    [continued](missing-continued.md)\n";
+	assert.deepEqual(checkReadme(text, join(dir, "README.md")).errors, ["line 9: missing-continued.md does not exist"]);
+});
+
+test("CRLF line endings are read like LF", () => {
+	const dir = repo({});
+	const { errors, facts } = checkReadme("# x\r\n\r\n```sh\r\n[inside](missing.md)\r\n```\r\n", join(dir, "README.md"));
+	assert.deepEqual([errors, facts.firstCode], [[], 3]);
+});
+
+test("a name starting with two dots stays inside, and a tracked demo deleted from the work tree is an error", () => {
+	const dir = mkdtempSync(join(tmpdir(), "readme-check-dots-"));
+	const git = (...args) => execFileSync("git", ["-C", dir, ...args], { stdio: "ignore" });
+	git("init", "-q");
+	writeFileSync(join(dir, "..notes.md"), "");
+	writeFileSync(join(dir, "plan.tape"), "Output plan.gif\n");
+	writeFileSync(join(dir, "plan.gif"), "");
+	git("add", "..notes.md", "plan.tape", "plan.gif");
+	rmSync(join(dir, "plan.gif"));
+	const { errors, warnings } = checkReadme("# x\n\n[Notes](..notes.md)\n![Plan](plan.gif)\n", join(dir, "README.md"));
+	assert.deepEqual([errors, warnings], [["line 4: plan.gif does not exist"], []]);
+});
