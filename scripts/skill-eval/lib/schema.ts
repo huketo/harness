@@ -61,8 +61,9 @@ export interface Arm {
 	/** Empty for the no-skill baseline. */
 	skills: SkillRef[];
 	/**
-	 * Always-loaded instructions: paths relative to this repository's root, read
-	 * at the arm's local ref like its local skills, whose text the runner adds to
+	 * Always-loaded instructions: literal paths (not pathspecs) of regular files
+	 * relative to this repository's root, read at the arm's local ref like its
+	 * local skills, whose text the runner adds to
 	 * the system prompt before the skills. With `--isolated` they replace the
 	 * person's own CLAUDE.md, AGENTS.md, and plugin rules, so arms that differ
 	 * only here measure those instructions.
@@ -169,7 +170,7 @@ export interface MaterializedInstruction {
  * - `other-run`: a path under the runs root (`/tmp/skill-eval`) outside this run's workspace.
  * - `history`: a git command that reads history (`git log`, `git show`, `git diff`, ...).
  * - `results`: a path in a results directory (`var/skill-eval` or the runner's out root).
- * - `eval-material`: a path outside the workspace in an `evals/` directory or named `METHOD.md`.
+ * - `eval-material`: a path in an `evals/` directory or named `METHOD.md`, inside the workspace (judged below it) or outside.
  */
 export type ReadSignalKind = "other-run" | "history" | "results" | "eval-material";
 

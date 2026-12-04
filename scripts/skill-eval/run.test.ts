@@ -12,7 +12,7 @@ import { bashReads, readsFromTranscript } from "./lib/run/reads.ts";
 import { buildPatch, computeChanges } from "./lib/run/changes.ts";
 import { listFiles, treeSha256 } from "./lib/run/files.ts";
 import { main } from "./lib/run/runner.ts";
-import { ensureGitSource, materializeArm, materializeLocal, resolveRef } from "./lib/run/skills.ts";
+import { ensureGitSource, materializeArm, materializeLocal, readInstruction, resolveRef } from "./lib/run/skills.ts";
 
 const roots: string[] = [];
 function tmp(prefix = "skill-eval-test-"): string {
@@ -192,6 +192,15 @@ describe("skill materialization", () => {
 			{ message: /symlinks/ },
 		);
 	});
+
+	test("an instruction path names one file literally: pathspec magic reads nothing", () => {
+		const { repo, v2 } = skillRepo();
+		const read = readInstruction(repo, v2, "skills/demo/references/a.md");
+		assert.equal(read.meta.path, "skills/demo/references/a.md");
+		assert.equal(read.text, "ref a\n");
+		for (const path of [":skills/demo/references/a.md", ":(top)skills/demo/references/a.md", ":(icase)SKILLS/demo/references/a.md"])
+			assert.throws(() => readInstruction(repo, v2, path), { message: /is not a regular file/ }, path);
+	});
 });
 
 describe("agent", () => {
@@ -339,6 +348,32 @@ describe("reads", () => {
 		assert.equal(bashReads("git status; echo git log").history, false);
 	});
 
+	test("rg --files, a pattern attached to -e, and a grep pattern file are read paths and signals", () => {
+		assert.deepEqual(bashReads("rg --files docs/").paths, ["docs/"]);
+		assert.deepEqual(bashReads("rg -n -efoo src/input.txt").paths, ["src/input.txt"]);
+		assert.deepEqual(bashReads("grep -f docs/patterns.txt src/input.txt").paths, ["docs/patterns.txt", "src/input.txt"]);
+		assert.deepEqual(bashReads("grep --file=docs/patterns.txt src/input.txt").paths, ["docs/patterns.txt", "src/input.txt"]);
+		// sed's -i suffix is attached only, so the `f` in it is not a script file option.
+		assert.deepEqual(bashReads("sed -i.backup-file 's/a/b/' notes.txt").paths, ["notes.txt"]);
+		const reads = readsFromTranscript(
+			transcript(
+				["Bash", { command: "rg --files /repo/skills/demo/evals" }],
+				["Bash", { command: "rg -n -efoo /repo/skills/demo/METHOD.md" }],
+				["Bash", { command: "grep -f /repo/notes/evals/patterns.txt src/input.txt" }],
+			),
+			ctx,
+		);
+		assert.deepEqual(reads.files, ["/repo/skills/demo/evals", "/repo/skills/demo/METHOD.md", "/repo/notes/evals/patterns.txt", "src/input.txt"]);
+		assert.deepEqual(
+			reads.signals.map((s) => [s.kind, s.detail]),
+			[
+				["eval-material", "/repo/skills/demo/evals"],
+				["eval-material", "/repo/skills/demo/METHOD.md"],
+				["eval-material", "/repo/notes/evals/patterns.txt"],
+			],
+		);
+	});
+
 	test("paths read, skill files other than SKILL.md, and contamination signals", () => {
 		const python = `python3 -c "print(open('/tmp/skill-eval/s/iteration-1/c2/ai/run-1/x').read())"`;
 		const reads = readsFromTranscript(
@@ -383,7 +418,27 @@ describe("reads", () => {
 			{ kind: "results", tool: "Read", detail: "/repo/var/skill-eval/s/iteration-1/benchmark.md" },
 			{ kind: "eval-material", tool: "Read", detail: "/repo/skills/demo/METHOD.md" },
 			{ kind: "eval-material", tool: "Bash", detail: "/home/u/notes/evals/x.json" },
+			{ kind: "eval-material", tool: "Read", detail: `${ws}/METHOD.md` },
 		]);
+	});
+
+	test("evals/ and METHOD.md inside the run's own workspace are eval material too", () => {
+		const reads = readsFromTranscript(
+			transcript(
+				["Bash", { command: "cat evals/check.json" }],
+				["Read", { file_path: "METHOD.md" }],
+				["Read", { file_path: "src/evaluate.ts" }],
+			),
+			ctx,
+		);
+		assert.deepEqual(reads.files, ["evals/check.json", "METHOD.md", "src/evaluate.ts"]);
+		assert.deepEqual(reads.signals, [
+			{ kind: "eval-material", tool: "Bash", detail: `${ws}/evals/check.json` },
+			{ kind: "eval-material", tool: "Read", detail: `${ws}/METHOD.md` },
+		]);
+		// Only the path below the workspace counts: a workspace whose own path has an `evals` segment is not eval material.
+		const named = "/tmp/skill-eval/evals/iteration-1/c1/ai/run-1";
+		assert.deepEqual(readsFromTranscript(transcript(["Read", { file_path: "index.html" }]), { ...ctx, workspace: named }).signals, []);
 	});
 });
 

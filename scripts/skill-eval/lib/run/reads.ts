@@ -1,7 +1,8 @@
 /**
  * What a run read, from the tool calls in its stream-json transcript: the
  * `Read` file path, the `Glob` and `Grep` path, and the file arguments of read
- * commands and `<` redirections in `Bash`; and the reads that suggest the run
+ * commands (operands and file options such as `grep -f`) and `<` redirections
+ * in `Bash`; and the reads that suggest the run
  * saw another run, git history, or its own grading (`ReadSignal` in
  * `../schema.ts`).
  *
@@ -225,6 +226,23 @@ const VALUE_OPTIONS: Record<string, string[]> = {
 VALUE_OPTIONS.egrep = VALUE_OPTIONS.grep;
 VALUE_OPTIONS.fgrep = VALUE_OPTIONS.grep;
 
+/** Options whose value is a file the program reads: a pattern file, or a sed or awk script. */
+const FILE_OPTIONS: Record<string, string[]> = {
+	grep: ["-f", "--file"],
+	egrep: ["-f", "--file"],
+	fgrep: ["-f", "--file"],
+	rg: ["-f", "--file"],
+	sed: ["-f", "--file"],
+	awk: ["-f"],
+	gawk: ["-f"],
+};
+
+/** Options after which no operand is a pattern: `rg --files` lists the files under its operands. */
+const NO_PATTERN_OPTIONS: Record<string, string[]> = { rg: ["--files"] };
+
+/** Short options whose optional value can only be attached (`sed -i.bak`): the rest of the cluster is that value. */
+const ATTACHED_ONLY: Record<string, string[]> = { sed: ["-i"] };
+
 /** Git subcommands that read history. */
 const HISTORY = new Set(["log", "show", "diff", "blame", "annotate", "reflog", "rev-list", "cat-file", "whatchanged", "shortlog", "ls-tree"]);
 const GIT_VALUE_OPTIONS = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env"]);
@@ -236,12 +254,20 @@ function program(words: string[]): { name: string; args: string[] } | null {
 	return { name: basename(words[i]), args: words.slice(i + 1) };
 }
 
-/** The file and directory operands of one read command. */
+/** The files and directories one read command reads: its operands and the values of its file options. */
 function operands(name: string, args: string[]): string[] {
 	const values = new Set(VALUE_OPTIONS[name] ?? []);
+	const fileOptions = new Set(FILE_OPTIONS[name] ?? []);
+	const noPattern = new Set(NO_PATTERN_OPTIONS[name] ?? []);
+	const attachedOnly = new Set(ATTACHED_ONLY[name] ?? []);
+	const read: string[] = [];
 	const out: string[] = [];
 	let patternGiven = false;
 	let options = true;
+	const option = (flag: string, value: string | undefined) => {
+		if (PATTERN_OPTIONS.has(flag) || noPattern.has(flag)) patternGiven = true;
+		if (fileOptions.has(flag) && value !== undefined) read.push(value);
+	};
 	for (let i = 0; i < args.length; i++) {
 		const a = args[i];
 		if (options && a === "--") {
@@ -249,17 +275,35 @@ function operands(name: string, args: string[]): string[] {
 			continue;
 		}
 		if (options && a.startsWith("-") && a !== "-") {
-			const flag = a.includes("=") ? a.slice(0, a.indexOf("=")) : a;
-			if (PATTERN_OPTIONS.has(flag)) patternGiven = true;
 			if (name === "find") break; // find's expression starts at the first option
-			if (values.has(a)) i++;
+			if (a.startsWith("--")) {
+				const eq = a.indexOf("=");
+				const flag = eq < 0 ? a : a.slice(0, eq);
+				option(flag, eq >= 0 ? a.slice(eq + 1) : values.has(flag) ? args[++i] : undefined);
+				continue;
+			}
+			// A cluster of short options (`-rn`); one that takes a value takes the rest of the cluster (`-efoo`) or the next word.
+			for (let j = 1; j < a.length; j++) {
+				const flag = `-${a[j]}`;
+				const rest = a.slice(j + 1);
+				if (attachedOnly.has(flag)) {
+					option(flag, rest || undefined);
+					break;
+				}
+				if (!values.has(flag)) {
+					option(flag, undefined);
+					continue;
+				}
+				option(flag, rest || args[++i]);
+				break;
+			}
 			continue;
 		}
 		if (name === "find" && (a === "(" || a === "!")) break;
 		out.push(a);
 	}
 	if (PATTERN_FIRST.has(name) && !patternGiven) out.shift();
-	return out.filter((p) => p && p !== "-");
+	return [...read, ...out].filter((p) => p && p !== "-");
 }
 
 function readsHistory(args: string[]): boolean {
@@ -325,7 +369,10 @@ export function readsFromTranscript(transcript: string, ctx: ReadContext): RunRe
 		const ws = workspaces.find((w) => under(abs, w));
 		const shown = ws ? relative(ws, abs).split("\\").join("/") || "." : abs;
 		if (!files.includes(shown)) files.push(shown);
+		// Inside the workspace only the part below it counts, so a workspace path with an `evals` segment flags nothing.
+		const evalMaterial = shown.split("/").includes("evals") || basename(abs) === "METHOD.md";
 		if (ws) {
+			if (evalMaterial) signal("eval-material", tool, abs);
 			const parts = shown.split("/");
 			if (parts[0] === ".skills" && !(parts.length === 3 && parts[2] === "SKILL.md") && !skillFiles.includes(shown))
 				skillFiles.push(shown);
@@ -333,8 +380,7 @@ export function readsFromTranscript(transcript: string, ctx: ReadContext): RunRe
 		}
 		if (runsRoots.some((r) => under(abs, r)) && !own.some((o) => under(abs, o))) signal("other-run", tool, abs);
 		if (results.some((r) => under(abs, r)) || /(^|\/)var\/skill-eval(\/|$)/.test(abs)) signal("results", tool, abs);
-		const segments = abs.split("/");
-		if (segments.includes("evals") || basename(abs) === "METHOD.md") signal("eval-material", tool, abs);
+		if (evalMaterial) signal("eval-material", tool, abs);
 	};
 	for (const use of toolUses(transcript)) {
 		const str = (key: string) => (typeof use.input[key] === "string" ? (use.input[key] as string) : null);

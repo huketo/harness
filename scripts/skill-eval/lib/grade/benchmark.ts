@@ -8,7 +8,9 @@
  * number also exists per run index. A range is the minimum and maximum of a
  * value over run indexes; with fewer than two run indexes it is not measured.
  * A comparison between two arms is inconclusive when the difference of their
- * rubric means is no larger than the larger of the two arms' ranges.
+ * rubric means is no larger than the larger of the two arms' ranges. Across
+ * cases, both come from the cases judged at every compared run index, so a
+ * case missing from one run index does not pass for run-to-run variation.
  */
 
 import type {
@@ -143,6 +145,19 @@ export interface Comparison {
 	conclusion: Conclusion | null;
 }
 
+/**
+ * The cases judged at every run index compared for an arm pair. Only this
+ * fixed set yields per-run means whose differences are run-to-run variation
+ * rather than a change in which cases a run index happens to hold.
+ */
+export interface RepeatedCases {
+	cases: number;
+	/** Every run index judged in any of the pair's cases, ascending. */
+	runs: number[];
+	/** Mean over these cases and runs of the focus rubric mean − the other's. */
+	rubricDiff: number;
+}
+
 export interface ComparisonSummary {
 	focus: string;
 	other: string;
@@ -153,9 +168,13 @@ export interface ComparisonSummary {
 	wins: number;
 	losses: number;
 	ties: number;
+	/** Over every judged comparison. */
 	meanRubricDiff: number | null;
-	/** The larger of the two arms' ranges of their per-run rubric means across the compared cases. */
+	/** `null` when fewer than two run indexes were judged or no case was judged at all of them. */
+	repeated: RepeatedCases | null;
+	/** The larger of the two arms' ranges of their per-run rubric means over the repeated cases. */
 	spread: number | null;
+	/** From the repeated cases' difference and range. */
 	conclusion: Conclusion | null;
 }
 
@@ -293,7 +312,7 @@ export function aggregate(
 	suite: Suite,
 	meta: IterationMeta,
 	cases: CaseData[],
-	options: { judgeModel: string; judgePasses: number; generatedAt?: string },
+	options: { generatedAt?: string } = {},
 ): Benchmark {
 	const order = Object.keys(suite.arms).filter((key) => cases.some((c) => c.arms.some((a) => a.key === key)));
 	const perArm: ArmStats[] = order.map((arm) => {
@@ -402,11 +421,14 @@ export function aggregate(
 			if (!rows.length) continue;
 			const judgedRows = rows.filter((r) => r.runs.length);
 			const all = judgedRows.flatMap((r) => r.runs);
-			const pairs = judgedRows.flatMap((r) => means.get(r)!);
-			const ks = [...new Set(pairs.map((p) => p.run))];
+			const ks = [...new Set(all.map((r) => r.run))].sort((a, b) => a - b);
+			const repeatedRows = ks.length < 2 ? [] : judgedRows.filter((r) => ks.every((k) => r.runs.some((x) => x.run === k)));
+			const pairs = repeatedRows.flatMap((r) => means.get(r)!);
 			const perRun = (side: "focus" | "other") => ks.map((k) => mean(pairs.filter((p) => p.run === k).map((p) => p[side])));
-			const meanRubricDiff = mean(all.map((r) => r.rubricDiff));
-			const spread = spreadOf(range(perRun("focus")), range(perRun("other")));
+			const repeated = repeatedRows.length
+				? { cases: repeatedRows.length, runs: ks, rubricDiff: mean(repeatedRows.flatMap((r) => r.runs.map((x) => x.rubricDiff)))! }
+				: null;
+			const spread = repeated ? spreadOf(range(perRun("focus")), range(perRun("other"))) : null;
 			comparisonSummary.push({
 				focus: f,
 				other,
@@ -415,9 +437,10 @@ export function aggregate(
 				wins: all.filter((r) => r.result === "win").length,
 				losses: all.filter((r) => r.result === "loss").length,
 				ties: all.filter((r) => r.result === "tie").length,
-				meanRubricDiff,
+				meanRubricDiff: mean(all.map((r) => r.rubricDiff)),
+				repeated,
 				spread,
-				conclusion: conclude(meanRubricDiff, spread, all.length),
+				conclusion: repeated ? conclude(repeated.rubricDiff, spread, all.length) : all.length ? "unmeasured" : null,
 			});
 		}
 	}
@@ -438,16 +461,19 @@ export function aggregate(
 	);
 
 	const judgeModels = [...new Set(cases.map((c) => c.judgement?.judgeModel).filter((m): m is string => !!m))];
-	const judgePasses = [...new Set(cases.map((c) => c.judgement?.passes).filter((p): p is number => p !== undefined))].sort();
+	const judgePasses = [...new Set(cases.map((c) => c.judgement?.passes).filter((p): p is number => p !== undefined))].sort(
+		(a, b) => a - b,
+	);
 	const unjudged = perCase.filter((c) => !c.judged).length;
 	const flagged = reads.filter((r) => r.signals.length).length;
-	const judges = judgeModels.join(", ") || options.judgeModel;
-	const passes = judgePasses.length ? judgePasses : [options.judgePasses];
+	const judges = judgeModels.join(", ");
 	const limitations = [
 		`표본: case ${cases.length}개, arm당 case마다 run ${meta.runs}회이며, run 번호마다 각 arm의 같은 번호 run을 한 packet으로 묶어 판정했습니다. 통계 검정은 하지 않았으므로, 결론 보류로 표시되지 않은 차이도 우연일 수 있습니다.`,
-		passes.includes(1)
-			? `판정자: 단일 모델(${judges})이 ${passes.length > 1 ? "일부 " : ""}packet을 한 번만 판정했으므로, 그 판정은 라벨 위치에 따른 편향을 상쇄하지 않았습니다. 여러 판정 모델의 합의는 하지 않았습니다.`
-			: `판정자: 단일 모델(${judges})이 packet마다 두 번 판정했습니다. 두 번째 판정은 라벨 순서를 뒤집은 같은 packet을 보므로 위치 편향이 상쇄되며, 두 판정의 우열이 엇갈린 비교는 무승부로 셉니다. 여러 판정 모델의 합의는 하지 않았습니다.`,
+		!judgePasses.length
+			? "판정자: 판정한 packet이 없습니다. 판정 기반 수치와 비교 결론은 비어 있습니다."
+			: judgePasses.includes(1)
+				? `판정자: 단일 모델(${judges})이 ${judgePasses.length > 1 ? "일부 " : ""}packet을 한 번만 판정했으므로, 그 판정은 라벨 위치에 따른 편향을 상쇄하지 않았습니다. 여러 판정 모델의 합의는 하지 않았습니다.`
+				: `판정자: 단일 모델(${judges})이 packet마다 두 번 판정했습니다. 두 번째 판정은 라벨 순서를 뒤집은 같은 packet을 보므로 위치 편향이 상쇄되며, 두 판정의 우열이 엇갈린 비교는 무승부로 셉니다. 여러 판정 모델의 합의는 하지 않았습니다.`,
 		meta.isolated
 			? "격리 실행: safe mode와 빈 설정 소스로 실행한 사람의 CLAUDE.md, hook, 플러그인, 설정 파일을 끄고, AGENTS.md를 읽는 내장 플러그인도 껐습니다. 관리자 정책(managed settings)에 hook이 없음은 실행 전에 확인했지만, 서버가 관리하는 정책은 보거나 끌 수 없습니다."
 			: "사용자 설정: 평가받는 세션은 실행한 사람의 Claude Code 설정(전역 CLAUDE.md, hook, 플러그인)을 그대로 썼습니다. 모든 arm에 같게 적용되지만, 항상 로드되는 지침의 효과는 이 결과로 분리할 수 없습니다.",
@@ -593,10 +619,10 @@ export function renderMarkdown(b: Benchmark, judgeModel: string, judgePasses: nu
 		lines.push(
 			`## 비교 요약: \`${focus}\` 기준`,
 			"",
-			`rubric 차이는 \`${focus}\`의 rubric 평균에서 상대 arm의 rubric 평균을 뺀 값이므로, 양수이면 \`${focus}\`가 높게 평가되었다는 뜻입니다. 승·패·무는 run 번호마다 판정 순위를 비교해 센 횟수이며, 두 판정의 우열이 엇갈린 비교는 무승부로 셉니다. 반복 간 범위는 두 arm 각각의 run별 rubric 평균에서 최댓값과 최솟값의 차를 구한 뒤 큰 쪽을 고른 값입니다. rubric 차이의 절댓값이 이 범위 이하이면 결론 보류로, 판정한 run이 하나뿐이면 편차 미측정으로 표시합니다.`,
+			`rubric 차이는 \`${focus}\`의 rubric 평균에서 상대 arm의 rubric 평균을 뺀 값이므로, 양수이면 \`${focus}\`가 높게 평가되었다는 뜻입니다. 승·패·무는 run 번호마다 판정 순위를 비교해 센 횟수이며, 두 판정의 우열이 엇갈린 비교는 무승부로 셉니다. rubric 차이 평균은 판정한 모든 비교의 평균입니다. 반복 case는 비교한 모든 run 번호에서 판정된 case이며, 요약의 반복 간 범위와 결론은 이 case만으로 계산합니다. 그래야 어떤 run 번호에만 있는 case가 반복 간 편차로 섞이지 않습니다. 반복 간 범위는 run 번호마다 반복 case의 rubric 평균을 arm별로 구하고, 두 arm 각각에서 최댓값과 최솟값의 차를 구한 뒤 큰 쪽을 고른 값입니다. 반복 case의 rubric 차이의 절댓값이 이 범위 이하이면 결론 보류로, 반복 case가 없으면 편차 미측정으로 표시합니다. case별 표의 범위와 결론은 그 case의 run만으로 계산합니다.`,
 			"",
 			...table(
-				["상대 arm", "판정 case", "판정 비교", "승", "패", "무", "rubric 차이 평균", "반복 간 범위", "결론"],
+				["상대 arm", "판정 case", "판정 비교", "승", "패", "무", "rubric 차이 평균", "반복 case", "반복 case rubric 차이", "반복 간 범위", "결론"],
 				summary.map((s) => [
 					`\`${s.other}\``,
 					String(s.cases),
@@ -605,6 +631,8 @@ export function renderMarkdown(b: Benchmark, judgeModel: string, judgePasses: nu
 					String(s.losses),
 					String(s.ties),
 					signed(s.meanRubricDiff),
+					s.comparisons ? (s.repeated ? `${s.repeated.cases}개 (run ${s.repeated.runs.join(", ")})` : "없음") : NO_JUDGE,
+					s.comparisons ? signed(s.repeated?.rubricDiff ?? null) : NO_JUDGE,
 					s.comparisons ? (s.spread === null ? UNMEASURED : s.spread.toFixed(2)) : NO_JUDGE,
 					conclusionText(s.conclusion, focus),
 				]),

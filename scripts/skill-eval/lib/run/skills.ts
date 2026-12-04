@@ -178,11 +178,20 @@ export interface Instruction {
 	text: string;
 }
 
-/** Reads the instruction file `path` at `sha` from `repoRoot`; it must be a regular file there, not a link or directory. */
+/**
+ * Reads the instruction file `path` at `sha` from `repoRoot`; it must be a
+ * regular file at exactly that path, not a link or directory. The path is a
+ * literal pathspec: pathspec magic (`:docs/x.md`, `:(icase)…`) would read
+ * another path's bytes while the recorded path stays the one given.
+ */
 export function readInstruction(repoRoot: string, sha: string | undefined, path: string): Instruction {
 	if (!sha) throw new Error(`instruction ${path}: no resolved ref`);
-	const entry = /^(\d+) (\w+) ([0-9a-f]+)\t/.exec(gitText(["ls-tree", sha, "--", path], repoRoot));
-	if (!entry || entry[2] !== "blob" || entry[1] === "120000")
+	const entries = git(["--literal-pathspecs", "ls-tree", "-z", sha, "--", path], repoRoot)
+		.toString()
+		.split("\0")
+		.filter(Boolean);
+	const entry = entries.length === 1 ? /^(\d+) (\w+) ([0-9a-f]+)\t([\s\S]*)$/.exec(entries[0]) : null;
+	if (!entry || entry[4] !== path || entry[2] !== "blob" || (entry[1] !== "100644" && entry[1] !== "100755"))
 		throw new Error(`instruction ${path} is not a regular file at ${sha}`);
 	const bytes = git(["cat-file", "blob", entry[3]], repoRoot);
 	return {

@@ -192,11 +192,7 @@ export async function gradeIteration(options: GradeOptions): Promise<GradeSummar
 		viewerCases.push(viewerCase(caseRef.def, { judgement, judgeError, arms }));
 	}
 
-	const benchmark = aggregate(iteration.suite, iteration.meta, caseData, {
-		judgeModel: options.judgeModel,
-		judgePasses,
-		generatedAt: options.now,
-	});
+	const benchmark = aggregate(iteration.suite, iteration.meta, caseData, { generatedAt: options.now });
 	writeJson(join(iteration.dir, "benchmark.json"), benchmark);
 	writeFileSync(join(iteration.dir, "benchmark.md"), renderMarkdown(benchmark, options.judgeModel, judgePasses));
 	writeFileSync(join(iteration.dir, "viewer.html"), renderViewer(benchmark, viewerCases));

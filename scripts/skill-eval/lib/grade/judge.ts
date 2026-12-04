@@ -100,12 +100,12 @@ export function assignLabels(arms: string[], seed: number, order: JudgeOrder = "
 // ---------------------------------------------------------------- redaction
 
 /**
- * Terms hidden from the judge: every skill directory name and instruction file
- * path in the suite, the fixed source names, and arm keys. Arm keys of skill-less arms and keys
+ * Names hidden from the judge: every skill directory name in the suite, the
+ * fixed source names, and arm keys. Arm keys of skill-less arms and keys
  * shorter than three characters (e.g. `none`, `ai`) are not redacted as words:
  * they are ordinary words that also appear in code (`display: none`), and an
  * agent only learns its arm key through its workspace path, which is redacted
- * separately.
+ * separately. Instruction file paths are hidden under `pathAliases` instead.
  */
 export function redactionTerms(suite: Suite): string[] {
 	const terms = new Set<string>(FIXED_TERMS);
@@ -115,19 +115,38 @@ export function redactionTerms(suite: Suite): string[] {
 			const name = skill.path.split("/").filter(Boolean).at(-1);
 			if (name) terms.add(name);
 		}
-		for (const path of arm.instructions ?? []) terms.add(path);
 	}
 	return [...terms].sort((a, b) => b.length - a.length || a.localeCompare(b));
 }
 
+/**
+ * Instruction file path → `[redacted-path-<n>]`, numbered in sorted path
+ * order over the whole suite. An attempt can edit or add these files, and the
+ * packet names its file copies through the redactor, so each path needs its
+ * own alias: one shared `[redacted]` would write every such file to the same
+ * packet path. The numbering depends on the suite only, so an alias names the
+ * same file in every label, pass, and run.
+ */
+export function pathAliases(suite: Suite): Record<string, string> {
+	const paths = [...new Set(Object.values(suite.arms).flatMap((arm) => arm.instructions ?? []))].sort();
+	return Object.fromEntries(paths.map((path, i) => [path, `[redacted-path-${i + 1}]`]));
+}
+
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-export function makeRedactor(terms: string[]): (text: string) => string {
+/** Replaces `terms` with `[redacted]` and each key of `aliases` with its alias. */
+export function makeRedactor(terms: string[], aliases: Record<string, string> = {}): (text: string) => string {
 	const alt = (list: string[]) => list.map((t) => escapeRegex(t).replace(/\s+/g, "\\s+")).join("|");
 	// A single plain word (`animate`, `prototype`) is also an ordinary code identifier, so it is
 	// hidden only where it names a skill; compound names and the fixed terms are hidden everywhere.
-	const generic = terms.filter((t) => /^[a-z]+$/.test(t) && !FIXED_TERMS.includes(t));
-	const always = terms.filter((t) => !generic.includes(t));
+	const generic = terms.filter((t) => /^[a-z]+$/.test(t) && !FIXED_TERMS.includes(t) && !Object.hasOwn(aliases, t));
+	const always = [...new Set([...terms.filter((t) => !generic.includes(t)), ...Object.keys(aliases)])].sort(
+		(a, b) => b.length - a.length || a.localeCompare(b),
+	);
+	// Matching ignores case, so a match finds its alias by its lower-cased text when it differs from the key.
+	const exact = new Map(Object.entries(aliases));
+	const folded = new Map(Object.entries(aliases).map(([path, alias]) => [path.toLowerCase(), alias]));
+	const replacement = (match: string) => exact.get(match) ?? folded.get(match.toLowerCase()) ?? REDACTED;
 	// Kebab-aware word boundaries: `animate` does not match inside `animated` or `emil-animate`.
 	const words = always.length ? new RegExp(`(?<![A-Za-z0-9_-])(?:${alt(always)})(?![A-Za-z0-9_-])`, "gi") : null;
 	const skillWord = "(?:skills?|스킬)";
@@ -143,7 +162,7 @@ export function makeRedactor(terms: string[]): (text: string) => string {
 		let out = text.replace(runPath, REDACTED).replace(anyPath, REDACTED);
 		if (before) out = out.replace(before, `$1${REDACTED}`);
 		if (after) out = out.replace(after, REDACTED);
-		if (words) out = out.replace(words, REDACTED);
+		if (words) out = out.replace(words, replacement);
 		return out;
 	};
 }
@@ -284,7 +303,7 @@ export function judgePrompt(packet: Packet): string {
 		"",
 		"Rules:",
 		"- Judge results, not process. Reward what the files, screens, and reply actually deliver for the person's request. Do not reward naming a methodology, using particular vocabulary, or claiming work that the files do not show.",
-		`- \`${REDACTED}\` replaces identifying names in the packet. Ignore it; it is neither a defect nor a merit.`,
+		`- \`${REDACTED}\` replaces identifying names in the packet, and \`[redacted-path-<n>]\` replaces an identifying file path: the same number is the same file in every label. Ignore both; they are neither a defect nor a merit.`,
 		"- Automatic checks in checks.json are evidence, not verdicts; confirm them against the files and screens.",
 		"- For every label and every expectation (by its number in case.md), decide pass or fail and cite evidence: a packet path with a line (for example `files/index.html:42` or `diff.patch:17`) or a screen file name. Cite paths inside the label directory without the label prefix.",
 		"- For every label and every rubric criterion (by its number), give a score from 1 (poor) to 5 (excellent) with a reason.",
@@ -598,7 +617,7 @@ export async function judgeCase(options: JudgeCaseOptions): Promise<JudgeCaseRes
 	const errorFile = join(caseRef.dir, "judge.error.json");
 	const ks = judgeableRuns(caseRef);
 	if (!ks.length) return { status: "skipped", reason: "fewer than two judgeable arms at every run" };
-	const redact = makeRedactor(redactionTerms(suite));
+	const redact = makeRedactor(redactionTerms(suite), pathAliases(suite));
 	const runs: RunJudgement[] = [];
 	for (const k of ks) {
 		const arms: JudgedArm[] = [];

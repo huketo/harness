@@ -28,10 +28,11 @@ node scripts/skill-eval/grade.ts --iteration-dir var/skill-eval/awesome-interfac
 
 - `--runs`의 기본값은 2입니다. 채점기는 run 번호마다 각 arm의 같은 번호 run을 한 packet으로 묶어 판정하므로, 판정 수치도 run 번호별로 따로 나옵니다. `benchmark.md`의 arm별 표와 case별 표는 값 뒤 대괄호에 반복 간 범위(run 번호별 값의 최소~최대)를 적고, run이 하나뿐이면 `편차 미측정`으로 적습니다.
 - 비교 표의 결론은 rubric 평균의 차이로 정합니다. 두 arm 각각의 run별 rubric 평균에서 최댓값과 최솟값의 차를 구하고, 둘 중 큰 값을 반복 간 범위로 씁니다. 차이의 절댓값이 그 범위 이하이면 `결론 보류`, 판정한 run이 하나뿐이면 `편차 미측정`, 그 밖에는 포커스 arm의 우세나 열세로 표시합니다. 포커스 arm은 로컬 스킬이나 `instructions`가 있는 arm입니다.
+- 여러 case를 묶은 비교 요약은 차이와 반복 간 범위를 반복 case, 곧 비교한 모든 run 번호에서 판정된 case만으로 계산합니다. 어떤 run 번호에만 판정된 case를 넣으면, run 번호마다 평균에 들어가는 case가 달라져서 case 구성의 차이가 반복 간 편차처럼 보이기 때문입니다. 반복 case가 없으면 `편차 미측정`으로 표시합니다. 요약의 `rubric 차이 평균`과 승·패·무는 판정한 모든 비교로 셉니다.
 - 판정자는 packet마다 두 번 판정합니다. 두 번째 판정은 첫 판정과 같은 packet을 보되, 섞은 라벨 순서를 거꾸로 붙이므로 모든 arm 쌍의 위치가 바뀝니다. 두 판정의 우열이 엇갈린 arm 쌍은 무승부로 세고, `judge.json`의 `runs[].passes`에 두 판정을, `rankingsAgree`에 순위 일치 여부를 남깁니다. `grade.ts --judge-passes 1`을 주면 packet마다 한 번만 판정합니다.
 - 기존 `judge.json` 가운데 `version`이 없는 파일은 run 1을 한 번 판정한 결과로 읽습니다. 판정을 켠 채점은 기존 판정이 지금 판정할 수 있는 run 번호를 모두 덮고 판정 횟수가 `--judge-passes` 이상일 때만 그 판정을 다시 쓰고, 아니면 그 case를 다시 판정합니다.
-- 실행기는 transcript의 도구 호출에서 실행이 읽은 경로를 모아 `meta.json`의 `reads`에 남깁니다. 대상은 `Read`의 `file_path`, `Glob`·`Grep`의 `path`, `Bash`의 읽기 명령(cat, sed, head, tail, less, grep, rg 등)이 받은 파일과 `<` 입력입니다. 스킬이 있는 arm은 `.skills/<name>/` 아래에서 `SKILL.md`가 아닌 파일을 `skillFiles`로 따로 셉니다. `SKILL.md` 본문은 실행이 읽지 않아도 system prompt에 이미 들어 있기 때문입니다.
-- 다음 읽기는 오염 신호로 표시합니다: `/tmp/skill-eval/` 아래에서 자기 작업공간 밖의 경로(다른 case·arm·run의 작업공간), `git log`·`git show`·`git diff` 같은 이력 조회, `var/skill-eval`이나 실행기의 출력 위치, 작업공간 밖의 `evals/`나 `METHOD.md`. 이 판정은 셸을 흉내 내는 토크나이저로 하므로 `cd`나 변수, 스크립트 안의 파일 열기는 놓칠 수 있습니다. 따라서 신호는 확정이 아니라 `transcript.jsonl`에서 확인할 단서입니다.
+- 실행기는 transcript의 도구 호출에서 실행이 읽은 경로를 모아 `meta.json`의 `reads`에 남깁니다. 대상은 `Read`의 `file_path`, `Glob`·`Grep`의 `path`, `Bash`의 읽기 명령(cat, sed, head, tail, less, grep, rg 등)이 받은 파일과 `<` 입력입니다. 읽기 명령의 파일에는 `rg --files`에 준 경로와 `grep -f`의 패턴 파일, `sed -f`·`awk -f`의 스크립트 파일도 들어갑니다. 스킬이 있는 arm은 `.skills/<name>/` 아래에서 `SKILL.md`가 아닌 파일을 `skillFiles`로 따로 셉니다. `SKILL.md` 본문은 실행이 읽지 않아도 system prompt에 이미 들어 있기 때문입니다.
+- 다음 읽기는 오염 신호로 표시합니다: `/tmp/skill-eval/` 아래에서 자기 작업공간 밖의 경로(다른 case·arm·run의 작업공간), `git log`·`git show`·`git diff` 같은 이력 조회, `var/skill-eval`이나 실행기의 출력 위치, `evals/` 아래의 경로나 `METHOD.md`(작업공간 안의 것도 포함하며, 작업공간 안에서는 작업공간 아래의 경로만 봅니다). 이 판정은 셸을 흉내 내는 토크나이저로 하므로 `cd`나 변수, 스크립트 안의 파일 열기는 놓칠 수 있습니다. 따라서 신호는 확정이 아니라 `transcript.jsonl`에서 확인할 단서입니다.
 
 ## 스킬 자신의 사례 실행하기
 
@@ -70,7 +71,7 @@ node scripts/skill-eval/grade.ts --iteration-dir var/skill-eval/tdd-cases/iterat
 
 항상 로드되는 지침(전역 `CLAUDE.md`, 플러그인의 공통 규칙, 저장소의 `AGENTS.md`)의 효과는 다음 절차로 잽니다.
 
-1. 스위트의 arm마다 `instructions`에 지침 파일을 적습니다. 경로는 이 저장소의 루트를 기준으로 하며, arm의 로컬 ref(`--ref <arm>=<gitref>`, 기록된 ref, 로컬 스킬의 ref, `HEAD` 순)의 커밋에서 읽습니다. 그 텍스트는 스킬보다 먼저 system prompt 끝에 붙고, `meta.json`의 `instructions`에 경로, 커밋, SHA-256이 남습니다.
+1. 스위트의 arm마다 `instructions`에 지침 파일을 적습니다. 경로는 이 저장소의 루트를 기준으로 하고 pathspec이 아니라 글자 그대로 읽으며, 그 경로에 있는 일반 파일이어야 합니다. 파일은 arm의 로컬 ref(`--ref <arm>=<gitref>`, 기록된 ref, 로컬 스킬의 ref, `HEAD` 순)의 커밋에서 읽습니다. 그 텍스트는 스킬보다 먼저 system prompt 끝에 붙고, `meta.json`의 `instructions`에 경로, 커밋, SHA-256이 남습니다.
    - 조건 A(전체 지침): 공통 규칙, 저장소 지침, 도메인 지침을 모두 넣습니다.
    - 조건 B(도메인 지침만): 과제 주제를 다루는 지침 파일만 넣습니다.
    - 조건 C(최소 지침): `instructions`를 두지 않습니다.
@@ -84,7 +85,7 @@ node scripts/skill-eval/grade.ts --iteration-dir var/skill-eval/tdd-cases/iterat
    ```
 
 2. `--isolated`로 실행합니다. 격리하지 않으면 실행한 사람의 지침이 세 조건 모두에 더해져서 차이를 가립니다.
-3. 채점한 뒤 `full` 기준과 `domain` 기준 비교 요약을 읽습니다. `결론 보류`나 `편차 미측정`이 아닌 차이만 지침의 효과로 봅니다. 판정자에게 가는 packet에서는 지침 파일 경로를 가리지만, 파일 이름만 따로 언급한 응답은 가리지 않습니다.
+3. 채점한 뒤 `full` 기준과 `domain` 기준 비교 요약을 읽습니다. `결론 보류`나 `편차 미측정`이 아닌 차이만 지침의 효과로 봅니다. 판정자에게 가는 packet에서는 지침 파일 경로를 경로마다 다른 별칭(`[redacted-path-<n>]`, 스위트의 지침 경로를 정렬한 순서)으로 가립니다. 같은 경로는 모든 라벨과 판정에서 같은 별칭이므로, 실행이 지침 파일을 고친 경우에도 packet의 파일 사본과 `changes.json`, `diff.patch`가 같은 파일을 가리킵니다. 파일 이름만 따로 언급한 응답은 가리지 않습니다.
 
 ## 설명 기반 라우팅 검사
 
