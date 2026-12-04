@@ -11,7 +11,7 @@ import { isolationArgs } from "./lib/isolation.ts";
 import { bashReads, readsFromTranscript } from "./lib/run/reads.ts";
 import { buildPatch, computeChanges } from "./lib/run/changes.ts";
 import { listFiles, treeSha256 } from "./lib/run/files.ts";
-import { main } from "./lib/run/runner.ts";
+import { main, removeActiveTemp } from "./lib/run/runner.ts";
 import { ensureGitSource, materializeArm, materializeLocal, readInstruction, resolveRef } from "./lib/run/skills.ts";
 
 const roots: string[] = [];
@@ -482,6 +482,7 @@ describe("reads", () => {
 			"~/y",
 		]);
 		assert.deepEqual(bashReads("cd - && cat a.md; cd one two; cat b.md").paths, ["a.md", "b.md"]);
+		assert.deepEqual(bashReads("cd -- review-state && cat ../src/discounts.ts").paths, ["src/discounts.ts"]);
 		const reads = readsFromTranscript(
 			transcript(
 				["Bash", { command: "cd review-state && cat ../src/discounts.ts" }],
@@ -647,8 +648,8 @@ describe("runner", () => {
 		assert.deepEqual(readdirSync(t.deps.tmpRoot), [], "the runner removes them when the runs end");
 		for (const path of [...t.calls.map((c) => c.cwd), systemFile, ...entries]) {
 			const rel = relative(t.deps.tmpRoot, path);
+			// Twelve hex characters cannot spell the suite, arm, or skill names here, and a case id like `c1` may occur by chance.
 			assert.match(rel, /^[0-9a-f]{12}(\.system\.md)?$/);
-			for (const name of ["demo-suite", "c1", "none", "local", "demo"]) assert.ok(!rel.includes(name), rel);
 		}
 
 		const iter = t.iterDir(1);
@@ -734,6 +735,9 @@ describe("runner", () => {
 		writeFileSync(join(t.iterDir(1), "c1", "judge.json"), "{}");
 		assert.equal(await t.run("--iteration", "1", "--arm", "none", "--force"), 0);
 		assert.equal(t.calls.length, 7);
+		// Another invocation of the same suite, iteration, and arm uses other temporary names, so neither removes the other's.
+		const earlier = new Set(t.calls.slice(2, 5).map((c) => c.cwd));
+		assert.ok(t.calls.slice(5).every((c) => !earlier.has(c.cwd)));
 		assert.equal(existsSync(join(t.iterDir(1), "c1", "judge.json")), false);
 	});
 
@@ -852,6 +856,18 @@ describe("runner", () => {
 		assert.equal(JSON.parse(readFileSync(join(t.iterDir(1), "iteration.json"), "utf8")).localRefs.guided, head);
 	});
 
+	test("removeActiveTemp, which the signal handler calls, removes the running workspace, its system file, and the staging", async () => {
+		const t = setup();
+		const left: string[][] = [];
+		t.deps.runAgent = async () => {
+			removeActiveTemp();
+			left.push(readdirSync(t.deps.tmpRoot));
+			return { rc: 130, timedOut: false };
+		};
+		await t.run("--arm", "local", "--runs", "1");
+		assert.deepEqual(left, [[]]);
+	});
+
 	test("an instruction path outside the repository or missing at the commit is refused", async () => {
 		const outside = setup((s) => {
 			s.arms.none.instructions = ["../secret.md"];
@@ -864,6 +880,14 @@ describe("runner", () => {
 		assert.equal(await missing.run("--runs", "1", "--arm", "none"), 1);
 		assert.match(missing.lines.join("\n"), /docs\/none\.md/);
 		assert.equal(missing.calls.length, 0);
+		assert.deepEqual(readdirSync(missing.deps.tmpRoot), []);
+		// The first skill is staged before the second fails to load.
+		const partial = setup((s) => {
+			s.arms.local.skills.push({ source: "local", path: "skills/missing" });
+		});
+		assert.equal(await partial.run("--runs", "1", "--arm", "local"), 1);
+		assert.equal(partial.calls.length, 0);
+		assert.deepEqual(readdirSync(partial.deps.tmpRoot), [], "a failed setup leaves no skill staging behind");
 	});
 
 	test("meta.json records what the run read and its contamination signals", async () => {

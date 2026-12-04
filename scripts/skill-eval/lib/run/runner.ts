@@ -6,7 +6,7 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -62,6 +62,19 @@ const json = (v: unknown) => `${JSON.stringify(v, null, 2)}\n`;
  * installed copy of the skill under test.
  */
 const opaque = (...parts: (string | number)[]) => createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 12);
+
+/** Temporary paths this process made under the runs root and has not removed yet. */
+const activeTemp = new Set<string>();
+
+function removeTemp(path: string): void {
+	rmSync(path, { recursive: true, force: true });
+	activeTemp.delete(path);
+}
+
+/** Removes every temporary path still listed; the signal handler calls it, since `finally` blocks do not run on exit. */
+export function removeActiveTemp(): void {
+	for (const path of [...activeTemp]) removeTemp(path);
+}
 
 export function iterationNumbers(suiteDir: string): number[] {
 	if (!existsSync(suiteDir)) return [];
@@ -253,20 +266,28 @@ async function execute(opts: CliOptions, deps: Deps, managedDirs: readonly strin
 
 	// Materialize the skills of every arm that has work to do.
 	const todo = plan.filter((p) => !p.skip);
-	const stageDir = (arm: string) => join(deps.tmpRoot, opaque("materialized", suite.suite, iteration, arm));
+	// Two invocations may run the same suite and iteration with different cases, so names carry the invocation too.
+	const invocation = randomBytes(6).toString("hex");
+	const stageDir = (arm: string) => join(deps.tmpRoot, opaque("materialized", invocation, suite.suite, iteration, arm));
 	const materialized = new Map<string, Materialized[]>();
 	const instructions = new Map<string, Instruction[]>();
-	for (const arm of new Set(todo.map((p) => p.arm))) {
-		materialized.set(
-			arm,
-			materializeArm(suite.arms[arm], stageDir(arm), {
-				repoRoot: deps.repoRoot,
-				outRoot,
-				sources: suite.sources,
-				localSha: localRefs[arm],
-			}),
-		);
-		instructions.set(arm, (suite.arms[arm].instructions ?? []).map((path) => readInstruction(deps.repoRoot, localRefs[arm], path)));
+	try {
+		for (const arm of new Set(todo.map((p) => p.arm))) {
+			activeTemp.add(stageDir(arm));
+			materialized.set(
+				arm,
+				materializeArm(suite.arms[arm], stageDir(arm), {
+					repoRoot: deps.repoRoot,
+					outRoot,
+					sources: suite.sources,
+					localSha: localRefs[arm],
+				}),
+			);
+			instructions.set(arm, (suite.arms[arm].instructions ?? []).map((path) => readInstruction(deps.repoRoot, localRefs[arm], path)));
+		}
+	} catch (e) {
+		removeActiveTemp();
+		throw e;
 	}
 
 	// A case judgement compares arms; any new run makes the old one stale.
@@ -286,8 +307,9 @@ async function execute(opts: CliOptions, deps: Deps, managedDirs: readonly strin
 	const runOne = async (p: PlannedRun) => {
 		const c = cases.find((x) => x.id === p.caseId)!;
 		const label = `${p.caseId} ${p.arm} run-${p.run}`;
-		const tmpRun = join(deps.tmpRoot, opaque("run", suite.suite, iteration, p.caseId, p.arm, p.run));
+		const tmpRun = join(deps.tmpRoot, opaque("run", invocation, suite.suite, iteration, p.caseId, p.arm, p.run));
 		const sysFile = `${tmpRun}.system.md`;
+		activeTemp.add(tmpRun).add(sysFile);
 		try {
 			const skills = materialized.get(p.arm) ?? [];
 			const armInstructions = instructions.get(p.arm) ?? [];
@@ -370,8 +392,8 @@ async function execute(opts: CliOptions, deps: Deps, managedDirs: readonly strin
 			log(`${label} failed: ${(e as Error).message}`);
 		} finally {
 			// The workspace is captured under the out root; a left-over one is another run's to list or read.
-			rmSync(tmpRun, { recursive: true, force: true });
-			rmSync(sysFile, { force: true });
+			removeTemp(tmpRun);
+			removeTemp(sysFile);
 		}
 	};
 
@@ -380,7 +402,7 @@ async function execute(opts: CliOptions, deps: Deps, managedDirs: readonly strin
 		for (let p = queue.shift(); p; p = queue.shift()) await runOne(p);
 	});
 	await Promise.all(workers);
-	for (const arm of materialized.keys()) rmSync(stageDir(arm), { recursive: true, force: true });
+	for (const arm of materialized.keys()) removeTemp(stageDir(arm));
 	log(`done: ${ok} ok, ${failed} failed, ${skipped} skipped (${iterDir})`);
 	return failed ? 1 : 0;
 }
