@@ -73,3 +73,15 @@ Steps §1 (scope and base), §2 (tier and budget), §3 (starting the reviewer), 
 - With the installed skill readable, this setup cannot measure the skill against a true baseline; in half the no-skill runs the model followed the installed copy. Only `round-one` run-1 is a clean failure the skill fixed.
 - Opus at effort high already refuses to call a timeout an approval without the skill (`timed-out` run-2).
 - A clean comparison needs either `--isolated` (which hides the person's settings and plugins but still leaves `~/.claude/skills` readable by a shell) or a runner that keeps the skill's name out of the workspace path and flags reads of installed copies of the skill under test.
+
+## Tried and reverted: no approval-line template after a timeout (2026-12-05)
+
+The `timed-out` case showed the §6 approval line with `<N>`/`<model>` placeholders in every skill run of the comparison at `2613dc5` above. Two wordings were tried against the skill before them (`5532ffc`), `claude-opus-5-5`, effort high, isolated, two runs each. The trial's `iteration-1` was judged twice per packet by `gpt-6.2-sol`; the second wording's runs (`iteration-2`) were not graded, and the template count for them comes from reading `final.md`:
+
+| Wording | Runs showing the template in `timed-out` | Expectations (`timed-out`, `round-one`) |
+| --- | --- | --- |
+| before (`5532ffc`) | 2/2 | 10/12, 18/20 |
+| "only after agreement … not even as a template with blanks" (`6c89bc8`) | 1/2 | 12/12, 20/20 |
+| "after a deadlock, timeout, or spent budget, report only the next round and its brief" (`049e90e`) | 2/2 | not graded |
+
+The revised expectation 2 already accepts a template with placeholders offered for after a later approval, and the case's prompt asks for the line, so neither wording is tied to a failing expectation; the second one did no better than no change. Both were reverted; `SKILL.md` is unchanged. The first comparison's results are in `var/skill-eval/review-loop-cases/iteration-1` and the second wording's runs in `iteration-2`. Four further runs in `iteration-1-rerun-old-commit` re-measured `6c89bc8` by mistake (a resumed iteration keeps the commit it first recorded) and are not used.
