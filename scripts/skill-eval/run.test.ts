@@ -46,6 +46,7 @@ function skillRepo() {
 		"skills/demo/SKILL.md": "# demo v1\n",
 		"skills/demo/references/a.md": "ref a\n",
 		"skills/demo/evals/evals.json": '{"answer":42}\n',
+		"skills/demo/METHOD.md": "# expectations the earlier run missed\n",
 	});
 	sh(repo, "add", ".");
 	sh(repo, "commit", "-qm", "v1");
@@ -57,7 +58,7 @@ function skillRepo() {
 }
 
 describe("skill materialization", () => {
-	test("local skills come from the given ref, never the working tree, and drop evals/", () => {
+	test("local skills come from the given ref, never the working tree, and drop evals/ and METHOD.md", () => {
 		const { repo, v1, v2 } = skillRepo();
 		write(repo, { "skills/demo/SKILL.md": "# uncommitted\n", "skills/demo/new.md": "untracked\n" });
 		assert.equal(resolveRef(repo, "HEAD"), v2);

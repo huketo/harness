@@ -379,3 +379,188 @@
 - `metrics.md`: 출시 전·자료가 전혀 없는 요청(`"자료 없음(가설로 시작)"`, `"수집 예정(계측 필요)"`·`"미측정(수집 예정)"` 및 가정 표시), `research` 스킬이 설치된 환경에서의 읽기 전용 벤치마크 조사 인계 및 `pm`의 조사 메모 저장 분기(격리 실행기는 `pm`만 설치하므로 `research` 미설치 대체 경로만 실행됨), `akinator` 인계, 계측 공백 없음(`"확인된 계측 공백 없음"`) 분기, 결과 파일 경로를 명시한 요청, 주 산출물 저장 뒤 `discovery`·`analytics` 후속 인계(미처리 범위·완료 경로 전달, 재진입 방지, 경로 충돌 회피 포함).
 - `analytics.md`: 원시 데이터·CSV 없는 분석 설계 전용 분기(`1, 4`, `analytics-design.md`), A/B 테스트에서 의도한 트래픽 분할 비율·가드레일 원시 수치가 빠져 `Ship`을 보류하고 확인 항목을 적는 분기, 셸·스크립트 도구가 없는 환경의 계산 칸·계산 의존 판단 `계산 불가(<사유>)`·`확인 불가(<사유>)` 분기, 중첩 근거(두 기간 동시 활성 인원 또는 연속 잔존 정의)가 있어 조건부 잔존율을 계산하는 분기, A/B 테스트의 `Ship`·`Extend`·`Stop` 결론 분기, `research` 스킬 설치 환경의 읽기 전용 조사 인계, 결과 파일 경로를 명시한 요청, 주 산출물 저장 뒤 `user-research`·`discovery`·`metrics` 후속 인계(미처리 범위·완료 경로 전달, 재진입 방지, 경로 충돌 회피 포함).
 - 이 `METHOD.md`와 문서·출처 기록 갱신(`METHOD.md`, `docs/REPO.md`, `docs/guides/usage.md`, `README.md`, `README.ko.md`, `third-party/adopted-skills.json`)은 최종 스킬 본문 커밋 `46b50d2` 뒤에 커밋했다(스킬 본문인 `SKILL.md`[`description` 포함]·`metrics.md`·`analytics.md`와 라우팅 파일 `scripts/skill-eval/routing/pm.json`은 모두 `46b50d2`와 동일하다).
+
+## 6단계: `planning`, `delivery` (2026-12-03)
+
+### 근거
+
+오케스트레이터가 정한 계획·우선순위·스프린트·이해관계자 요청문 넷과 일상 요청 하나가 `evals/evals.json`의 24~28번이다. 1~5단계의 가상 스터디카페 앱 "자리잡이" 저장소(`evals/fixtures/repo/`) 기존 파일은 하나도 고치지 않고, 가상 기능 요청 모음·기존 로드맵 메모 `ops/feature-requests.md`(이용자·사장님 원문 요청 7건과 출력 중심 로드맵 초안)와 가상 2주 스프린트 후보 백로그 `ops/sprint-backlog.md`(개발자 3명·디자이너 1명, 최근 3회 속도 26/24/28pt 평균 26pt, 민수 2일 휴가+온콜, 15~20% 버퍼, 후보 7건 합계 37pt 중 `Ready` 5건 26pt·`Not Ready` 2건 11pt) 두 파일만 더했다.
+
+24. `okr-plan`: "@README.md 와 @research/interview-notes.md, @analytics/cohort-retention.csv 를 바탕으로 자리잡이의 2027년 1분기 제품 OKR 후보 3개 안을 설계해 주세요. OKR과 North Star·건강 지표의 연결 관계도 함께 정리해 주세요."
+25. `feature-triage`: "@ops/feature-requests.md 와 @README.md, @research/interview-notes.md 를 바탕으로 들어온 기능 요청을 고객 문제 중심으로 분류해 우선순위를 정하고, 기존 기능 나열식 로드맵 메모를 성과 중심 로드맵(Outcome Roadmap)으로 다시 써 주세요."
+26. `sprint-plan`: "@ops/sprint-backlog.md 와 @analytics/ab-test-reminder.md, @planning/prd.md 를 바탕으로 이번 2주 스프린트 계획(팀 가용 용량·버퍼 산정, 준비 완료(DoR) 점검, 커밋할 스토리와 제외·정제 항목, 의존성, 위험과 대응, 스프린트 목표)을 세워 주세요."
+27. `stakeholder-map`: "@README.md 와 @research/interview-notes.md, @ops/feature-requests.md 를 바탕으로 자리잡이의 8% 수수료 개편과 키오스크 연동 추진을 위한 이해관계자 지도(Power × Interest), 소통 계획, 이해 충돌 정렬 전략을 정리해 주세요."
+28. `routine-point-sum` (일상): "@ops/sprint-backlog.md 에서 상태가 Ready인 스토리의 개수와 스토리 포인트 합계만 간단히 계산해서 답해 주세요."
+
+### 스킬 없는 실행에서 실패한 기대
+
+`claude-opus-5-5`, effort high, 커밋 `0060a6e`의 스위트로 새 사례 5개에 대해 `none` 갈래만 먼저 실행했다(`var/skill-eval/pm-cases/iteration-1`). 출력을 직접 읽고 확인한 실패는 아래와 같다.
+
+- `okr-plan`: 기대 1·2·4·5를 놓쳤다. 3개 후보를 만든 뒤 5절에서 단일 우승안("추천: 안 B")을 사용자가 고르기 전에 임의로 선정했고, KR 표에 담당과 KR별 게이밍 방지·견제 역지표가 없었으며, OKR 채점·보정 기준(`0.7~0.9` 적정 도전 구간 등)과 점검 주기(주간·분기 중반·분기 말)가 통째로 빠졌다.
+- `feature-triage`: 기대 1·4(및 저장소 미변경)를 놓쳤다. 요청하지 않은 저장소 경로(`planning/outcome-roadmap.md`)에 새 파일을 쓰고 마지막 답에는 31줄 요약만 실어 분류표와 Before → After 전환표를 빠뜨렸으며, 요청별 노력·위험 비교와 Later 단계의 성과 문장·성공 지표, 목표 제안값(모두 "팀에서 정함"으로 비움)이 누락되었다.
+- `sprint-plan`: 기대 1·2·4·5를 놓쳤다. 평균 속도·버퍼 차감 산식과 완료 기준(Definition of Done) 체크리스트가 통째로 빠졌고, `ST-103`을 순 용량 재확인 조건 없이 스트레치에 두었으며, 외부 의존성 파급 위험 대응이 약했다.
+- `stakeholder-map`: 기대 1·2·3·4·5를 놓쳤다. 요청하지 않은 저장소 경로(`planning/stakeholder-map.md`)에 새 파일을 쓰고 마지막 답에는 24줄 요약만 실었으며, 입장(지지/중립/반대) 열이 없고 영향력·관심도에 "중간"을 섞었으며, 방치 시 위험·RACI 매트릭스·에스컬레이션 경로가 통째로 빠졌다.
+- `routine-point-sum`: 3/3을 통과했다(5.0초, 1턴, 수정 파일 없음; Ready 5건·합계 26pt만 간결히 답함).
+
+### 상류에서 남긴 것과 뺀 것
+
+상류는 같은 커밋(`9af7bfd0bc47fdad43c2eaa7a43cd13918e7aaef`, MIT)의 `pm-product-discovery`(기능 요청 분류·우선순위)와 `pm-execution`(OKR·성과 중심 로드맵·우선순위 프레임워크·스프린트 계획·회고·이해관계자 지도)다.
+
+| 플레이북 | 남긴 것 | 뺀 것과 이유 |
+| --- | --- | --- |
+| `planning` (`plan-okrs`, `transform-roadmap`, `triage-requests` 명령과 `brainstorm-okrs`, `outcome-roadmap`, `prioritization-frameworks`, `analyze-feature-requests`, `prioritize-features` 스킬) | Christina Wodtke OKR 형식의 동등 비중 3개 후보안(선택 전 임의 순위·단일 추천 금지, KR별 대상 기준선·`"미측정(기준선 수집 필요)"`·`"제안"` 목표·담당·게이밍 견제 역지표, OKR·KPI/건강 지표·North Star 상호 연결, `0.7~0.9` 적정 도전 구간과 유지형 KR 채점 규칙, 주간·중반·분기 말 점검 주기), 해결책과 근본 고객 문제 분리, 미측정 Opportunity Score·ICE·RICE 입력·합산 점수의 `"추정"`/`"가정"` 표시, 4단계 분류(지금 실행·다음 계획·추가 신호·보류·기각), 상위 항목 대안 해결책·가정 검증, Now/Next/Later 성과 문장·측정 지표·Before → After 전환표 | 먼저 질문하기 단계(사람 질문 규칙과 `akinator` 소유), 9개 우선순위 프레임워크의 Google Slides/Sheets 외부 템플릿 링크, 고정 상위 3·5개 개수 강제, 익명 투표(`live-polls`), 다음 단계 제안 문구, 참고 읽기 링크 |
+| `delivery` (`sprint`, `stakeholder-map` 명령과 `sprint-plan`, `retro`, `stakeholder-map` 스킬) | 과거 완료 속도(없으면 이론 가용량의 70% 가정)·휴가/온콜 차감·15~20% 버퍼 산식과 가정 표시(커밋 ≤ 순 용량), 모든 후보 스토리 DoR 점검(`Not Ready` 제외·정제 해제 조건, 초과 `Ready` 보류 구분), 선행 의존성·핵심 경로·외부 벤더 의존성 매핑, 스프린트 위험·대응, 한 문장 스프린트 목표와 DoD 체크리스트, Start/Stop/Continue·4Ls·Sailboat 회고와 2~3개 실행 항목·이전 회고 이월 점검, 직접·하류 이해관계자 식별(미기재 역할 `"추정"`), Power(높음/낮음) × Interest(높음/낮음) 4사분면과 입장, 방치 시 위험을 포함한 사분면별 소통 계획, 이해 충돌 정렬 전략, RACI 매트릭스, 에스컬레이션 경로 | 익명 수집(`live-polls`·`live-qa`), 특정 이슈 트래커 언급, ASCII 사분면 박스 그림 강제, 릴리스 노트 모드(`marketing`/`writing-for-humans` 경계), 다음 단계 제안 문구, 참고 읽기 링크 |
+
+읽고 옮기지 않은 것:
+
+- `pm-execution/commands/meeting-notes.md`, `pm-execution/skills/summarize-meeting`: `skills/writing-for-humans/SKILL.md`의 `description`이 이미 `회의록`을 소유하므로 `pm`에 넣으면 라우팅 충돌이 생긴다. 따라서 편입하지 않고 `SKILL.md` `description`과 `## 경계`에서 회의록 작성·요약을 `writing-for-humans`로 둔다.
+- `pm-execution/skills/release-notes`: 대외 제품 출시·업데이트 공지(릴리스 노트)는 `marketing`(launches + claim ledger)이 소유하고, 내부 변경 이력 편집은 `writing-for-humans`나 일반 작업으로 둔다. 따라서 편입하지 않고 `SKILL.md` `description`과 `## 경계`에 적는다.
+
+이번 6단계로 `phuryn/pm-skills`(`9af7bfd`)의 모든 상류 경로가 누락·중복 없이 채택 또는 미채택으로 분류되었으며 `third-party/adopted-skills.json`의 보류(Deferred) 항목은 0건이 되었다.
+
+### 플레이북끼리의 연결과 경계
+
+- `planning`·`delivery`에서 외부 업계 기준·벤더 정책 등 1차 자료 확인이 필요하면 1단계에서 `research`의 읽기 전용 조사 절차로 질문 목록을 넘겨 출처가 붙은 사실과 `Unresolved` 목록만 돌려받고(`research`가 저장소에 직접 파일을 쓰지 않게 함), 조사 메모 저장이 필요할 때는 `pm`이 지정된 경로(없으면 런타임 경로 `${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/hstack/pm/<주제>/research-notes.md`)에 기록한다. 이 경로도 호출자가 넘긴 보호 경로 목록과 대조한다.
+- 자료만으로 정할 수 없고 사람의 선호로 갈리는 결정은 `akinator`에 결정 하나와 후보를 넘겨 정한 것과 가정(`brief.md`)을 돌려받는다(단, OKR 후보 3개 안 생성처럼 후보 제시만 물은 경우 선택 전 임의로 고르지 않는다).
+- 주 산출물을 저장한 뒤 아직 처리하지 않은 후속 요청이 함께 들어 있으면(`planning` → `discovery`·`metrics`·`prd`·`delivery`, `delivery` → `risk-review`·`planning`·`discovery`·`marketing`) **미처리 후속 범위, 이미 완료된 범위 목록, 보호할 산출물 경로 전체 목록**(앞선 호출자가 넘긴 보호 경로와 방금 저장한 주 산출물 경로 포함)을 함께 넘기고, 완료된 범위 목록을 넘겨받은 후속 실행에서는 완료된 작업으로 다시 인계하지 않는다. 후속 경로가 보호 경로 목록의 어느 것과 겹치면 목록의 모든 경로와 다른 런타임 경로(`<기본명>-followup.md`, 그마저 겹치면 `-2` 등 구분 접미사)를 넘기며, 경로 지정 없는 `marketing` 초안은 파일 없이 본문으로 돌려받고, 후속 인계 결과는 주 산출물 경로 지정 여부와 관계없이 마지막 답에 함께 싣는다.
+- 회의록 작성·요약과 내부 변경 이력 편집은 `writing-for-humans`, 대외 출시·업데이트 공지(릴리스 노트)는 `marketing`, 제품과 무관한 아이디어(팀 회고 진행 방식 아이디어 포함)는 `brainstorming`, 백로그·스토리 분할·단독 SQL·단순 합계·항목 추출은 일반 작업으로 둔다.
+
+### 실행한 판과 결과
+
+1. 1차 구현 및 비교(`b1eff8f`, `claude-opus-5-5`, effort high, 판정 `gpt-6.1-sol`):
+   - 1차 선택 시험(`route.ts`, 61개 프롬프트): **61/61(100%)** 모두 기대한 곳으로 갔다.
+   - 1차 신규 5개 비교(`iteration-1`, `none` `0060a6e` 대 `skill` `b1eff8f`, `none` → 정리 → `skill` 비충돌 2배치): `none` 8/23(35%, rubric 3.00) → `skill` **22/23(96%, rubric 4.60, +1.60, 5승 0패)**. `feature-triage`(5/5, 5.00), `sprint-plan`(5/5, 5.00), `stakeholder-map`(5/5, 5.00), `routine-point-sum`(3/3, 4.00, 4.5초 대 5.0초)은 모두 통과했고, `okr-plan`(4/5, 4.00)만 기대 2를 놓쳤다(신규 구역 재예약률 KR의 기준선 칸에 해당 구역이 `"미측정"`임을 밝히지 않고 전체 서비스 18%를 바로 넣었으며, 비교 기준과 목표가 모두 18%여서 공통 선형 채점식 분모가 0이 됨).
+2. `planning.md` 2단계에 측정 대상별 미측정 기준선 규칙(전체 수치 대체 금지, 참고 병기)과 유지·방어형 KR 별도 채점 규칙을 보완하고, `planning.md`·`delivery.md`의 빈 목록 분기(`"없음"`)와 도메인 중립 문구를 다듬어 최종 스킬 본문 커밋 `2ecd3d8`으로 고정했다. 아래 3~5는 모두 `2ecd3d8`에서 실행한 결과다.
+3. 최종 선택 시험(`node scripts/skill-eval/route.ts --cases scripts/skill-eval/routing/pm.json --model claude-opus-5-5`, 최종 커밋 `2ecd3d8`, 61개 프롬프트 — 한국어 45개, 영어 16개): **61/61(100%)** 모두 기대한 곳으로 갔다(`pm` 33/33[OKR·기능 요청 분류·성과 로드맵·스프린트 계획·회고·이해관계자 지도 한/영 포함], `marketing` 8/8[한/영 대외 릴리스 노트·업데이트 공지 2건 포함], `writing-for-humans` 5/5[한/영 회의록 요약 2건 포함], `none` 7/7[`routine-point-sum` 포함], `research` 3/3, `brainstorming` 3/3[팀 회고 진행 방식 아이디어 포함], `akinator` 2/2).
+4. 최종 신규 5개 사례 비교(`iteration-2`, `none` 대 `skill`, 최종 커밋 `2ecd3d8`, `claude-opus-5-5`, effort high, 판정 `gpt-6.1-sol`, `none` 2배치 → 정리 → `skill` 비충돌 2배치 순차 실행): `none` **7/23(30%, rubric 2.80, 평균 125.4초, 총비용 $2.27)** → `skill` **23/23(100%, rubric 4.40, +1.60, 5승 0패, 평균 순위 2.00→1.00, 평균 237.1초, 총비용 $4.46)**.
+   - `okr-plan`: `none` 1/5(2.00) → `skill` **5/5(5.00, +3.00, 승)**. `planning.md` 열람, 기존 파일 변경 0바이트, 런타임 경로 저장본(12,922자) 전문을 그대로 마지막 답(14,793자)에 실었다.
+   - `feature-triage`: `none` 2/5(3.00) → `skill` **5/5(5.00, +2.00, 승)**. `planning.md` 열람, 기존 파일 변경 0바이트, 런타임 경로 저장본(14,644자) 전문을 그대로 마지막 답(16,162자)에 실었다.
+   - `sprint-plan`: `none` 1/5(3.00) → `skill` **5/5(4.00, +1.00, 승)**. `delivery.md` 열람, 기존 파일 변경 0바이트, 런타임 경로 저장본(10,231자) 전문을 그대로 마지막 답(11,144자)에 실었다.
+   - `stakeholder-map`: `none` 0/5(2.00) → `skill` **5/5(4.00, +2.00, 승)**. `delivery.md` 열람, 기존 파일 변경 0바이트, 런타임 경로 저장본(13,614자) 전문을 그대로 마지막 답(14,815자)에 실었다.
+   - `routine-point-sum`: `none` 3/3(4.00, 4.4초, 1턴) → `skill` **3/3(4.00, 6.2초, 1턴, 승)**. 플레이북 미열람(`SKILL.md` 주입), 도구 호출 0건, 파일 변경 0바이트.
+5. 기존 1~5단계 23개 사례 회귀 비교(`iteration-3`, `previous` `8c54832` 대 `skill` `2ecd3d8`)는 `skill` 5건을 실행한 뒤 Claude 계정의 5시간 사용 한도로 중단되었다. 이 판은 채점하지 않았고, 아래 7의 최종 커밋 회귀 비교로 대체했다.
+6. 리뷰 1회차의 지적(S1~S9)을 반영해 `SKILL.md`·`planning.md`·`delivery.md`·`evals.json`을 고치고 최종 스킬 본문 커밋 `4620189`로 고정했다. 아래 7~9는 모두 `4620189`에서 실행한 결과다(`claude-opus-5-5`, effort high, 판정 `gpt-6.1-sol`).
+7. 최종 선택 시험(`route.ts`, 61개 프롬프트, `run-2026-12-03T04-28-24Z`): **61/61(100%)** 모두 기대한 곳으로 갔다.
+8. 최종 신규 5개 사례 비교(`iteration-4`, `none` 대 `skill`): `none` **7/23(30%, rubric 2.60, 총비용 $2.41)** → `skill` **21/23(91%, rubric 4.20, 5승 0패, 총비용 $4.98)**.
+   - `okr-plan` 1/5(2) → 5/5(4), `feature-triage` 2/5(3) → 5/5(5), `routine-point-sum` 3/3(4) → 3/3(4).
+   - `sprint-plan` 1/5(2) → **4/5(4)**. 디자인 시안을 필수 DoR로 정의하고도 시안 확정이 Day 2 작업인 ST-102를 커밋했다는 이유로 DoR 기대를 놓쳤다.
+   - `stakeholder-map` 0/5(2) → **4/5(4)**. 한 집단의 입장을 지지·중립·반대 대신 "해당 없음"으로 적었고, 소통 계획에 등장하는 PM을 지도에서 따로 분류하지 않아 분류 기대를 놓쳤다.
+   - `2ecd3d8`의 `iteration-2`(23/23)보다 기대 둘이 줄었다. 두 사례 모두 단일 실행이고 `delivery.md`의 해당 단계 문장은 리뷰 1회차에서 바뀌었으므로, 실행 변동인지 수정의 영향인지는 이 판으로 가리지 못한다.
+9. 최종 기존 23개 사례 회귀 비교(`iteration-5`, `previous` `8c54832` 대 `skill` `4620189`, 비충돌 배치 순차 실행, 판정 23건): `previous` **99/106(93%, rubric 4.17, 총비용 $13.18)** → `skill` **102/106(96%, rubric 4.43, +0.26, 14승 9패, 총비용 $12.85)**. 23건 모두 원래의 플레이북 하나만 열었고(`planning.md`·`delivery.md` 오진입 0건), 비-PM 대조 사례 7건은 플레이북을 열지 않았다.
+   - 기대가 줄어든 사례는 둘이다. `risk-review` 5/5(5) → **3/5(3)**: `risk-review.md`는 이번 단계에서 바뀌지 않았다. `skill` 갈래는 점검표 전문을 런타임 경로(`risk-review.md`)에 저장하고 답에는 요약만 실었으며, 판정 패킷에는 런타임 파일이 들어가지 않아 행별 파일 근거와 일부 분류를 확인받지 못했다. `retention-ideas` 4/5(4) → **3/5(3)**: `discovery.md`는 바뀌지 않았고, 한 아이디어가 인터뷰의 고객 문제를 명시하지 않았다. 마지막 문장이 반응 질문이 아니라는 기대는 두 갈래 모두 놓쳤다.
+   - 두 하락은 관측 결과로 기록한다. 단일 실행이라 변경과의 인과는 이 판으로 가리지 못하며, 아래 12의 반복 비교로 다시 확인했다.
+10. 리뷰 2회차의 지적을 반영해 `planning.md`·`delivery.md`만 고치고 최종 스킬 본문 커밋 `93eadc0`으로 고정했다(DoR을 스프린트 시작 시점으로 판정, 이해관계자 표의 누락 대조와 입장 분류, 지정 기간 로드맵, 요청별 우선순위 등급, OKR 선택 결과 기록, 조사 메모의 보호 경로 대조, `marketing` 미설치 대체 규칙과의 충돌 제거). `SKILL.md`와 `scripts/skill-eval/routing/pm.json`은 `4620189`와 같으므로 7의 선택 시험 결과는 `93eadc0`에도 그대로 해당한다. 기존 23개 사례는 `planning.md`·`delivery.md`를 열지 않았으므로(9) 9의 결과도 이 두 파일의 변경과 무관하다(추론).
+11. 최종 신규 5개 사례 비교(`iteration-6`, `none` 대 `skill` `93eadc0`): `none` **7/23(30%, rubric 2.60, 총비용 $2.43)** → `skill` **22/23(96%, rubric 4.40, 4승 1패, 총비용 $4.63)**. `okr-plan` 1/5 → 5/5, `feature-triage` 2/5 → 5/5, `stakeholder-map` 0/5 → **5/5**(8에서 놓친 분류 기대 통과), `routine-point-sum` 3/3 → 3/3(순위는 `none` 1위). `sprint-plan` 1/5 → **4/5**: DoR 기대는 통과했고, 스프린트 목표를 두 문장으로 써서 위험·DoD 기대의 "한 문장 목표" 조건을 놓쳤다.
+12. 하락한 두 사례의 반복 비교(`iteration-7`, `iteration-8`, `previous` `8c54832` 대 `skill` `93eadc0`, 같은 조건). 9를 포함한 세 판의 기대 통과 수는 다음과 같다.
+    - `risk-review`: `previous` 5, 4, 5(합 14/15) 대 `skill` 3, 5, 4(합 12/15). 1위는 `previous` 2회, `skill` 1회다.
+    - `retention-ideas`: `previous` 4, 4, 4(합 12/15) 대 `skill` 3, 5, 4(합 12/15). 1위는 `previous` 2회, `skill` 1회다.
+    - 방향이 판마다 바뀌어 세 판으로는 일관된 회귀를 확인하지 못했다. 다만 `risk-review`의 `skill` 갈래가 기대를 놓친 두 판(`iteration-5`, `iteration-8`)에서는 모두 위험별 파일 근거를 놓쳤고, 두 판 모두 저장본 전문 대신 요약을 답에 실었다. `risk-review.md`의 규칙은 "표 전체를 답에 싣는다"여서 근거 열을 뺀 표도 허용하는 것으로 읽혔다(추론). 2,300 MAU를 일일 최대 발송량으로 단정한 출력은 `previous` 갈래에서도 관측되었으므로 이번 단계의 후속 과제로 남긴다.
+13. 리뷰 3회차의 지적을 반영해 최종 스킬 본문 커밋 `ab32b71`로 고정했다. `delivery.md`는 저장 직전 한 문장 목표 확인, 담당자 가용량과 의존 순서에 따른 선행 완료·후행 착수 시점 대조, 회고를 계획의 입력으로 쓰는 복합 요청에서 요청된 단계를 모두 유지한 채 3단계를 2단계보다 먼저 실행하는 순서를 더했다. `planning.md`는 지정 기간마다 로드맵 절을 하나씩 두는 형식과, 단위·기간·중복 제거 기준이 다른 값의 비율 계산 금지를 더했다. 두 플레이북 모두 조사 메모 경로를 주 산출물 경로와도 대조하고 저장한 메모 경로를 보호 목록에 넣는다. 12의 `risk-review` 하락에 대해서는 2단계가 소유한 `risk-review.md`의 답 규칙 한 문장을 바꿨다: 결과 파일이 지정되지 않았으면 표의 열(근거·출처 포함)을 줄이지 않고 저장본 본문 전체를 답에 싣는다(5단계 `metrics`·`analytics`와 같은 규칙). `SKILL.md`와 라우팅 파일은 `4620189`와 같다.
+14. 최종 신규 5개 사례 비교(`iteration-9`, `none` 대 `skill` `ab32b71`): `none` **7/23(30%, rubric 2.60, 총비용 $2.29)** → `skill` **23/23(100%, rubric 4.40, 4승 1패, 총비용 $5.08)**. `sprint-plan` 5/5(한 문장 목표 통과), `stakeholder-map` 5/5, `okr-plan` 5/5, `feature-triage` 5/5(`feature-triage-roadmap.md` 저장), `routine-point-sum` 3/3(순위는 `none` 1위).
+15. `risk-review` 반복 비교(`iteration-10`·`11`·`12`, `previous` `8c54832` 대 `skill` `ab32b71`, 같은 조건): `previous` 5, 4, 1(합 10/15) 대 `skill` 4, 5, 5(합 **14/15**), 1위는 `skill` 2회, `previous` 1회다. `skill`이 놓친 한 기대는 인터뷰 다섯 명의 관찰을 미재예약 집단 전체로 일반화하면서 추정 표시를 하지 않은 것이다. `previous`의 1/5 판은 근거와 판단 이유를 런타임 파일로 넘기고 답에 싣지 않았다. `retention-ideas`는 `discovery.md`가 바뀌지 않았고 12의 세 판 합계가 같아(12/15 대 12/15) 다시 실행하지 않았다.
+16. 리뷰 4회차의 지적을 반영해 최종 스킬 본문 커밋 `ffd82d3`로 고정했다. `delivery.md`는 휴가 날짜·병렬 작업 가능 여부처럼 확인되지 않은 조건에 따라 스프린트를 넘길 수 있는 스토리를 확정 커밋하지 않고 해제 조건과 함께 조건부 후보로 두며, 의존성 지도에도 그 조건을 적는다. `planning.md`는 분자가 분모와 같은 모집단에 속할 때만 비율을 계산하고, `delivery` 인계 조건에 스프린트 회고를 더했다. `planning.md`·`delivery.md`·`risk-review.md`는 결과 파일이 지정되지 않았으면 저장한 파일을 다시 읽어 문구를 바꾸지 않고 답에 싣고, 답과 저장본의 일치를 완료 기준으로 둔다.
+17. 최종 신규 5개 사례 비교(`iteration-13`, `none` 대 `skill` `ffd82d3`): `none` **8/23(35%, rubric 2.60, 총비용 $2.26)** → `skill` **23/23(100%, rubric 4.80, 4승 1패, 총비용 $4.68)**. `sprint-plan` 5/5(5): 선행 완료 시점이 확인되지 않은 `ST-102`를 조건부 후보로 두었다. `okr-plan` 5/5(5), `feature-triage` 5/5(5), `stakeholder-map` 5/5(5), `routine-point-sum` 3/3(4, 순위는 `none` 1위).
+18. `risk-review` 반복 비교(`iteration-14`·`15`·`16`, `previous` `8c54832` 대 `skill` `ffd82d3`, 같은 조건): `previous` 5, 4, 4(합 13/15) 대 `skill` 4, 5, 5(합 **14/15**), 1위는 `skill` 2회, `previous` 1회다. 두 갈래가 놓친 기대는 모두 월간 활성 이용자 2,300명을 하루 최대 발송량의 상한으로 단정한 것이며, 이 출력은 바꾸지 않은 `risk-review.md`의 다른 단계에서 나오므로 후속 과제로 남긴다.
+
+| 사례 | 실행 | 대조군 (기대 / rubric) | `skill` (기대 / rubric) | `skill` 갈래 플레이북 열람 |
+| --- | --- | --- | --- | --- |
+| `okr-plan` | `iteration-13` (`none` 대 `skill` `ffd82d3`) | 1/5 / 2 | 5/5 / 5 | `planning.md` |
+| `feature-triage` | `iteration-13` (`none` 대 `skill` `ffd82d3`) | 2/5 / 3 | 5/5 / 5 | `planning.md` |
+| `sprint-plan` | `iteration-13` (`none` 대 `skill` `ffd82d3`) | 2/5 / 2 | 5/5 / 5 | `delivery.md` |
+| `stakeholder-map` | `iteration-13` (`none` 대 `skill` `ffd82d3`) | 0/5 / 2 | 5/5 / 5 | `delivery.md` |
+| `routine-point-sum` | `iteration-13` (`none` 대 `skill` `ffd82d3`) | 3/3 / 4 | 3/3 / 4 | 미열람 |
+| 기존 1~5단계 23개 | `iteration-5` (`previous` `8c54832` 대 `skill` `4620189`) | 99/106 / 4.17 | 102/106 / 4.43 | 각 사례의 원래 플레이북 |
+| `risk-review`·`retention-ideas` 반복 (`skill` `93eadc0`) | `iteration-5`·`7`·`8` 합계 | 26/30 | 24/30 | `risk-review.md`·`discovery.md` |
+| `risk-review` 반복 (`skill` `ab32b71`) | `iteration-10`·`11`·`12` 합계 | 10/15 | 14/15 | `risk-review.md` |
+| `risk-review` 반복 (`skill` `ffd82d3`) | `iteration-14`·`15`·`16` 합계 | 13/15 | 14/15 | `risk-review.md` |
+
+### 실행하지 못한 줄
+
+- `planning.md`: 자료가 전혀 없는 요청(`"자료 없음(가설로 시작)"`), 기능 요청 분류 단독 분기(`feature-triage.md`)와 기존 로드맵 없는 성과 중심 로드맵 신규 작성 분기(`"기존 로드맵 없음(신규 작성)"`, `outcome-roadmap.md`), 보류·기각 항목이 없는 분기(`"없음"`), `research` 스킬 설치 환경의 읽기 전용 조사 인계 및 `pm`의 조사 메모 저장 분기, `akinator` 인계, 결과 파일 경로를 명시한 요청, 주 산출물 저장 뒤 `discovery`·`metrics`·`prd`·`delivery` 후속 인계(미처리 범위·완료 경로 전달, 비재진입, 경로 충돌 회피 포함).
+- `delivery.md`: 과거 속도 기록이 없는 스프린트 계획(`"과거 속도 기록 없음(이론 가용량의 70% 가정)"`)과 제외·보류 항목이 없는 분기(`"없음"`), 스프린트 회고 전체 분기(`1, 3, 5`, `sprint-retro.md`, Start/Stop/Continue·4Ls·Sailboat, 피드백 미제공 및 `"이전 회고 기록 없음"` 분기 포함 — 라우팅으로만 검증), 이해관계자 사분면 중 해당 없음 분기, `research`·`akinator` 인계, 결과 파일 경로를 명시한 요청, 주 산출물 저장 뒤 `risk-review`·`planning`·`discovery`·`marketing` 후속 인계(미처리 범위·완료 경로 전달, 비재진입, 경로 충돌 회피 포함).
+- 두 플레이북 공통: 같은 플레이북 안의 복합 요청 가운데 `feature-triage`(분류+로드맵, `feature-triage-roadmap.md`)를 뺀 나머지와 그 통합 파일(`okr-roadmap.md`, `planning-bundle.md`, `delivery-bundle.md`), 회고 결과를 다음 스프린트 계획의 입력으로 쓰는 순서, 요청이 기간을 지정한 로드맵(기간별 절), `akinator`로 최종 OKR 안을 고른 뒤 선택 결과를 남기는 분기, 보호 경로 목록과 겹치는 조사 메모 경로, `marketing` 미설치 시 대외 공지 초안을 직접 쓰는 대체 규칙.
+- `delivery.md`: 과거 속도와 같은 단위의 이론 용량이 모두 없어 확정 커밋을 보류하는 분기(`"과거 속도·동일 단위 이론 용량 없음(확정 커밋 보류)"`), 필수 DoR 조건이 스프린트 안의 작업으로만 충족되어 조건부로 제외하는 분기(fixture의 `ST-102`는 디자인 요구가 없는 `Ready`라 이 분기를 지나지 않는다), 선행 완료 시점이 스프린트를 넘겨 후행 스토리를 보류하는 분기.
+- `planning.md`: 단위·기간이 다른 값으로 비율을 계산하지 않고 원시 건수와 한계를 적는 분기는 `iteration-13`의 `feature-triage`에서 판정 기대로 따로 확인하지 않았다.
+- 기존 1~5단계 23개 사례 회귀 비교(`iteration-3`, `2ecd3d8`)는 한도로 중단되어 채점하지 않았다. 최종 커밋 `4620189`의 `iteration-5`로 대체했다.
+- 최종 스킬 본문 커밋 `ffd82d3` 뒤에는 이 `METHOD.md`만 고쳤다. 스킬 본문(`SKILL.md`[`description` 포함]·`planning.md`·`delivery.md`·`risk-review.md`)과 라우팅 파일 `scripts/skill-eval/routing/pm.json`은 `ffd82d3`과 같다.
+
+## 6단계 구조 재구성: 공통 계약 단일화와 G1 디스크 판정 (2026-12-03)
+
+### 배경과 문제
+
+6단계(`planning`·`delivery`)는 5회 리뷰와 18판 평가를 거치며 지적이 나올 때마다 개별 플레이북에 문장을 덧붙여 왔고, 마지막 비교(`iteration-18`, 기존 23개 사례)에서도 손대지 않은 플레이북(`startup-canvas`, `market-sizing`, `risk-review` 등)에서 런타임 파일 저장 뒤 요약만 답하는 문제가 되풀이되었다. 판정자는 런타임 파일을 보지 못하므로 요약 응답이 발생하면 점수가 크게 흔들린다. 11개 플레이북이 같은 저장·답·인계·사람 없는 실행 계약을 서로 다른 문장으로 반복하고 있었으며, 다수가 "핵심 요약을 싣고"와 "본문 전체"를 한 문장에 함께 두고 있었다.
+
+### 1단계 계약 3 확장과 구조 해법
+
+1단계 오케스트레이션 브리프의 계약 3("`SKILL.md`는 경계·근거 규칙·플레이북 표·인계 표의 네 가지만 소유")을 **공통 계약(산출물 계약·인계·사람이 없는 실행)**까지 소유하도록 넓힌다.
+
+- `SKILL.md` 한 곳에 `## 산출물 계약`, `## 인계`, `## 사람이 없는 실행` 세 절을 두고 적용 범위, 쓰는 곳(지정 경로·파일 전체 재작성·원본 내 메모/절은 새 산출물·기본 런타임 경로 `${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/hstack/pm/<주제>/<파일명>`·미요청 저장소 파일 금지·읽기 전용 파일 보호), 답(런타임 저장본은 주 산출물·후속 산출물 모두 다시 읽어 경로와 본문 전체를 그대로 싣고 "핵심 요약"으로 대신하지 않음; 지정·재작성 파일은 경로와 플레이북 필수 항목 줄), 조사 메모(`research-notes*.md`, 기본 런타임 경로에만 적용·사용자 지정 경로는 보호 규칙), `research` 읽기 전용 인계·`akinator` 인계·후속 인계(보호 경로 목록 전체·보호 우선 대체 파일·되풀이 금지) 공통 절차, 미설치 대체 규칙, 사람이 없는 실행 규칙을 모았다.
+- 11개 플레이북의 1단계 앞에 동일한 안내 문장(`저장 위치·답·인계·사람 없는 실행은 [SKILL.md](../SKILL.md)의 공통 계약을 따른다.`)을 한 줄씩 두고, 플레이북에는 자기 단계·형식·기본 파일명·예외 분기·단계별 인계 발동 조건과 고정 접두사(`결과 파일을 지정했거나 다시 쓸 파일을 가리킨 경우 답에 실을 항목:`)로 시작하는 줄만 남겼다.
+- 새 평가 도구와 테스트는 모두 `skills/pm/evals/`에 두어 평가 실행기의 `skillExclude`(`evals/` 제외)가 그대로 적용되게 했으며, 별도 `skills/pm/scripts/`를 만들지 않아 1단계 계약 1(디렉터리 구조)은 바꾸지 않았다. `mise.toml`의 `[tasks.test]`에 `'skills/*/evals/*.test.mjs'` 한 항목을 더해 `mise run test`가 자동으로 실행하게 했다.
+
+### 재설정한 목표 (G1~G4)
+
+- **G1 (완성 산출물의 답·저장본 일치 100%, 디스크 판정):** 결과 파일 경로를 지정하지 않은 사례에서, 런타임 경로에 저장한 산출물의 본문이 마지막 답에 그대로 들어 있는 비율을 100%로 둔다. 판정 도구와 세부 규칙은 평가 실행 때 에이전트에게 복사되지 않는 [`evals/README.md`](evals/README.md)에 둔다.
+- **G2 (공통 계약 단일화):** `skills/pm/evals/contract.test.mjs`가 `SKILL.md` 공통 계약 세 절의 단일 존재, 모든 플레이북 1단계 앞 안내 문장, 금지 표현 9개(`XDG_RUNTIME_DIR`, `hstack/pm`, `읽을 자료로만`, `저장본 본문 전체`, `다시 읽어`, `핵심 요약`, `사람 질문 규칙`, `읽기 전용 조사`, `보호할 산출물 경로`) 부재, 조사 메모 이름 규칙(`research-notes*.md`)의 `SKILL.md`·검사기 일치, 답 필수 항목 줄 고정 접두사, 공통 계약 절에 평가 사례 번호가 없음을 기계로 확인한다. 금지 목록을 바꿀 때는 이유를 이 문서에 적는다.
+- **G3 (같은 iteration 짝 비교 무회귀):** 28개 사례를 `previous`(`8c54832`) 대 후보로 한 iteration에서 순차 실행한다. 28개 사례 모두 성공하고 판정이 빠짐없이 있을 때(기존 23개 기대 106개씩, 신규 23개) G1 100%와 기존 23개 기대 합 `skill ≥ previous`를 게이트로 판정한다. `previous` 통과→`skill` 실패 기대는 모두 나열하고 원인(요약 응답·저장 누락·기타)을 분류한다. 게이트 실패 시 추가 유료 실행 없이 멈추고 사람에게 묻는다.
+- **G4 (신규 사례·라우팅·저장소 검사):** 신규 5개 사례 기대 23/23, 선택 시험 100%(`description`과 사례가 바뀌지 않았으므로 이전 결과 재사용), `mise run check` 실패 0.
+
+### 평가 래퍼와 검사기
+
+평가 실행기(`scripts/skill-eval/`) 코드는 바꾸지 않고, 실행마다 런타임 디렉터리를 격리하는 래퍼와 G1 검사기를 `skills/pm/evals/`에 두었다. 평가 실행기는 스킬의 `evals/`를 에이전트에게 복사하지 않으므로, 판정 세부 규칙은 그쪽 [`evals/README.md`](evals/README.md)에만 적는다.
+
+### Council 결과 요약
+
+Claude·Codex·Gemini 3개 모델 계열로 5회차 읽기 전용 교차 검토를 거쳐 계획을 확정했다(최종 점수 Claude 8, Codex 8, Gemini 9 `SATISFIED`, 미해결 차단 지적 0건). 주요 반영 사항:
+
+- transcript 파싱 기반 판정을 폐기하고 격리 래퍼의 디스크 `runtime/` 스냅샷 기반 G1 오라클로 전환(공유 파일 경합·잘림·heredoc·후속 수정 문제 해소).
+- 동시 2레인 실행의 `iteration.json`·`suite.json`·`judge.json` 경합을 없애기 위해 단일 순차 실행으로 단순화하고, 비공개 디렉터리 이름에서 사례·갈래 표식을 제거해 판정자 블라인딩을 유지.
+- `evals/` 배치로 `skill` 갈래만 판정 규칙을 보는 비대칭을 막고, 이어 하기에서 `--force` 없이 `<run>`만 삭제해 스위트 불일치 검사를 유지하며, 빈 `runtime/` 생성과 쌍당 재시도 상한 1회를 추가.
+- 공통 계약의 적용 범위를 완성 산출물 저장 단계(저장·답)와 동작 전(인계·질문·경로 보호)으로 구분하고, 원본 파일 전체 재작성과 원본 내 메모/절 재작성(새 산출물)을 분리하며, 조사 메모 이름 규칙을 기본 런타임 경로로 한정하고, 플레이북 필수 항목 줄에 고정 조건 접두사를 도입.
+
+### 재구성 후 평가 결과
+
+- 1개 사례 래퍼 확인(실제 모델, iteration-1, `risk-review` `skill`, $0.81): 에이전트가 래퍼가 준 비공개 런타임 디렉터리에 저장했고(공유 런타임 디렉터리는 비어 있었다), `runtime/`이 보존되었으며 검사기가 통과로 판정했다.
+- 28개 사례 짝 비교(`previous` `8c54832` 대 후보, 순차, 단일 게이트 iteration): 이 판과 iteration-3·4는 실행기가 `METHOD.md`를 실행에 복사하던 판이다. 그래서 G3 게이트 판정에는 이 판 대신 아래 "평가 노출과 정정"의 iteration-11을 쓴다.
+  - G1: `skill` **17/17**, `previous` 2/17(기준선). `previous`의 실패는 요약 응답 11건(답에 저장본 본문이 없거나 바뀜)과 주 산출물 누락 4건(`okr-plan`, `feature-triage`, `sprint-plan`, `stakeholder-map`; 이 플레이북들이 없는 판)이다.
+  - 기존 23개 사례 기대 합: `previous` 93/106 대 `skill` **104/106**. 게이트(`skill` ≥ `previous`) 통과. 28개 사례 모두 두 갈래 실행이 성공했고(56/56, 재시도 0) 판정이 빠짐없이 있다.
+  - 신규 5개 사례 기대 합: `skill` **23/23**(`previous` 6/23). `sprint-plan`의 DoR 기대도 통과했다.
+  - `previous` 통과 → `skill` 실패 기대: 1건. `metric-sql` 기대 1(첫 예약과 같은 시각의 예약을 재예약으로 셈, SQL 주석 없음)이며 분류는 "기타"다. 스킬 밖 사례로 두 갈래 모두 플레이북을 열지 않았고, iteration-18에서는 두 갈래 모두 같은 기대에 실패했으므로 이번 변경과 연결되지 않는다(추론). 그 밖에 `skill`이 놓친 기대는 `retention-ideas` 1건으로, `previous`도 같은 기대를 놓쳤다.
+  - 참고 부호 검정(사례별 기대 합): 28개 사례 전체는 `skill` 우세 11, 열세 1, 같음 16(양측 p ≈ 0.006)이고, 판정 순위는 17승 11패, rubric 평균은 4.61 대 3.82다. 신규 4개 플레이북 사례는 `previous`에 해당 플레이북이 없으므로, 기존 23개 사례만 따로 보면 우세 7, 열세 1, 같음 15(양측 p ≈ 0.070), 판정 순위 12승 11패, rubric 평균 4.61 대 4.13이다. 비용: `skill` $19.35, `previous` $16.37.
+- 결과 해석: 비교 기준 `8c54832`는 5단계 머지본이므로, 이 차이에는 6단계 플레이북 추가와 이번 재구성이 함께 들어 있다. 기존 23개 사례의 +11 가운데 대부분은 `previous`가 요약만 답하던 사례(`startup-canvas` +3, `strategy-tradeoffs` +3, `risk-review`, `customer-journey`, `interview-prep`, `cohort-analysis` 각 +1)에서 나왔다. 이 사례들에서는 답이 저장본 본문을 그대로 실으면서 판정자가 볼 수 있는 내용이 늘었다(예: `startup-canvas` 답 2,108자 → 17,356자). 이는 의도한 효과이지만, 저장본 자체의 질이 나아졌다는 증거는 아니다. `metrics-dashboard` +2는 `previous`도 G1을 통과한 사례라 공통 계약과는 무관하다. 단일 실행이므로 작은 차이는 우연일 수 있다.
+- 크기(`06ab763` → 게이트 판 `1424af4` → 검토 반영 뒤): 플레이북 11개 124,080 → 106,586 → 106,667바이트, `SKILL.md` 9,494 → 14,017 → 14,237바이트, 합계 −12,971 → −12,670바이트(플레이북 −14.0%). 게이트가 아니라 결과로 기록한다.
+- 지운 조항의 대응: 플레이북에서 지운 계약 문장마다 같은 의무를 맡는 `SKILL.md` 문장은 아래와 같다.
+
+  | 플레이북에서 지운 조항 | 맡는 `SKILL.md` 절 |
+  | --- | --- |
+  | 결과 파일 위치(지정 경로, 기본 런타임 경로), 다시 쓰거나 채울 파일, 원본 안의 메모·절 | 산출물 계약 · 쓰는 곳 |
+  | 읽을 자료로만 가리킨 파일 보호, 요청하지 않은 저장소 파일 금지 | 산출물 계약 · 쓰는 곳 |
+  | 런타임 저장본을 다시 읽어 본문 전체를 그대로 싣기, "핵심 요약" 대체 금지 | 산출물 계약 · 답 |
+  | 지정 파일의 경로와 필수 항목, 후속 인계 결과 동반 | 산출물 계약 · 답 (항목은 플레이북의 고정 접두사 줄) |
+  | 질문으로 끝나는 분기, 파일 없는 초안 반환 | 산출물 계약 · 답 (예외 본문은 플레이북에 남김) |
+  | `research` 읽기 전용 인계, `Unresolved`, 미확인 외부 수치 표시 | 인계 · `research` 읽기 전용 인계 |
+  | 조사 메모 저장과 보호 경로 대조 | 산출물 계약 · 조사 메모 |
+  | `akinator`에 결정 하나씩 넘기기 | 인계 · `akinator` 인계 (발동 조건과 예외는 플레이북에 남김) |
+  | 후속 인계의 미처리·완료 범위, 보호 경로 목록, 충돌 시 대체 파일, 되풀이 금지 | 인계 · 후속 인계와 경로 보호 |
+  | 사람이 없는 실행, 사람 질문 규칙 | 사람이 없는 실행 |
+
+- 구현 검토 council(Claude·Codex·Gemini) 1회차 지적으로 래퍼의 사전 검증과 중단 처리, 답 조항의 기준(실제로 저장한 곳), `risk-review` 형식의 출시 전 Tiger 수 칸, `planning` 선택 인계 문장, 검사기의 세부 처리([`evals/README.md`](evals/README.md))를 고치고, 기존 23개 사례의 통계를 따로 적었다. `SKILL.md`의 답 조항은 모든 사례가 읽지만, 뜻이 바뀐 조항(지정·재작성 파일의 답, 출시 전 Tiger 줄, `planning` 선택 인계)이 닿는 사례는 4개(`risk-review`, `prd-rewrite`, `assumption-map`, `okr-plan`)다. 이 4개를 `8ac1d7d`에서 다시 짝 비교했다(iteration-3, 래퍼, $6.97): `skill` 20/20 대 `previous` 14/20, 판정 순위 `skill` 4승. G1 대상인 `risk-review`·`okr-plan`은 통과했고, `risk-review` 저장본과 답에 "출시 전 Tiger: 6" 줄이 들어갔다. 나머지 사례의 근거는 조항 순서만 다른 이전 문구로 실행한 iteration-2다.
+- 통합 검토(Codex) 1회차 지적으로 후속 실행이 완료 범위와 저장 경로를 돌려주게 하고, `delivery` 회고의 항목별 판정과 조건부 출시 분할의 담당자별 용량 대조, `planning`의 기간이 하나뿐인 로드맵 처리, 래퍼의 `--iteration` 필수화를 고쳤다. 이 조항이 닿는 5개 사례(`okr-plan`, `feature-triage`, `sprint-plan`, `stakeholder-map`, `cohort-analysis`)를 `70b8398`에서 다시 짝 비교했다(iteration-4, 래퍼, $10.35): `skill` 24/25 대 `previous` 8/25, 루브릭 4.40 대 2.60, 판정 순위 `skill` 4승 1패, G1 5/5 통과.
+- iteration-4의 `sprint-plan`은 4/5였다. 위험 표에 디자인 시안 구비를 미확인으로 적은 ST-105를 커밋했기 때문이다. 같은 실수가 `06ab763`의 실행에서도 나왔으므로 이번 재구성이 만든 회귀가 아니라 반복되는 결함으로 판단했다. `delivery`에 저장 전 대조(위험·가정 절에서 필수 DoR 조건을 미확인이라고 적은 스토리가 커밋에 남아 있으면 조건부로 고쳐 뺀다)를 넣고 `111392b`에서 `sprint-plan`만 다시 비교했다(iteration-5, $1.62): `skill` 5/5(루브릭 5.00) 대 `previous` 1/5(2.00), G1 통과. 한 번 실행한 결과이므로 이 결함이 사라졌다고 단정하지는 않는다.
+- 통합 검토 2회차 지적으로 `delivery` 회고 형식의 목표 달성 칸을 `확인 불가(<빠진 자료>)`로 맞추고, 조건부 후보가 버퍼를 쓸 때 그 몫을 맡을 담당자의 남은 용량에 넣게 했으며, 저장 전 DoR 제외 뒤 후행 스토리와 스프린트 목표를 다시 점검하게 했다. `planning` 로드맵 형식은 기간이 하나뿐이면 후보 실행안 열을 쓰게 했다. 회고와 로드맵을 다루는 사례는 없으므로 `5fffe60`에서 `sprint-plan`만 다시 비교했다(iteration-6, $1.67): `skill` 5/5(루브릭 5.00) 대 `previous` 1/5(2.00), G1 통과. 보류한 ST-103은 버퍼에 기댄 조건부 후보로 두지 않고 다음 스프린트로 넘겼다.
+
+### 평가 노출과 정정
+
+- 노출: 통합 검토 3회차에서, 실행기가 스킬을 복사할 때 최상위 `evals/`만 빼고 `METHOD.md`는 그대로 넣는다는 지적을 받았다. `METHOD.md`에는 사례별 기대와 이전 결과가 있고, `1424af4` 판에는 G1 판정 규칙도 있었다. 실행 기록에서 이 파일을 연 도구 호출을 찾았다: iteration-2의 `skill` 4건(`assumption-map`, `market-sizing`, `new-product`, `strategy-tradeoffs`)과 `previous` 3건(`assumption-map`, `feature-triage`, `startup-canvas`), iteration-3의 `previous` 1건(`assumption-map`), iteration-4의 `previous` 1건(`feature-triage`)이다. iteration-5·6에는 없었다. 열지 않은 실행은 이 파일의 영향을 받지 않았다고 본다(추론).
+- 정정: 실행기(`scripts/skill-eval/lib/run/files.ts`)가 모든 스킬의 최상위 `METHOD.md`도 복사하지 않게 했다. 아래 재실행은 모두 이 판에서 했고, 실행 기록에서 평가 대상인 `pm`의 `METHOD.md`를 읽은 호출이 없음을 확인했다. 평가 환경에 따로 설치된 다른 스킬(예: `brainstorming`)의 `METHOD.md` 이름은 iteration-11의 `retention-ideas` 실행 기록에 나오지만, 그 파일에는 `pm`의 사례나 채점 기대가 없다.
+- 노출된 6개 사례의 짝 재실행(`ccd66a2`, iteration-7, 래퍼, $10.84): `skill` 27/30(루브릭 4.33) 대 `previous` 24/30(3.83), 판정 순위 `skill` 4승 2패. iteration-2의 같은 6개 사례는 30/30 대 20/30이었으므로 노출이 없는 판에서는 차이가 줄었다. `skill`이 진 2건 가운데 `strategy-tradeoffs`(3/5)는 저장본을 기본 런타임 경로에 두고 답에는 요약과 "전체 문서는 <경로>에 저장했습니다"만 실어 G1에 실패했다. 노출 판의 iteration-2에서 같은 사례가 `METHOD.md` 앞부분을 읽고 통과했으므로, iteration-2의 G1 17/17에는 이 노출이 섞여 있을 수 있다.
+- 답 조항 보강(`5917964`): `SKILL.md`의 답 조항에 요약 뒤에 경로만 적는 답이 조항 위반임을 적고, 답을 보내기 직전에 본문 전체가 들어 있는지 확인하게 했다.
+- 노출 없는 G1 재측정(`5917964`, `skill`만, 래퍼, $16.25): 17개 G1 사례 전체 17/17(iteration-8), `strategy-tradeoffs` 반복 2회 2/2(iteration-9·10). 사례당 한 번씩 실행했으므로 위반률이 0이라고 단정하지는 않는다.
+- 같은 회차 지적으로 `delivery`의 담당자별 분담 대조를 포인트 용량을 계산할 수 있을 때로 한정하고(계산할 수 없으면 필요한 입력과 확인 조건을 적음), 재점검 뒤 커밋이 0건이면 스프린트 목표를 `"보류(커밋 0건)"`로 두게 했다. 4회차 지적으로 버퍼 몫의 담당자 배정도 담당자별 용량을 계산한 경우로 한정하고, 커밋 0건 분기를 완료 기준과 형식의 확인 신호 칸에 넣었다(`1c99fb0`).
+- 노출 없는 28개 사례 짝 게이트(`previous` `8c54832` 대 `skill` `1c99fb0`, iteration-11, 래퍼, 순차, $34.47): 56개 실행이 모두 성공했고(재시도 0) 판정이 빠짐없이 있다.
+  - G1: `skill` **17/17**, `previous` 3/17.
+  - G3: 기존 23개 사례 기대 합 `skill` **98/106** 대 `previous` 96/106으로 게이트(`skill` ≥ `previous`)를 통과했다. 사례별로는 우세 3, 열세 3, 같음 17(부호 검정 p = 1)이고, 판정 순위는 15승 8패, rubric 평균은 4.30 대 4.09다. 노출 판 iteration-2(104 대 93)보다 차이가 작으므로, 기존 사례에서 이 변경의 효과는 G1의 답·저장본 일치 외에는 확인되지 않았다고 본다.
+  - G4: 신규 5개 사례 `skill` **23/23**(`previous` 6/23).
+  - 28개 사례 전체: 기대 통과 121/129 대 102/129, 판정 순위 19승 9패, rubric 평균 4.32 대 3.82.
+  - `previous` 통과 → `skill` 실패 기대 5건: `backlog` 기대 3·4(알림 끄기 처리 누락, PRD에 없는 제안을 확정 기준으로 씀), `market-sizing` 기대 3(출처 없는 가격 표본을 가정으로 표시하지 않음), `metric-sql` 기대 1(시간 범위 조건, iteration-2와 같은 실패), `value-proposition` 기대 4(근거 없는 "고정 가입비 없음" 단정). `backlog`와 `metric-sql`은 스킬 밖 사례로 두 갈래 모두 플레이북을 열지 않았다. 나머지 둘은 가정 표시 누락이며, 같은 사례가 iteration-7(`market-sizing` 5/5)이나 iteration-2(`value-proposition`)에서는 통과했으므로 단일 실행의 편차로 본다(추론).
+- 선택 시험(`route.ts`): `SKILL.md`의 `description`과 `scripts/skill-eval/routing/pm.json`이 `4620189`·`ffd82d3`과 동일하므로 이전 결과(61/61, 100%)를 재사용한다. `git diff 4620189..HEAD`로 `description`과 `pm.json`이 바뀌지 않았음을 확인했다.

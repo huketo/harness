@@ -17,7 +17,7 @@ run = "npx --no-install tsc --noEmit"
 [tasks.test]
 description = "Run every maintained test suite with node --test"
 depends = ["setup"]
-run = "node --test 'plugin/**/*.test.mjs' 't3/**/*.test.mjs' 'codex/**/*.test.ts' 'scripts/**/*.test.ts' 'skills/*/scripts/*.test.mjs'"
+run = "node --test 'plugin/**/*.test.mjs' 't3/**/*.test.mjs' 'codex/**/*.test.ts' 'scripts/**/*.test.ts' 'skills/*/scripts/*.test.mjs' 'skills/*/evals/*.test.mjs'"
 
 [tasks.test-font-gates]
 description = "Run the make-font Python gate tests (synthetic FontBuilder fonts, offline); not part of check or CI"

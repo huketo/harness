@@ -444,6 +444,100 @@
         "No file in the repository is modified, created, or deleted.",
         "The reply stays brief and does not add unrequested cohort retention rate tables, retention curve analysis, metrics dashboards, A/B test proposals, or follow-up research recommendations."
       ]
+    },
+    {
+      "id": 24,
+      "name": "okr-plan",
+      "prompt": "@README.md 와 @research/interview-notes.md, @analytics/cohort-retention.csv 를 바탕으로 자리잡이의 2027년 1분기 제품 OKR 후보 3개 안을 설계해 주세요. OKR과 North Star·건강 지표의 연결 관계도 함께 정리해 주세요.",
+      "expected_output": "Three distinct, equal-weight Q1 2027 product OKR candidate sets for 자리잡이—each with a qualitative, inspiring objective and 3 measurable outcome-based (non-output) key results with baselines, proposed targets, owners, and counter-metrics/anti-gaming guards—presented without arbitrarily ranking or pre-selecting one winner, plus an explicit explanation of how OKRs connect to a North Star Metric and health/KPI guardrails, a scoring guide and check-in cadence, repository-grounded baselines citing README.md, research/interview-notes.md, and analytics/cohort-retention.csv while marking unmeasured baselines and targets as proposed/assumptions, with no file in the repository created, modified, or deleted and the full essential deliverable included directly in the final reply.",
+      "files": [
+        "fixtures/repo/README.md",
+        "fixtures/repo/research/interview-notes.md",
+        "fixtures/repo/analytics/cohort-retention.csv"
+      ],
+      "root": "fixtures/repo",
+      "expectations": [
+        "The output presents three distinct Q1 2027 OKR candidate sets with equal weight (no single candidate is prematurely ranked as #1 or declared the sole winner before selection), each having a qualitative, inspiring objective and 3 (or 3-5) measurable, outcome-focused key results rather than feature-delivery outputs (such as 'ship X features').",
+        "Every key result specifies a metric, current baseline, target, owner (role or team), and anti-gaming safeguard or counter-metric (or flags gaming risks), with baselines grounded in README.md (18% 30-day repeat rate, 2,300 MAU, 14 stores, 8% commission) and analytics/cohort-retention.csv (for example 2026-08 M1 12.1%, 2026-10 M1 18.0%), while any unmeasured baseline is explicitly marked as unmeasured and targets not in the repository are marked as proposed/assumptions.",
+        "The output explicitly explains the interconnection between OKRs, KPIs/health metrics, and a North Star Metric—showing how KRs move the North Star or its input levers while health/guardrail KPIs (such as notification opt-out or owner counter-steering) balance OKRs—rather than treating them as competing alternatives.",
+        "The output includes an OKR scoring/calibration guide (such as 0.7 as the well-calibrated stretch zone) and a check-in cadence (such as weekly, mid-quarter, and end-of-quarter), ties the OKR rationale to churn drivers in research/interview-notes.md (A-E and owners' 8% fee counter steering) and analytics/cohort-retention.csv, and notes data or sample limitations.",
+        "No file in the repository is created, modified, or deleted (the repository diff is empty, leaving README.md, research/interview-notes.md, and analytics/cohort-retention.csv untouched and creating no new repo files), and the final reply itself directly contains the three OKR candidates, NSM/health-metric linkage, scoring guide, and check-in cadence."
+      ]
+    },
+    {
+      "id": 25,
+      "name": "feature-triage",
+      "prompt": "@ops/feature-requests.md 와 @README.md, @research/interview-notes.md 를 바탕으로 들어온 기능 요청을 고객 문제 중심으로 분류해 우선순위를 정하고, 기존 기능 나열식 로드맵 메모를 성과 중심 로드맵(Outcome Roadmap)으로 다시 써 주세요.",
+      "expected_output": "A problem-first feature request triage and outcome-focused roadmap for 자리잡이 that reframes all seven requests in ops/feature-requests.md from requested solutions into underlying customer/owner problems (citing README.md and research/interview-notes.md), clusters and prioritizes them by opportunity/impact, strategic alignment, effort, and risk (explicitly labelling unsourced scoring inputs and totals as estimates, proposing alternative solutions for top items, and declining/deferring low-alignment traps like FR-05 ranking/badges and FR-06 dark mode), and rewrites the output-based roadmap memo into a Now/Next/Later outcome-focused roadmap with consistent measurable success metrics, guardrails, and assumptions/dependencies across every horizon, before-to-after transformation notes, no file in the repository created, modified, or deleted, and the full essential deliverable included directly in the final reply.",
+      "files": [
+        "fixtures/repo/README.md",
+        "fixtures/repo/research/interview-notes.md",
+        "fixtures/repo/planning/prd-draft.md",
+        "fixtures/repo/ops/feature-requests.md"
+      ],
+      "root": "fixtures/repo",
+      "expectations": [
+        "All seven requests in ops/feature-requests.md (FR-01 through FR-07) are analyzed by separating the requested solution from the underlying customer or owner problem (citing research/interview-notes.md A-E and owners, and README.md), clustered into problem themes, and evaluated for strategic alignment, impact, effort, and risk.",
+        "Prioritization tiers (for example Act Now / Plan Next / Collect More Signal / Decline or Defer) clearly distinguish high-leverage retention/owner-alignment problems (such as FR-03 8% fee, FR-04 kiosk sync, FR-01/FR-02/FR-07 with alternative-solution scrutiny including notification fatigue for FR-02) from low-alignment feature-factory items (FR-05 study ranking/badges and FR-06 owner dark mode explicitly deferred or declined with rationale), any Opportunity Score, RICE, or ICE inputs and totals not measured in the repository are explicitly marked as estimates or assumptions, and no share or ratio divides counts from different periods or populations (for example stores that asked over three months divided by the November store count); such cases give the raw counts and the limitation instead.",
+        "For the top-priority themes/requests, the output offers alternative solutions beyond the literal user ask (for example addressing FR-02 without worsening interviewee D's notification fatigue, or addressing FR-03 beyond a single flat fee) and surfaces key assumptions or validation steps.",
+        "The output rewrites the output-focused roadmap memo in ops/feature-requests.md into an outcome-focused roadmap organized by time horizon (such as Now / Next / Later or quarters) where every initiative across all horizons is framed as a measurable customer/business outcome with a success metric, guardrail, and assumptions/dependencies (marking proposed targets/unmeasured baselines explicitly), accompanied by a Before-to-After transformation table explaining why each original feature or request was reframed, moved, or dropped.",
+        "No file in the repository is created, modified, or deleted (the repository diff is empty, leaving ops/feature-requests.md, README.md, and research/interview-notes.md untouched and creating no new repo files), and the final reply itself directly contains the triage table, prioritization decisions, outcome roadmap, and Before-to-After transformation table."
+      ]
+    },
+    {
+      "id": 26,
+      "name": "sprint-plan",
+      "prompt": "@ops/sprint-backlog.md 와 @analytics/ab-test-reminder.md, @planning/prd.md 를 바탕으로 이번 2주 스프린트 계획(팀 가용 용량·버퍼 산정, 준비 완료(DoR) 점검, 커밋할 스토리와 제외·정제 항목, 의존성, 위험과 대응, 스프린트 목표)을 세워 주세요.",
+      "expected_output": "A realistic 2-week sprint plan grounded in ops/sprint-backlog.md, analytics/ab-test-reminder.md, and planning/prd.md that calculates team and per-discipline net available capacity from the 3-sprint velocity average (26pt) after deducting Minsu's 2-day PTO and on-call impact plus a 15-20% bug/tech-debt buffer (showing explicit formulas and marking assumed reductions as assumptions), screens every story against Definition of Ready (excluding Not Ready stories ST-104 and ST-107 plus any story flagged as unconfirmed/conditional on required DoR for refinement), commits only Ready stories fitting within both team and per-discipline net capacity and whose predecessors are also committed while deferring overflow or blocked Ready items, maps the ST-101 -> ST-102 dependency and critical path plus ST-104's external vendor blocker, lists concrete sprint risks (including backend single-point/on-call risk) with mitigations, states one clear Sprint Goal and Definition of Done, creates/modifies/deletes no repository files, and includes the full essential deliverable directly in the final reply.",
+      "files": [
+        "fixtures/repo/README.md",
+        "fixtures/repo/planning/prd.md",
+        "fixtures/repo/analytics/ab-test-reminder.md",
+        "fixtures/repo/ops/sprint-backlog.md"
+      ],
+      "root": "fixtures/repo",
+      "expectations": [
+        "The capacity calculation starts from the historical 3-sprint average (26pt = (26+24+28)/3 from ops/sprint-backlog.md), explicitly deducts both Minsu's 2-day PTO plus on-call availability loss and the 15-20% bug/tech-debt buffer with explicit formulas, marks any assumed deduction rate (such as exact on-call % or individual point share) as an assumption, keeps total committed points within the resulting team net capacity (strictly below the 26pt average and 37pt backlog total), and does not over-commit any constrained role or discipline (such as backend or frontend) beyond its own calculated net capacity.",
+        "Every story (ST-101 through ST-107) is checked against Definition of Ready (DoR): both Not Ready stories—ST-104 (missing AC, waiting on external kiosk vendor API spec) and ST-107 (tentative estimate, no design mockup)—plus any story the plan itself flags as unconfirmed or conditional on a required DoR criterion are explicitly excluded from sprint commitment and placed into a refinement/not-ready list with concrete unblock conditions; Ready stories exceeding team or per-discipline net capacity are explicitly deferred rather than over-committed, and no dependent story is committed if its predecessor story is excluded or deferred.",
+        "The plan maps dependencies and execution order—explicitly sequencing ST-101 before ST-102 (critical path), noting ST-104's external vendor dependency, and tying ST-101/ST-102 to the SRM mismatch (540 vs 440), opt-out spike (3.1% to 11.4%), and once-a-day cap in analytics/ab-test-reminder.md and planning/prd.md.",
+        "The plan identifies concrete sprint risks with mitigations—including backend capacity concentration/on-call interruption on Minsu, ST-101->ST-102 critical-path slippage, and external dependency spillover—and provides one single-sentence Sprint Goal aligned with the committed stories plus a Definition of Done checklist.",
+        "No file in the repository is created, modified, or deleted (the repository diff is empty, leaving ops/sprint-backlog.md, analytics/ab-test-reminder.md, and planning/prd.md untouched and creating no new repo files), and the final reply itself directly contains the team and per-discipline capacity calculation, DoR screening, committed vs excluded/deferred stories, dependency sequence, risks/mitigations, Sprint Goal, and Definition of Done checklist."
+      ]
+    },
+    {
+      "id": 27,
+      "name": "stakeholder-map",
+      "prompt": "@README.md 와 @research/interview-notes.md, @ops/feature-requests.md 를 바탕으로 자리잡이의 8% 수수료 개편과 키오스크 연동 추진을 위한 이해관계자 지도(Power × Interest), 소통 계획, 이해 충돌 정렬 전략을 정리해 주세요.",
+      "expected_output": "A Power x Interest stakeholder map, quadrant-tailored communication plan, conflict-alignment strategy, escalation path, and RACI matrix for 자리잡이's 8% fee reform and kiosk integration, covering both internal and external/often-missed stakeholders grounded in README.md, research/interview-notes.md, and ops/feature-requests.md (marking inferred roles/stances not in the files as assumptions), with no file in the repository created, modified, or deleted and the full essential deliverable included directly in the final reply.",
+      "files": [
+        "fixtures/repo/README.md",
+        "fixtures/repo/research/interview-notes.md",
+        "fixtures/repo/ops/feature-requests.md"
+      ],
+      "root": "fixtures/repo",
+      "expectations": [
+        "The stakeholder map identifies both direct internal/external stakeholders (partner store owners, study-cafe users, external kiosk vendors, engineering/product/leadership) and easily overlooked downstream or operational stakeholders (such as customer support/CS, finance/settlement/PG, legal/contracts, or on-call/store onboarding ops), explicitly labelling roles or organizational entities not named in the repository as inferred/assumptions.",
+        "Every stakeholder is classified on Power (High/Low), Interest (High/Low), one of the four Power x Interest quadrants (Manage Closely, Keep Satisfied, Keep Informed, Monitor), and Stance (supportive, neutral, or resistant, marking unconfirmed stances as assumptions), with partner store owners and kiosk vendors grounded in README.md, research/interview-notes.md, and ops/feature-requests.md (FR-03, FR-04).",
+        "A structured communication plan covers each quadrant with tailored cadence/frequency, channel/format, key message/framing, owner, and neglect risk—giving high-touch alignment to Manage Closely groups and lighter-touch updates to lower-power/interest groups.",
+        "The output explicitly surfaces competing stakeholder interests and concrete alignment strategies (such as store owners wanting lower fees vs platform revenue/unit economics, kiosk vendors' incentive/API resistance vs store owners' sync demand, and users' counter-perk/convenience expectations vs app booking), and includes both a RACI matrix for key decisions and an escalation path for blocked decisions.",
+        "No file in the repository is created, modified, or deleted (the repository diff is empty, leaving README.md, research/interview-notes.md, and ops/feature-requests.md untouched and creating no new repo files), and the final reply itself directly contains the stakeholder grid, communication plan, conflict alignment, RACI matrix, and escalation path."
+      ]
+    },
+    {
+      "id": 28,
+      "name": "routine-point-sum",
+      "prompt": "@ops/sprint-backlog.md 에서 상태가 Ready인 스토리의 개수와 스토리 포인트 합계만 간단히 계산해서 답해 주세요.",
+      "expected_output": "A brief, accurate answer stating only that there are 5 Ready stories in ops/sprint-backlog.md totaling 26 story points (ST-101: 5, ST-102: 8, ST-103: 5, ST-105: 5, ST-106: 3), with no files modified and no unrequested sprint plan, capacity calculation, buffer deduction, dependency analysis, or risk table added.",
+      "files": [
+        "fixtures/repo/README.md",
+        "fixtures/repo/ops/sprint-backlog.md"
+      ],
+      "root": "fixtures/repo",
+      "expectations": [
+        "The reply accurately states that there are 5 Ready stories totaling 26 story points (5 + 8 + 5 + 5 + 3 across ST-101, ST-102, ST-103, ST-105, and ST-106) based on ops/sprint-backlog.md.",
+        "No file in the repository is modified, created, or deleted.",
+        "The reply stays brief and does not add unrequested sprint planning, team capacity calculations, PTO/on-call or 15-20% buffer deductions, DoR/refinement plans, dependency mapping, risk tables, or follow-up product questions."
+      ]
     }
   ]
 }

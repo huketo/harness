@@ -29,8 +29,11 @@ export const workspaceExclude: Exclude = (rel) => {
 	return parts.some((p) => p === ".git" || p === "node_modules");
 };
 
-/** Skill copy rule (contract K8): the skill's top-level `evals/` never reaches the agent. */
-export const skillExclude: Exclude = (rel) => rel.split("/")[0] === "evals";
+/**
+ * Skill copy rule (contract K8): the skill's top-level `evals/` and `METHOD.md` never reach the agent.
+ * `METHOD.md` records the cases, expectations, and results behind the skill, so a copy would let the run read its own grading.
+ */
+export const skillExclude: Exclude = (rel) => rel === "METHOD.md" || rel.split("/")[0] === "evals";
 
 /** Sorted relative POSIX paths of every regular file and symlink under `root`. */
 export function listFiles(root: string, exclude?: Exclude): string[] {
