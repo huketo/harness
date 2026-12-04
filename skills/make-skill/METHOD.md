@@ -39,3 +39,20 @@ No text was copied; these are ideas, restated.
 - The runner resolves local skills in this repository only; elsewhere the comparison is done by hand.
 - One run per arm is a small sample; a narrow gap needs `--runs`.
 - The run workspace path contains `skill-eval`, which an evaluated agent could notice.
+
+## Comparison after the link convention change (2026-12-04)
+
+Commit `d994f4e` replaced the two links into `scripts/skill-eval/` with code paths; it is compared with the commit before (`4d502a1`). Settings: `claude-opus-5-5`, effort high, isolated runs, two runs per arm per case, judged twice per packet by `gpt-6.2-sol` with the labels reversed. Results are under `var/skill-eval/make-skill-cases/iteration-1/`.
+
+| Case | Expectations (before → after) | Rubric (before → after) | Verdict |
+| --- | --- | --- | --- |
+| `known-method` | 9/16 → 10/16 | +0.50 for after | inconclusive (range 2.00) |
+| `tool-first` | 0/16 → 1/16 | +0.25 for after | inconclusive (range 1.00) |
+| `no-evidence` | 12/12 → 12/12 | -0.50 for after | inconclusive (range 1.00) |
+| `check-not-skill` | 12/12 → 10/12 | -0.75 for after | inconclusive (range 2.50) |
+| `routine-typo` | 12/12 → 12/12 | 0.00 | inconclusive |
+| All | 45/68 → 45/68 | 3.65 → 3.55 | inconclusive (difference -0.10, range 0.70) |
+
+- Mean time per run rose from 103 to 285 seconds and total cost from $6.21 to $9.49. Two runs account for it: `known-method` after run 1 (1499 s, 17 `Agent` calls and 3 `ScheduleWakeup` waits) and `tool-first` after run 2 (797 s, 6 `Agent` calls). Runs before the change also used `Agent` (6 calls in `known-method` run 1), because the skill tells an agent outside this repository to compare by sending each case to new sessions. The spread comes from how many sessions a run starts, not from the two changed lines (inferred, not tested).
+- The runs used the runner before the contamination fixes: several `other-run` signals are relative reads after `cd` inside the run's own workspace, which the old tokenizer resolved against the workspace root.
+- The approval for this comparison allowed five cases and two runs per arm in total; this used all of it, so nothing was rerun.
