@@ -51,7 +51,7 @@ command -v yt-dlp >/dev/null && YT=(yt-dlp --js-runtimes node)
 
 2. **현재 실행 환경에 맞는 경로로 Gemini 4 Neon에게 MP4를 보인다.** (`read_file`은 원격 유튜브 URL을 열지 못하므로 반드시 로컬 MP4 절대 경로를 준다.)
    - **현재 에이전트가 이미 Gemini 4 Neon(영상 `read_file` 가능)일 때:** `$WORK/clip.mp4`를 `read_file`로 직접 읽는다.
-   - **T3 Code 스레드에서 다른 모델이 실행 중이고 `orchestrator_capabilities`에 `antigravity` / `gemini-4-neon-high`가 있으며 부모가 Full access일 때:** `delegate_task`로 `target: {providerInstanceId: "antigravity", model: "gemini-4-neon-high"}`, `runtimeMode: "full-access"`에 절대 경로와 질문을 넘긴다.
+   - **T3 Code 스레드에서 다른 모델이 실행 중이고 `orchestrator_capabilities`에 `antigravity` / `gemini-4-neon`이 있으며 부모가 Full access일 때:** 카탈로그에서 확인한 `target`(예: `{providerInstanceId: "antigravity", model: "gemini-4-neon", options: {thought_level: "high"}}`)과 `runtimeMode: "full-access"`로 `delegate_task`에 절대 경로와 질문을 넘긴다.
    - **T3 밖이거나 `delegate_task`로 Antigravity를 띄울 수 없을 때:** Antigravity CLI를 `--mode plan`으로 실행한다. `-p=` 뒤에 프롬프트를 붙인다.
 
 ```bash

@@ -59,7 +59,7 @@ Agents run as T3 Code threads. Some entry points:
 | GitLab MRs and GitHub PRs | [`file-mr`](skills/file-mr/), [`babysit-mr`](skills/babysit-mr/), [`takeover`](skills/takeover/), [`full-send`](skills/full-send/), [`full-stop`](skills/full-stop/) |
 | Turn mistakes into checks | [`correct`](skills/correct/), [`codebase-design`](skills/codebase-design/), [`verify-init`](skills/verify-init/), [`formal-verify`](skills/formal-verify/) |
 | Decide what to build | [`brainstorming`](skills/brainstorming/), [`akinator`](skills/akinator/), [`pm`](skills/pm/), [`prototype`](skills/prototype/) |
-| Interfaces, documents, and media | [`awesome-interface`](skills/awesome-interface/), [`writing-for-humans`](skills/writing-for-humans/), [`diagram-design`](skills/diagram-design/), [`make-readme`](skills/make-readme/), [`make-video`](skills/make-video/) |
+| Interfaces, documents, and media | [`awesome-interface`](skills/awesome-interface/), [`writing-for-humans`](skills/writing-for-humans/), [`diagram-design`](skills/diagram-design/), [`make-readme`](skills/make-readme/), [`make-video`](skills/make-video/), [`yt-research`](skills/yt-research/) |
 
 Every skill is a directory under [`skills/`](skills/); [`harness-flow`](skills/harness-flow/) reads a repository and names the next skill to use. [Usage](docs/guides/usage.md) (Korean) explains each workflow, and [docs](docs/index.md) lists the rest.
 

@@ -63,4 +63,20 @@
 ## Unresolved
 
 - **10분 초과 단일 MP4의 `read_file` 상한:** 600초(10분)와 25MB까지는 성공을 측정했으나, 30분 이상 단일 MP4의 정확한 거부 임계값은 측정하지 않았다. 스킬은 안전하게 10분 이하 구간으로 나누게 했다.
-- **T3 `delegate_task` 경로의 비교 실행:** `skill-eval` 실행기는 T3 MCP 없이 격리된 `claude -p`로 돌므로, T3 내부 `delegate_task` 분기는 비교 실행으로 검증되지 않고 `council`/`t3-orchestrate` 규약을 따랐다(미실행). `agy --model gemini-4-neon-high --mode plan` 경로는 비교 실행으로 검증한다.
+- **T3 `delegate_task` 경로의 비교 실행:** `skill-eval` 실행기는 T3 MCP 없이 격리된 `claude -p`로 돌므로, T3 내부 `delegate_task` 분기는 비교 실행으로 검증되지 않았다(미실행). 다만 이 세션의 `orchestrator_capabilities`에서 `antigravity`의 실제 모델 ID가 `gemini-4-neon`(`options: {thought_level: "high"}`, `agy` CLI의 `gemini-4-neon-high`와 다름)임을 직접 확인해 반영했다. `agy --model gemini-4-neon-high --mode plan` 경로는 아래 비교 실행으로 검증했다.
+
+## 비교 결과 (2026-12-11, `claude-opus-5-5`, effort high, `--isolated`, 갈래마다 run 2회, 판정 `gpt-6.2-sol` 블라인드 2회)
+
+iteration 1, 스킬 커밋 `857ceab`. `evals/evals.json` 프롬프트·기대를 수정하지 않고 기준선(`none`)과 `skill`을 같은 iteration에서 돌려 packet마다 라벨을 뒤집어 2회 블라인드 채점했다. 기대 통과는 run 2회 × 판정 2회의 합이다.
+
+| 사례 | 기대 통과 (없음 → 스킬) | rubric (없음 → 스킬) | 턴 수 (없음 → 스킬) | 시간(초, 없음 → 스킬) | 비용(USD, 없음 → 스킬) | 판정 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `hooks-diagram-verify` | 20/24 → 24/24 | 4.00 → 5.00 | 24–29 → 8–9 | 124.9–125.3 → 259.8–325.3 | $0.77–$0.93 → $0.49–$0.52 | `skill` 우세 (2승 0패) |
+| `long-video-mcp-section` | 24/28 → 28/28 | 4.00 → 5.00 | 49–56 → 10–13 | 264.8–281.9 → 311.9–449.8 | $1.21–$1.54 → $0.43–$0.66 | `skill` 우세 (2승 0패) |
+| `quick-metadata` (일상) | 12/12 → 12/12 | 4.50 → 4.50 | 3 → 2 | 7.6–15.6 → 7.8–7.9 | $0.05–$0.06 → $0.04 | 결론 보류 (1승 1패) |
+
+- 전체 합계: 기대 통과율 88%(56/64) → 100%(64/64), rubric 평균 4.17 → 4.83(+0.67, 반복 간 범위 0.33, `skill` 우세), 총비용 $4.56 → $2.18(-52%).
+- 벽시계 시간이 `skill` 갈래에서 늘어난 이유(`hooks-diagram-verify`, `long-video-mcp-section`)는 `agy --model gemini-4-neon-high`의 MP4 전체 판독 시간 때문이다. 대신 에이전트 턴 수는 3–5배, Claude API 비용은 절반 이하로 줄었고, 기준선이 남긴 고정 `/tmp` 디렉터리 10개와 요청하지 않은 `screenshots/` PNG 10장이 사라졌다.
+- `benchmark.md`의 오염 신호 3건 확인: `hooks-diagram-verify/none/run-1`은 실제로 `/tmp/skill-eval/{venv,dl,frames}`를 만들었다. `hooks-diagram-verify/skill/run-2`는 스킬이 의도한 `agy --model gemini-4-neon-high` 호출이 감지된 것이다. `long-video-mcp-section/skill/run-2`는 임시 경로 기록용 `/tmp/skill-eval/.yt_work_path`를 썼다가 종료 시 지웠고, 다른 실행의 작업공간은 읽지 않았다.
+- 설명 선택 시험(`scripts/skill-eval/routing/yt-research.json`, `claude-opus-5-5`, 커밋 `857ceab`): 11개 요청 모두 기대한 스킬로 갔다(`yt-research` 5/5, `research` 2/2, `make-video` 2/2, `writing-for-humans` 1/1, `none` 1/1).
+
