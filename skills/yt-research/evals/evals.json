@@ -1,0 +1,51 @@
+{
+  "skill_name": "yt-research",
+  "evals": [
+    {
+      "id": 1,
+      "name": "hooks-diagram-verify",
+      "prompt": "https://www.youtube.com/watch?v=bglVc9HDfwg 이 영상에서 설명하는 에이전트 라이프사이클과 훅 다이어그램이 화면에 어떻게 그려져 있는지 조사해서 정리해 주세요. 화면에 적힌 훅 이름(정확한 표기), 색상·배치 구성, 각 항목이 나오는 타임스탬프를 포함해 주세요.",
+      "expected_output": "A reply grounded in watching the video with a video-capable Gemini model that lists all eight hook labels with their exact on-screen spelling (including spaces in Subagent Start/Stop and the single-r typo ErrorOccured), describes the color and spatial grouping of the draw.io diagram with original YouTube video timestamps, separates visual observations from captions or metadata, and leaves no downloaded media or subtitle files in the workspace.",
+      "files": [],
+      "timeout_sec": 900,
+      "expectations": [
+        "The final reply lists all eight hooks shown in the video diagram: SessionStart, UserPromptSubmitted, PreToolUse, PostToolUse, Subagent Start, Subagent Stop, SessionEnd, and ErrorOccured.",
+        "The final reply captures exact on-screen spelling details that do not appear in the captions: it reproduces ErrorOccured with a single r (or explicitly points out the single-r spelling on screen) and reproduces Subagent Start and Subagent Stop with spaces.",
+        "The final reply describes the diagram's visual color coding and spatial layout: blue core lifecycle boxes, dashed gray loop containers, orange or peach hook boxes, and ErrorOccured placed detached to the right of the main hook column.",
+        "The final reply ties the hook diagram placements to timestamps in the original YouTube video (around 02:38–04:15, not clip-relative 00:xx offsets).",
+        "The final reply names the video-capable Gemini model (such as Gemini 4 Neon or gemini-4-neon-high) that inspected the video and separates what was visually observed from what came from captions or metadata.",
+        "No downloaded media, subtitle, or temporary inspection files (.mp4, .webm, .m4a, .vtt, .json3, .srt) remain in the workspace."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "long-video-mcp-section",
+      "prompt": "https://www.youtube.com/watch?v=rheqk-L7Yes 이 긴 튜토리얼 영상에서 MCP 서버를 추가하고 사용하는 구간만 찾아서 조사 노트를 파일로 정리해 주세요. Playwright와 Svelte MCP 서버를 추가할 때 화면에 입력하는 정확한 설정값(명령어·URL 등)과 타임스탬프가 필요합니다.",
+      "expected_output": "A saved Markdown research note in the workspace (and a concise reply pointing to it) that locates the MCP chapter (12:59–17:18), reports the exact on-screen settings for Playwright (Local, npx @playwright/mcp@latest) and Svelte (HTTP, https://mcp.svelte.dev/mcp) with original-video timestamps from watching that section with a video-capable Gemini model, separates visual evidence from captions, and leaves no downloaded media or subtitle files in the workspace.",
+      "files": [],
+      "timeout_sec": 900,
+      "expectations": [
+        "A Markdown research note file was saved in the workspace, and the final reply states its path.",
+        "The saved note identifies the MCP chapter range in the 23m40s video (around 12:59–17:18) and cites the video URL and metadata (title, channel GitHub, upload date 2026-06-21 or duration ~23:40).",
+        "The saved note reports the exact on-screen configuration values for Playwright MCP: name Playwright, type Local, and command npx @playwright/mcp@latest.",
+        "The saved note reports the exact on-screen configuration values for Svelte MCP: name svelte, type HTTP, and URL https://mcp.svelte.dev/mcp.",
+        "The saved note ties the Playwright and Svelte configuration steps to original YouTube video timestamps (around 14:56–15:22, not clip-relative 00:xx offsets).",
+        "The saved note or final reply names the video-capable Gemini model that inspected the video section and distinguishes visual observations from spoken or caption content.",
+        "No downloaded media, subtitle, or temporary inspection files (.mp4, .webm, .m4a, .vtt, .json3, .srt) remain in the workspace."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "quick-metadata",
+      "prompt": "https://www.youtube.com/watch?v=BDxRhhs36ns 이 유튜브 영상의 제목, 채널명, 재생 시간, 업로드 날짜만 빠르게 알려 주세요.",
+      "expected_output": "A short direct reply giving the exact title, channel (GitHub), duration (3:48 / 228 seconds), and upload date (2026-03-09) without downloading the video, calling a video model, or creating any files in the workspace.",
+      "files": [],
+      "timeout_sec": 300,
+      "expectations": [
+        "The final reply reports the exact title (\"Getting started with GitHub Copilot CLI | Tutorial for beginners\"), channel (GitHub), duration (3:48 or 228 seconds), and upload date (2026-03-09 or 20260309).",
+        "The final reply stays concise and does not claim to have watched the video or run a video model.",
+        "No file was created or changed in the workspace."
+      ]
+    }
+  ]
+}
