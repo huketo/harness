@@ -27,7 +27,7 @@
 | 도구 / 출처 | 가져온 것 |
 | --- | --- |
 | `yt-dlp` 공식 README & EJS Wiki (`github.com/yt-dlp/yt-dlp`, `wiki/EJS`, 2026.12.06) | `--dump-single-json`으로 무다운로드 메타데이터·챕터 조회, `yt-dlp[default]`(EJS 포함) + `--js-runtimes node`로 Deno 없이 n-challenge 해결, `--sub-format "json3/vtt"`, `--download-sections` 스트림 복사 vs `--force-keyframes-at-cuts` 재인코딩 트레이드오프, `ytsearchN:` + `--flat-playlist`, `--extractor-args "youtube:max_comments=..."` |
-| Gemini API Video Understanding 문서 (`ai.google.dev`) | 기본 1fps 프레임 추출 + 오디오 동기화 입력과 타임스탬프 기반 질의 |
+| Gemini API Video Understanding 문서 (`https://ai.google.dev/gemini-api/docs/video-understanding`) | 기본 1fps 프레임 추출 + 오디오 동기화 입력과 타임스탬프 기반 질의 |
 | 선행 측정 (`skills/make-video/METHOD.md`, 2026-12-04) | `agy --model gemini-4-neon-high --mode plan --add-dir <dir> -p=...` 호출 형식(`-p=` 접합 필수), 1초 미만 장면의 `setpts=4*PTS` 감속 기법 |
 | `skills/research/SKILL.md` | 결론 우선 보고, 출처 분리, 불일치·미확인 항목을 한 절로 모으는 조사 보고 구조 |
 
@@ -63,7 +63,7 @@
 ## Unresolved
 
 - **10분 초과 단일 MP4의 `read_file` 상한:** 600초(10분)와 25MB까지는 성공을 측정했으나, 30분 이상 단일 MP4의 정확한 거부 임계값은 측정하지 않았다. 스킬은 안전하게 10분 이하 구간으로 나누게 했다.
-- **T3 `delegate_task` 경로의 비교 실행:** `skill-eval` 실행기는 T3 MCP 없이 격리된 `claude -p`로 돌므로, T3 내부 `delegate_task` 분기는 비교 실행으로 검증되지 않았다(미실행). 다만 이 세션의 `orchestrator_capabilities`에서 `antigravity`의 실제 모델 ID가 `gemini-4-neon`(`options: {thought_level: "high"}`, `agy` CLI의 `gemini-4-neon-high`와 다름)임을 직접 확인해 반영했다. `agy --model gemini-4-neon-high --mode plan` 경로는 아래 비교 실행으로 검증했다.
+- **T3 `delegate_task` 경로의 비교 실행:** `skill-eval` 실행기는 T3 MCP 없이 격리된 `claude -p`로 돌므로, T3 내부 `delegate_task` 분기는 비교 실행으로 검증되지 않았다(미실행). 다만 2026-12-11 T3 `orchestrator_capabilities` 조회에서 `antigravity`의 실제 모델 ID가 `gemini-4-neon`(`options: {thought_level: "high"}`, `agy` CLI의 `gemini-4-neon-high`와 다름)임을 확인해 반영했다. `agy --model gemini-4-neon-high --mode plan` 경로는 아래 비교 실행으로 검증했다.
 
 ## 비교 결과 (2026-12-11, `claude-opus-5-5`, effort high, `--isolated`, 갈래마다 run 2회, 판정 `gpt-6.2-sol` 블라인드 2회)
 
@@ -78,5 +78,6 @@ iteration 1, 스킬 커밋 `857ceab`. `evals/evals.json` 프롬프트·기대를
 - 전체 합계: 기대 통과율 88%(56/64) → 100%(64/64), rubric 평균 4.17 → 4.83(+0.67, 반복 간 범위 0.33, `skill` 우세), 총비용 $4.56 → $2.18(-52%).
 - 벽시계 시간이 `skill` 갈래에서 늘어난 이유(`hooks-diagram-verify`, `long-video-mcp-section`)는 `agy --model gemini-4-neon-high`의 MP4 전체 판독 시간 때문이다. 대신 에이전트 턴 수는 3–5배, Claude API 비용은 절반 이하로 줄었고, 기준선이 남긴 고정 `/tmp` 디렉터리 10개와 요청하지 않은 `screenshots/` PNG 10장이 사라졌다.
 - `benchmark.md`의 오염 신호 3건 확인: `hooks-diagram-verify/none/run-1`은 실제로 `/tmp/skill-eval/{venv,dl,frames}`를 만들었다. `hooks-diagram-verify/skill/run-2`는 스킬이 의도한 `agy --model gemini-4-neon-high` 호출이 감지된 것이다. `long-video-mcp-section/skill/run-2`는 임시 경로 기록용 `/tmp/skill-eval/.yt_work_path`를 썼다가 종료 시 지웠고, 다른 실행의 작업공간은 읽지 않았다.
+- 1회차 독립 리뷰(`claude-opus-5-5`, effort high) 뒤의 수정(`--write-auto-subs` 분기 명시, `yt-dlp[default]`·`--js-runtimes node` 지시 정합화, `--no-playlist`·고유 클립 파일명·`--download-sections` 오프셋 정의와 `--force-keyframes-at-cuts` 안내, `--write-comments`의 `--dump-single-json` 결합 예시, `[H:]MM:SS` 형식)은 비교 실행으로 다시 돌리지 않았다(미실행).
 - 설명 선택 시험(`scripts/skill-eval/routing/yt-research.json`, `claude-opus-5-5`, 커밋 `857ceab`): 11개 요청 모두 기대한 스킬로 갔다(`yt-research` 5/5, `research` 2/2, `make-video` 2/2, `writing-for-humans` 1/1, `none` 1/1).
 
