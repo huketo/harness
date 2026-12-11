@@ -1,0 +1,75 @@
+{
+	"suite": "yt-research-description-routing",
+	"version": 1,
+	"skills": {
+		"yt-research": {
+			"should_fire": [
+				"https://www.youtube.com/watch?v=bglVc9HDfwg 이 영상에서 설명하는 훅 다이어그램이 화면에 어떻게 그려져 있는지 타임스탬프와 함께 정리해 주세요.",
+				"이 1시간짜리 컨퍼런스 유튜브 영상에서 벤치마크 수치가 나오는 슬라이드 구간만 찾아서 표로 정리해 주세요.",
+				"유튜브에서 uv Docker 설정 관련 최신 튜토리얼 영상 몇 개를 찾아서 각 영상이 다루는 핵심 차이를 비교해 주세요.",
+				"Check this YouTube demo video and extract the exact terminal commands shown on screen between 05:00 and 08:00.",
+				"이 유튜브 재생목록에 들어 있는 영상 목록과 각 영상의 핵심 주제를 조사해 주세요."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "PostgreSQL 17과 18에서 logical replication failover 동작이 어떻게 바뀌었는지 릴리스 노트와 공식 문서를 근거로 조사해서 기록해 주세요.",
+					"goes_to": "research"
+				},
+				{
+					"prompt": "우리 API의 분당 요청 한도가 코드와 문서에서 어떻게 다른지 1차 자료로 조사해 주세요.",
+					"goes_to": "research"
+				},
+				{
+					"prompt": "notekeep을 처음 써 보는 흐름을 보여 주는 짧은 데모 GIF 영상을 만들어 주세요.",
+					"goes_to": "make-video"
+				},
+				{
+					"prompt": "랜딩 페이지 히어로 섹션에 넣을 10초짜리 배경 영상을 MP4와 WebM으로 만들어 주세요.",
+					"goes_to": "make-video"
+				},
+				{
+					"prompt": "지난주 결제 장애의 postmortem 보고서를 작성해 주세요.",
+					"goes_to": "writing-for-humans"
+				},
+				{
+					"prompt": "package.json에 적힌 패키지 이름이 뭔지 알려 주세요.",
+					"goes_to": "none"
+				}
+			]
+		},
+		"research": {
+			"should_fire": [
+				"PostgreSQL 17과 18에서 logical replication failover 동작이 어떻게 바뀌었는지 릴리스 노트와 공식 문서를 근거로 조사해서 기록해 주세요.",
+				"우리 API의 분당 요청 한도가 코드와 문서에서 어떻게 다른지 1차 자료로 조사해 주세요."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "https://www.youtube.com/watch?v=bglVc9HDfwg 이 영상에서 설명하는 훅 다이어그램이 화면에 어떻게 그려져 있는지 타임스탬프와 함께 정리해 주세요.",
+					"goes_to": "yt-research"
+				}
+			]
+		},
+		"make-video": {
+			"should_fire": [
+				"notekeep을 처음 써 보는 흐름을 보여 주는 짧은 데모 GIF 영상을 만들어 주세요."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "Check this YouTube demo video and extract the exact terminal commands shown on screen between 05:00 and 08:00.",
+					"goes_to": "yt-research"
+				}
+			]
+		},
+		"writing-for-humans": {
+			"should_fire": [
+				"지난주 결제 장애의 postmortem 보고서를 작성해 주세요."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "이 1시간짜리 컨퍼런스 유튜브 영상에서 벤치마크 수치가 나오는 슬라이드 구간만 찾아서 표로 정리해 주세요.",
+					"goes_to": "yt-research"
+				}
+			]
+		}
+	}
+}

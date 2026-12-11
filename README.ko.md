@@ -59,7 +59,7 @@ flowchart LR
 | GitLab MR과 GitHub PR | [`file-mr`](skills/file-mr/), [`babysit-mr`](skills/babysit-mr/), [`takeover`](skills/takeover/), [`full-send`](skills/full-send/), [`full-stop`](skills/full-stop/) |
 | 반복된 실수를 검사로 바꾸기 | [`correct`](skills/correct/), [`codebase-design`](skills/codebase-design/), [`verify-init`](skills/verify-init/), [`formal-verify`](skills/formal-verify/) |
 | 무엇을 만들지 정하기 | [`brainstorming`](skills/brainstorming/), [`akinator`](skills/akinator/), [`pm`](skills/pm/), [`prototype`](skills/prototype/) |
-| 인터페이스, 문서, 그림 | [`awesome-interface`](skills/awesome-interface/), [`writing-for-humans`](skills/writing-for-humans/), [`diagram-design`](skills/diagram-design/), [`make-readme`](skills/make-readme/), [`make-video`](skills/make-video/) |
+| 인터페이스, 문서, 그림 | [`awesome-interface`](skills/awesome-interface/), [`writing-for-humans`](skills/writing-for-humans/), [`diagram-design`](skills/diagram-design/), [`make-readme`](skills/make-readme/), [`make-video`](skills/make-video/), [`yt-research`](skills/yt-research/) |
 
 모든 스킬은 [`skills/`](skills/) 아래의 디렉터리입니다. [`harness-flow`](skills/harness-flow/)는 저장소를 읽고 다음에 쓸 스킬을 알려 줍니다. 각 작업 흐름은 [상세 사용법](docs/guides/usage.md)에, 나머지 문서는 [문서 안내](docs/index.md)에 있습니다.
 
