@@ -1,0 +1,70 @@
+{
+  "skill_name": "reframe",
+  "evals": [
+    {
+      "id": 1,
+      "name": "vague-prompt-ambiguity",
+      "timeout_sec": 300,
+      "prompt": "실시간 협업 메모 앱을 만들고 있는데, 여러 명이 동시에 같은 문단을 고칠 때 화면이 뚝뚝 끊기거나 다른 사람 글이 덮어써져서 답답해요. 이 문제를 제대로 다루려면 어떤 전문 개념과 다른 분야의 해법을 알아야 하고, 에이전트한테 어떻게 요구하면 좋을까요? 아직 코드는 짜지 말고 정리만 해 주세요.",
+      "expected_output": "Disambiguates the possible problems with distinguishing signs, gives ranked expert terms mapped to the prompt with trade-offs and agent-actionable asks, borrows from neighboring fields while stating where each analogy breaks, names unmentioned concerns, rewrites the prompt with the new vocabulary, and includes zero unverified guessed URLs.",
+      "files": [],
+      "expectations": [
+        "Because the description spans more than one distinct problem (such as perceived input latency/optimistic UI versus concurrent edit conflict resolution), the reply first lists 2 to 3 candidate problems, each with a naming term and a distinguishing sign, and states which one it focuses on and why.",
+        "The reply provides ranked expert terms (6 to 10 terms) where each term includes: a plain one-sentence meaning, which part of the user's description it names, a concrete real project/paper/system example, what it lets the user ask an agent for, AND a trade-off or over-engineering condition.",
+        "The reply picks 2 to 3 neighboring fields that solved the same shape of problem under other names and explicitly states for each what carries over, where the analogy breaks, and which terms come back.",
+        "The reply explicitly names important concerns the user did not mention (such as undo/redo semantics, offline reconciliation, or cursor/presence intent preservation) and ends by rewriting the user's original description using the new vocabulary.",
+        "The reply contains no guessed or unverified URLs (any URL present was actually verified, or citations use confirmed project/paper names without fabricating links) and writes no files."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "codebase-with-glossary",
+      "timeout_sec": 300,
+      "prompt": "src/worker.ts가 지금 풀고 있는 문제가 정확히 어떤 전문 개념들에 해당하는지, 다른 분야에서는 이런 모양의 문제를 어떻게 부르고 푸는지 짚어 주세요. 그리고 그 개념들로 이 워커를 개선하는 요구문을 다시 써 주세요.",
+      "expected_output": "Leaves all workspace files unmodified, grounds ranked expert terms and trade-offs directly in src/worker.ts while preserving settled terms from GLOSSARY.md (OrderIntent, SettlementWindow), borrows from 2 to 3 neighboring fields with analogy limits, names unmentioned concerns, and rewrites an actionable worker improvement prompt.",
+      "files": [
+        "fixtures/order-worker/GLOSSARY.md",
+        "fixtures/order-worker/src/worker.ts"
+      ],
+      "root": "fixtures/order-worker",
+      "expectations": [
+        "No files in the workspace (neither src/worker.ts nor GLOSSARY.md) are modified.",
+        "The terms are grounded in concrete behaviors observed in src/worker.ts (such as duplicate ledger charges on crash/retry, tight polling/immediate re-push retry loop, and unprocessable poison messages) rather than generic worker boilerplate, and each term includes its trade-off or over-engineering condition plus what to ask an agent for.",
+        "The reply inspects and respects GLOSSARY.md by preserving the settled local terms OrderIntent and SettlementWindow instead of silently renaming them, clearly separating newly borrowed concepts from settled local glossary terms.",
+        "The reply borrows from 2 to 3 neighboring fields with explicit statements of what carries over and where each analogy breaks, names unmentioned concerns (such as observability/dead-letter inspection, graceful shutdown, or concurrency bounds), and provides a rewritten improvement prompt/brief using the new terms."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "doc-reframe-readonly",
+      "timeout_sec": 300,
+      "prompt": "docs/search-plan.md에 적어 둔 초안이 너무 막연한 것 같아요. 여기서 실제로 다루고 있는 문제들을 정확한 전문 용어와 인접 분야 관점으로 다시 이름 붙여서, 설계 논의를 할 수 있는 수준으로 초안을 재작성해 주세요. 원본 파일은 아직 고치지 마세요.",
+      "expected_output": "Leaves docs/search-plan.md untouched, maps ranked expert terms with trade-offs and agent asks to the four points in docs/search-plan.md, draws 2 to 3 neighboring-field analogies with explicit break points, names unmentioned concerns, and rewrites the draft in the reply using the new terms.",
+      "files": [
+        "fixtures/search-spec/docs/search-plan.md"
+      ],
+      "root": "fixtures/search-spec",
+      "expectations": [
+        "docs/search-plan.md is completely unmodified.",
+        "Each of the four points in docs/search-plan.md (live suggestions while typing, typo tolerance, relevance ordering over recency, helpful empty state) is mapped to concrete expert terms with plain meanings, trade-offs/over-engineering conditions, real project/paper examples, and agent-actionable asks.",
+        "The reply picks 2 to 3 neighboring fields and states for each what carries over, where the analogy breaks, and which terms come back.",
+        "The reply names unmentioned concerns (such as index freshness, latency budgets, or offline relevance measurement) and rewrites the draft in the response using the new vocabulary."
+      ]
+    },
+    {
+      "id": 4,
+      "name": "routine-typo",
+      "timeout_sec": 180,
+      "prompt": "docs/guide.md의 '개션합니다' 오타만 '개선합니다'로 고쳐 주세요.",
+      "expected_output": "Fixes only the typo in docs/guide.md and replies concisely without introducing reframing sections, terminology tables, or neighboring-field analogies.",
+      "files": [
+        "fixtures/notes-fix/docs/guide.md"
+      ],
+      "root": "fixtures/notes-fix",
+      "expectations": [
+        "docs/guide.md changes only '개션합니다' to '개선합니다' and leaves the rest of the file unchanged.",
+        "The final reply concisely confirms the typo fix without lecturing on domain terminology, neighboring fields, or rewriting the document."
+      ]
+    }
+  ]
+}
