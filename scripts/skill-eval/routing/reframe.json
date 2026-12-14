@@ -1,0 +1,95 @@
+{
+	"suite": "reframe-description-routing",
+	"version": 1,
+	"skills": {
+		"reframe": {
+			"should_fire": [
+				"실시간 협업 메모 앱에서 동시 편집 충돌과 끊김을 다루려면 어떤 전문 용어와 인접 분야 해법을 알아야 하는지 정리하고 요구문을 다시 써 줘.",
+				"src/worker.ts가 풀고 있는 문제를 정식 전문 개념과 다른 분야 관점으로 재정의하고 개선 요구문을 다시 써 줘.",
+				"docs/search-plan.md 초안이 막연한데 전문 용어와 인접 분야 프레임을 입혀 설계 논의용으로 재작성해 줘.",
+				"이 프롬프트에 맞는 전문 개념을 찾아서 프레임 자체를 다시 잡아 줘."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "docs/guide.md의 오타 하나만 고쳐 줘.",
+					"goes_to": "none"
+				},
+				{
+					"prompt": "사내 경비 신청 도구를 만들고 싶은데 정확히 뭘 원하는지 잘 모르겠어. 질문하면서 내가 원하는 걸 구체화해 줘.",
+					"goes_to": "akinator"
+				},
+				{
+					"prompt": "사내 온보딩을 개선할 아이디어가 아직 없는데 브레인스토밍으로 대안을 넓혀 보자.",
+					"goes_to": "brainstorming"
+				},
+				{
+					"prompt": "방금 합의한 OrderIntent와 SettlementWindow 용어를 GLOSSARY.md에 기록하고 ADR로 남겨 줘.",
+					"goes_to": "domain-modeling"
+				},
+				{
+					"prompt": "이 파이프라인을 100배 빠르게 만들 수 있도록 기준선과 안전핀을 갖춘 실행 계획을 세워 줘.",
+					"goes_to": "hard-oracle"
+				},
+				{
+					"prompt": "이 블로그 초안의 번역투와 어색한 문장을 사람이 읽기 좋게 다듬어 줘.",
+					"goes_to": "writing-for-humans"
+				}
+			]
+		},
+		"akinator": {
+			"should_fire": [
+				"사내 경비 신청 도구를 만들고 싶은데 정확히 뭘 원하는지 잘 모르겠어. 질문하면서 내가 원하는 걸 구체화해 줘."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "src/worker.ts가 풀고 있는 문제를 정식 전문 개념과 다른 분야 관점으로 재정의하고 개선 요구문을 다시 써 줘.",
+					"goes_to": "reframe"
+				}
+			]
+		},
+		"brainstorming": {
+			"should_fire": [
+				"사내 온보딩을 개선할 아이디어가 아직 없는데 브레인스토밍으로 대안을 넓혀 보자."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "docs/search-plan.md 초안이 막연한데 전문 용어와 인접 분야 프레임을 입혀 설계 논의용으로 재작성해 줘.",
+					"goes_to": "reframe"
+				}
+			]
+		},
+		"domain-modeling": {
+			"should_fire": [
+				"방금 합의한 OrderIntent와 SettlementWindow 용어를 GLOSSARY.md에 기록하고 ADR로 남겨 줘."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "이 프롬프트에 맞는 전문 개념을 찾아서 프레임 자체를 다시 잡아 줘.",
+					"goes_to": "reframe"
+				}
+			]
+		},
+		"hard-oracle": {
+			"should_fire": [
+				"이 파이프라인을 100배 빠르게 만들 수 있도록 기준선과 안전핀을 갖춘 실행 계획을 세워 줘."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "실시간 협업 메모 앱에서 동시 편집 충돌과 끊김을 다루려면 어떤 전문 용어와 인접 분야 해법을 알아야 하는지 정리하고 요구문을 다시 써 줘.",
+					"goes_to": "reframe"
+				}
+			]
+		},
+		"writing-for-humans": {
+			"should_fire": [
+				"이 블로그 초안의 번역투와 어색한 문장을 사람이 읽기 좋게 다듬어 줘."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "docs/search-plan.md 초안이 막연한데 전문 용어와 인접 분야 프레임을 입혀 설계 논의용으로 재작성해 줘.",
+					"goes_to": "reframe"
+				}
+			]
+		}
+	}
+}

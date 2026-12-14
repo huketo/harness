@@ -1729,6 +1729,34 @@
         "Name the skill-eval README and the current repository's authority and HITL rules as code paths instead of links into this repository, so another repository's own rules apply (docs/adr/0004)."
       ],
       "excluded_sources": []
+    },
+    "reframe": {
+      "adopted_on": "2026-12-14",
+      "source": "https://github.com/cursor/plugins",
+      "ownership": "harness-owned; excluded from skills CLI updates",
+      "license": "MIT",
+      "license_paths": [
+        "skills/reframe/LICENSE.pstack"
+      ],
+      "previous_registration": null,
+      "upstreams": [
+        {
+          "source": "https://github.com/cursor/plugins",
+          "commit": "0a7e681e52d45436846fd182ca728e7d5b5f7435",
+          "paths": [
+            "pstack/LICENSE",
+            "pstack/skills/reframe/SKILL.md"
+          ],
+          "license": "MIT",
+          "license_path": "pstack/LICENSE",
+          "use": "Adapt pstack's reframe workflow (file-first grounding, ambiguity disambiguation, ranked expert terms, 2-3 neighboring fields with analogy limits, unmentioned concerns, rewrite, verified citations) for this harness."
+        }
+      ],
+      "local_changes": [
+        "2026-12-14: Allow model invocation with a narrow description excluding neighboring skills (akinator, brainstorming, domain-modeling, hard-oracle, writing-for-humans) and routine edits.",
+        "2026-12-14: Enforce a strict read-only boundary (never create, edit, or rename workspace files), read GLOSSARY.md/docs/adr/ first to preserve settled local vocabulary, require a trade-off/over-engineering condition per term, and cut unverified URLs while allowing confirmed project/paper names without guessed links."
+      ],
+      "excluded_sources": []
     }
   },
   "removed_on": "2026-09-09",
