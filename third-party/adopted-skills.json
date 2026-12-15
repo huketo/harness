@@ -713,22 +713,6 @@
       },
       "installed_snapshot_sha256": "2c01ba50b0c9707fed7c9080add996caa5e14f05c9f910ad19198b426e645986"
     },
-    "wizard": {
-      "previous_registration": {
-        "source": "mattpocock/skills",
-        "sourceType": "github",
-        "sourceUrl": "https://github.com/mattpocock/skills.git",
-        "skillPath": "skills/engineering/wizard/SKILL.md",
-        "skillFolderHash": "3b367a2a8b77590f38612c9b02dcd8b71387689f",
-        "pluginName": "mattpocock-skills",
-        "installedAt": "2026-08-06T12:13:15.267Z",
-        "updatedAt": "2026-08-06T12:13:15.267Z"
-      },
-      "installed_snapshot_sha256": "bacaeb2db5caadbb715d411bd2c00a6995ad817f19121ff0bc6b8aaffff0e8c6",
-      "local_changes": [
-        "2026-11-04: Port upstream template.sh fixes 868c4cf and 49dd158 (Readline ask, single-quoted .env values and double-quoted decode, symlink- and mode-preserving write_env that also sets $KEY, EOF failure in ask/ask_secret, opener-missing warning, run_wizard wrapper, tput clear fallback, unused RED removed); keep the harness comment style and TOTAL_MINUTES."
-      ]
-    },
     "writing-for-agents": {
       "previous_registration": {
         "source": "mattpocock/skills",
@@ -1809,6 +1793,25 @@
       "installed_snapshot_sha256": "f82bb664166568b1d7e0323ea13b45b5df4a096bb6b25de7a946e0e58de0529d",
       "local_changes": [
         "2026-11-04: Port upstream 95249b0: word each question so yes accepts the recommendation (not the 85f83d3 separator format)."
+      ]
+    },
+    "wizard": {
+      "removed_on": "2026-12-15",
+      "replaced_by": null,
+      "reason": "A bash script that walks a person through steps by hand does not fit an AI-native workflow; the agent performs what it can itself and asks the person directly only for what it cannot.",
+      "previous_registration": {
+        "source": "mattpocock/skills",
+        "sourceType": "github",
+        "sourceUrl": "https://github.com/mattpocock/skills.git",
+        "skillPath": "skills/engineering/wizard/SKILL.md",
+        "skillFolderHash": "3b367a2a8b77590f38612c9b02dcd8b71387689f",
+        "pluginName": "mattpocock-skills",
+        "installedAt": "2026-08-06T12:13:15.267Z",
+        "updatedAt": "2026-08-06T12:13:15.267Z"
+      },
+      "installed_snapshot_sha256": "bacaeb2db5caadbb715d411bd2c00a6995ad817f19121ff0bc6b8aaffff0e8c6",
+      "local_changes": [
+        "2026-11-04: Port upstream template.sh fixes 868c4cf and 49dd158 (Readline ask, single-quoted .env values and double-quoted decode, symlink- and mode-preserving write_env that also sets $KEY, EOF failure in ask/ask_secret, opener-missing warning, run_wizard wrapper, tput clear fallback, unused RED removed); keep the harness comment style and TOTAL_MINUTES."
       ]
     }
   }

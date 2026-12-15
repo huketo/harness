@@ -27,4 +27,3 @@ t3-terminal
 takeover
 verify-init
 wait-what
-wizard
