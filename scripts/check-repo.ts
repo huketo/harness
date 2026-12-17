@@ -190,6 +190,29 @@ export function checkSkillLinks(repo: string): Problem[] {
 	return problems;
 }
 
+/** The `t3_*` tool names of the t3-code MCP server, one per line. Replaced from a live thread's tool list when the host changes them. */
+export const T3_TOOLS = "scripts/t3-tools.txt";
+
+/**
+ * Every `t3_*` name a maintained document mentions is a tool in `T3_TOOLS`. Skills named tools the server never had
+ * (`t3_pending_request_read`, `t3_thread_fork`), and the step that called them failed only when an agent reached it.
+ * The list is a recorded copy, so this catches a name that was never on it, not a rename the host made since.
+ */
+export function checkT3Tools(repo: string, files: string[]): Problem[] {
+	const problems: Problem[] = [];
+	if (!existsSync(join(repo, T3_TOOLS))) return problems;
+	const lines = readFileSync(join(repo, T3_TOOLS), "utf8").split("\n").map((line) => line.trim());
+	const known = new Set(lines.filter((line) => line !== "" && !line.startsWith("#")));
+	for (const path of files) {
+		readFileSync(join(repo, path), "utf8").split("\n").forEach((text, index) => {
+			for (const [name] of text.matchAll(/(?<![A-Za-z0-9_])t3_[a-z0-9_]+/g)) {
+				if (!known.has(name)) problems.push({ path, line: index + 1, message: `\`${name}\` is not a t3-code tool in ${T3_TOOLS}. Use the tool's current name, or replace the list from a live thread's tool list if the host added it.` });
+			}
+		});
+	}
+	return problems;
+}
+
 /** Whether the link passes above `skills/` on its way, as `../../../skills/x` does: an install names that directory differently. */
 function leavesSkills(path: string, target: string): boolean {
 	let depth = path.split("/").length - 2;
@@ -234,6 +257,7 @@ export function checkRepo(repo: string): Problem[] {
 			}
 		}
 	}
+	problems.push(...checkT3Tools(repo, files));
 	return problems;
 }
 
@@ -245,5 +269,5 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
 		console.error(`check-repo: ${problems.length} problem${problems.length === 1 ? "" : "s"}`);
 		process.exit(1);
 	}
-	console.log("check-repo: skill frontmatter, skill cases, skill dependencies, and relative links are consistent");
+	console.log("check-repo: skill frontmatter, skill cases, skill dependencies, relative links, and T3 tool names are consistent");
 }

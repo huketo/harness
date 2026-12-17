@@ -1,6 +1,6 @@
 ---
 name: t3-terminal
-description: T3 Code 스레드에서 사람이 지켜보거나 직접 개입해야 하는 터미널 작업을 Herdr pane으로 열고 제어할 때 사용. dev server·watcher를 사람과 함께 지켜보기, 비밀번호·OTP·대화형 프롬프트·TUI·ssh처럼 사람이 입력해야 하는 명령이 대상. 한 번에 끝나는 명령이나 사람이 볼 필요 없는 백그라운드 실행은 제외. t3-code MCP 도구와 실행 중인 Herdr 서버 필요.
+description: t3-code MCP 도구가 있는 스레드(T3 Code와 그 포크)에서 사람이 지켜보거나 직접 개입해야 하는 터미널 작업을 Herdr pane으로 열고 제어할 때 사용. dev server·watcher를 사람과 함께 지켜보기, 비밀번호·OTP·대화형 프롬프트·TUI·ssh처럼 사람이 입력해야 하는 명령이 대상. 한 번에 끝나는 명령이나 사람이 볼 필요 없는 백그라운드 실행은 제외. 실행 중인 Herdr 서버 필요.
 ---
 
 # T3 터미널

@@ -46,7 +46,7 @@ Ending a run, a phase, a subtask, or a delegated task is never by itself a reaso
 
 ## Delegated children
 
-A task started with `delegate_task` has no direct person. It never asks the person and never calls a question tool. When it meets a human-only decision, it writes the question, the choices, and their consequences in its result, finishes the independent work, and ends. The parent thread owns every human decision: it answers a child's pending request with `t3_pending_request_respond` only when the answer is already authorized, and otherwise asks the person under this file. A child's pending approval grants the parent no approval authority.
+A task started with `delegate_task` has no direct person. It never asks the person and never calls a question tool. When it meets a human-only decision, it writes the question, the choices, and their consequences in its result, finishes the independent work, and ends. The parent thread owns every human decision: it answers a child's pending question with `t3_pending_request` (`action: "respond"`) only when the answer is already authorized, and otherwise asks the person under this file. That tool neither lists nor approves a permission request, and a child's pending approval grants the parent no approval authority.
 
 ## Unattended runs
 

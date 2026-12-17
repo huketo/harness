@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { checkEvals, checkFrontmatter, checkRepo, checkSkillLinks, EVALS_OWED, relativeLinks } from "./check-repo.ts";
+import { checkEvals, checkFrontmatter, checkRepo, checkSkillLinks, checkT3Tools, EVALS_OWED, relativeLinks, T3_TOOLS } from "./check-repo.ts";
 import { skillRequires } from "./skill-requires.ts";
 
 function repoWith(files: Record<string, string>): string {
@@ -214,4 +214,33 @@ test("reads metadata.requires as space-separated names, quoted or not", () => {
 	assert.deepEqual(skillRequires("---\nname: a\nmetadata:\n  version: \"1\"\n\n  requires: b\n---\n"), ["b"]);
 	assert.deepEqual(skillRequires("---\nname: a\nmetadata:\n  summary: |\n    requires: b\n---\n"), []);
 	assert.deepEqual(skillRequires("---\nname: a\nmetadata:\n    # dependencies\n  requires: b\n---\n"), ["b"]);
+});
+
+test("rejects a t3_ tool name the recorded tool list does not hold", () => {
+	// The names skills/t3-orchestrate/references/targets.md carried; the server has one tool with an `action`.
+	const repo = repoWith({
+		[T3_TOOLS]: "# comment\nt3_pending_request\nt3_worktree_list\n",
+		"skills/demo/SKILL.md": "Read it with `t3_pending_request_read`.\nConfirm with `t3_worktree_list`, then `t3_pending_request` (`action: \"respond\"`).\n",
+		"docs/agents/hitl.md": "Answer with `t3_pending_request_respond`.\n",
+	});
+	try {
+		const problems = checkT3Tools(repo, ["skills/demo/SKILL.md", "docs/agents/hitl.md"]);
+		assert.deepEqual(problems.map(({ path, line }) => `${path}:${line}`), ["skills/demo/SKILL.md:1", "docs/agents/hitl.md:1"]);
+		assert.match(problems[0]?.message ?? "", /`t3_pending_request_read` is not a t3-code tool/);
+		assert.equal(checkRepo(repo).filter(({ message }) => message.includes("is not a t3-code tool")).length, 2);
+	} finally {
+		rmSync(repo, { recursive: true, force: true });
+	}
+});
+
+test("leaves names that only contain t3_ and repositories without a tool list alone", () => {
+	const repo = repoWith({ [T3_TOOLS]: "t3_thread_list\n", "docs/a.md": "`branch.x.t3-merge-base`, `mcp__t3-code__t3_thread_list`, `not_t3_tool`, T3_RATES\n" });
+	const bare = repoWith({ "docs/a.md": "`t3_anything`\n" });
+	try {
+		assert.deepEqual(checkT3Tools(repo, ["docs/a.md"]), []);
+		assert.deepEqual(checkT3Tools(bare, ["docs/a.md"]), []);
+	} finally {
+		rmSync(repo, { recursive: true, force: true });
+		rmSync(bare, { recursive: true, force: true });
+	}
 });
