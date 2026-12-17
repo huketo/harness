@@ -1,0 +1,67 @@
+{
+	"suite": "t3-description-routing",
+	"version": 1,
+	"skills": {
+		"t3-orchestrate": {
+			"should_fire": [
+				"T3 Code에서 이 리팩터링을 모듈별로 나눠 워크트리 자식 에이전트 여러 개에게 맡기고, 끝나면 검수해서 하나로 합쳐 주세요.",
+				"이 스레드에서 delegate_task로 API, 웹, 문서 작업을 각각 다른 워크트리에 나눠 병렬로 구현하고 통합해 주세요.",
+				"Split this migration into independent slices, run each as a child agent in its own worktree from this thread, then verify and integrate them."
+			],
+			"should_not_fire": [
+				{ "prompt": "오케스트레이션 용도로는 어떤 모델을 쓰는 게 좋은지 알려 주세요.", "goes_to": "none" },
+				{ "prompt": "여기까지 한 작업을 정리해서 새 스레드로 넘겨 주세요.", "goes_to": "t3-handoff" },
+				{ "prompt": "package.json에 적힌 패키지 이름이 뭔지 알려 주세요.", "goes_to": "none" }
+			]
+		},
+		"t3-handoff": {
+			"should_fire": [
+				"여기까지 한 작업을 정리해서 새 스레드로 넘겨 주세요.",
+				"T3 Code 스레드가 너무 길어졌어요. 컨텍스트를 정리하고 새 스레드에서 이어가게 해 주세요.",
+				"Hand this work off to a fresh thread in the same workspace so it can continue from where we are."
+			],
+			"should_not_fire": [
+				{ "prompt": "다음 세션에서 이어갈 수 있게 인계 문서만 파일로 써 주세요. 새 스레드는 띄우지 마세요.", "goes_to": "handoff" },
+				{ "prompt": "이 스레드에서 delegate_task로 API, 웹, 문서 작업을 각각 다른 워크트리에 나눠 병렬로 구현하고 통합해 주세요.", "goes_to": "t3-orchestrate" }
+			]
+		},
+		"t3-show": {
+			"should_fire": [
+				"이 저장소의 요청 처리 구조를 이 스레드 안에서 눌러 볼 수 있는 인터랙티브 화면으로 보여 주세요.",
+				"T3 Code 스레드에서 이 정렬 알고리즘이 단계별로 어떻게 움직이는지 직접 넘겨 보면서 이해하고 싶어요.",
+				"Show me an interactive simulation inline in this thread where I can adjust churn and CAC and watch the runway change."
+			],
+			"should_not_fire": [
+				{ "prompt": "블로그에 올릴 배포 구조 아키텍처 다이어그램을 PNG 파일로 만들어 주세요.", "goes_to": "diagram-design" },
+				{ "prompt": "개발 서버를 띄워 두고 로그를 저와 같이 지켜봐 주세요. 비밀번호는 제가 직접 입력할게요.", "goes_to": "t3-terminal" }
+			]
+		},
+		"t3-terminal": {
+			"should_fire": [
+				"개발 서버를 띄워 두고 로그를 저와 같이 지켜봐 주세요. 비밀번호는 제가 직접 입력할게요.",
+				"T3 Code 스레드에서 운영 서버에 ssh로 접속해야 하는데 OTP는 제가 입력해야 해요. 제가 볼 수 있는 터미널로 열어 주세요.",
+				"Open the test watcher in a Herdr pane so I can watch it from my own terminal while you keep working in this thread."
+			],
+			"should_not_fire": [
+				{ "prompt": "npm test를 한 번 돌리고 결과만 알려 주세요.", "goes_to": "none" },
+				{ "prompt": "이 저장소의 요청 처리 구조를 이 스레드 안에서 눌러 볼 수 있는 인터랙티브 화면으로 보여 주세요.", "goes_to": "t3-show" }
+			]
+		},
+		"handoff": {
+			"should_fire": [
+				"다음 세션에서 이어갈 수 있게 인계 문서만 파일로 써 주세요. 새 스레드는 띄우지 마세요."
+			],
+			"should_not_fire": [
+				{ "prompt": "Hand this work off to a fresh thread in the same workspace so it can continue from where we are.", "goes_to": "t3-handoff" }
+			]
+		},
+		"diagram-design": {
+			"should_fire": [
+				"블로그에 올릴 배포 구조 아키텍처 다이어그램을 PNG 파일로 만들어 주세요."
+			],
+			"should_not_fire": [
+				{ "prompt": "Show me an interactive simulation inline in this thread where I can adjust churn and CAC and watch the runway change.", "goes_to": "t3-show" }
+			]
+		}
+	}
+}

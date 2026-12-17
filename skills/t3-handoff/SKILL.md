@@ -1,6 +1,6 @@
 ---
 name: t3-handoff
-description: T3 Code 스레드에서 지금까지의 작업을 인계 문서로 정리하고, 그 문서를 첫 메시지로 받는 새 T3 스레드를 같은 작업 공간에 띄워 작업을 넘길 때 사용. 사용자가 새 스레드로 넘기기, 인계, handoff, 컨텍스트 정리 후 이어가기를 요청한 경우가 대상. 문서만 필요하거나 T3 스레드 밖이면 handoff 스킬을 쓴다. t3-code MCP 도구 필요.
+description: t3-code MCP 도구가 있는 스레드(T3 Code와 그 포크)에서 지금까지의 작업을 인계 문서로 정리하고, 그 문서를 첫 메시지로 받는 새 스레드를 같은 작업 공간에 띄워 작업을 넘길 때 사용. 사용자가 새 스레드로 넘기기, 인계, handoff, 컨텍스트 정리 후 이어가기를 요청한 경우가 대상. 문서만 필요하거나 t3-code MCP 도구가 없으면 handoff 스킬을 쓴다.
 argument-hint: "새 스레드가 이어서 할 일은 무엇입니까?"
 ---
 
@@ -34,11 +34,12 @@ argument-hint: "새 스레드가 이어서 할 일은 무엇입니까?"
 `t3_thread_launch`를 한 번 호출한다.
 
 - `title`: 이어서 할 일을 드러내는 짧은 제목.
+- `clientRequestId`: 이 인계에만 쓰는 값. 다시 호출할 때 같은 값을 준다.
 - `message`: 인계 문서 전문. 첫 줄에 "이전 스레드에서 넘겨받은 작업입니다. 아래 인계 문서를 기준으로 이어서 진행하고, 문서와 실제 상태가 다르면 실제 상태를 먼저 확인합니다."를 둔다.
 - `workspaceStrategy`: 이 스레드가 worktree에 묶여 있으면 `{type:"existing_worktree", worktreePath, branch}`, 프로젝트 checkout이면 `{type:"root"}`로 같은 작업 공간을 지정한다. 생략하면 이 스레드의 worktree가 아니라 프로젝트 루트로 간다. 사용자가 새 브랜치나 다른 위치를 요청했고 넘길 변경이 모두 커밋되어 있을 때만 `{type:"worktree", baseRef, branch, startFromOrigin:false}`를 쓴다.
 - `projectId`, `modelSelection`, `runtimeMode`, `interactionMode`는 생략해 이 스레드의 값을 물려준다. 사용자가 다른 모델을 지정했을 때만 `modelSelection`을 넣는다. 새 스레드는 이 스레드보다 넓은 실행 모드를 가질 수 없다.
 
-호출에는 재시도 키가 없다. 오류가 나거나 응답을 받지 못했으면 다시 호출하기 전에 `t3_thread_list`로 같은 제목의 스레드가 이미 생겼는지 확인한다. 반환된 `threadId`로 `t3_thread_read`를 한 번 읽어 작업 공간 준비가 실패하지 않았는지 확인한다. 새 스레드의 작업이 끝나기를 기다리지는 않는다.
+오류가 나거나 응답을 받지 못했으면 같은 `clientRequestId`로 다시 호출한다. 값을 바꾸면 스레드가 하나 더 생긴다. 반환된 `threadId`로 `t3_thread_read`를 한 번 읽어 작업 공간 준비가 실패하지 않았는지 확인한다. 새 스레드의 작업이 끝나기를 기다리지는 않는다.
 
 ## 4. 이 스레드를 멈춘다
 

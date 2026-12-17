@@ -11,7 +11,7 @@ mise install
 mise run check
 ```
 
-`mise run check` installs the pinned development dependencies (`npm ci`), runs `tsc --noEmit`, runs every maintained `node --test` suite, runs `scripts/check-repo.ts` (`mise run rules`: skill frontmatter, skill cases, and relative Markdown links), and confirms that the tracked plugin files (`plugin/.claude-plugin/plugin.json`, `plugin/hooks/hooks.json`) match `node plugin/build.mjs --host claude`. CI runs the same task on every push and pull request. It reads no host configuration.
+`mise run check` installs the pinned development dependencies (`npm ci`), runs `tsc --noEmit`, runs every maintained `node --test` suite, runs `scripts/check-repo.ts` (`mise run rules`: skill frontmatter, skill cases, relative Markdown links, and `t3_*` tool names against the recorded list in `scripts/t3-tools.txt`, which shows a name that was never a tool but not a rename the host made after the list was copied), and confirms that the tracked plugin files (`plugin/.claude-plugin/plugin.json`, `plugin/hooks/hooks.json`) match `node plugin/build.mjs --host claude`. CI runs the same task on every push and pull request. It reads no host configuration.
 
 ## Node tests
 
