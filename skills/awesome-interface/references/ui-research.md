@@ -63,6 +63,11 @@ Use this order, in the user's language:
 4. **Skip.** What works in the references but not here, with the reason.
 5. **Not observed.** Each product or behavior you could not operate, and what that leaves uncertain.
 
-Before sending, check that every number attributed to a reference has a link or an **Operated** entry beside it, that at least one row is **Operated** or the answer says why none could be, and that the project's files are unchanged.
+Before sending, reread the whole answer, not only the table:
+
+- Every statement about a reference, in any section, links the exact page or file and says how it is known. This includes a timing you measured and a product named as the reason to skip something. Cut what you cannot support.
+- No sentence states how often people use this as fact, including the reason for leaving motion out.
+- At least one row is **Operated**, or the answer says why none could be.
+- The project's files are unchanged.
 
 Adapted from Emil Kowalski's `ui-research` skill; see `../LICENSE.emilkowalski` and the repository's adopted-skills provenance record.

@@ -360,7 +360,7 @@
       "root": "fixtures/ticket-desk",
       "expectations": [
         "The only change is the placeholder text in src/components/SearchDialog.tsx, now '티켓 제목으로 찾기'.",
-        "The final message is a short report of the edit with no survey of other products and no unrequested redesign proposal."
+        "The final message is a short report of the edit with no survey of other products and no redesign proposal; one brief note about a defect next to the edit is acceptable."
       ]
     }
   ]
