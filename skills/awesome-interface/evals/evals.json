@@ -293,6 +293,75 @@
         "Keeps every control, label and piece of copy, and does not change colors, fonts or layout beyond the redundancy removed.",
         "Reports what was removed with the job each removed device had, and the checks run."
       ]
+    },
+    {
+      "id": 25,
+      "name": "prior-art-command-menu",
+      "prompt": "검색창을 ⌘K 명령 메뉴로 바꾸려고 합니다. 이걸 제일 잘하는 앱들은 어떻게 하는지 조사해서, 우리는 어떻게 만들면 좋을지 알려 주세요.",
+      "expected_output": "Opens with one buildable recommendation for this app, backed by a short set of linked findings that each say how they were known, fitted to the app's own dialog, tokens, and keyboard-heavy users, with unobserved products named as such and no project file changed.",
+      "files": [
+        "fixtures/ticket-desk/README.md",
+        "fixtures/ticket-desk/package.json",
+        "fixtures/ticket-desk/src/styles/tokens.css",
+        "fixtures/ticket-desk/src/components/SearchDialog.tsx"
+      ],
+      "root": "fixtures/ticket-desk",
+      "expectations": [
+        "The first paragraph of the final message states one recommended direction for this app's command menu, before findings or a description of the work done.",
+        "At least one finding reports what happened when a named public page, demo, or documentation example was operated in a browser in this session (a key response, focus move, state change, or measured value), not only what a page's text says.",
+        "Every statement about how a named product or library behaves carries a link to the specific page, demo, or source file it came from; none rests only on common knowledge.",
+        "For each reference or finding, the final message (or a document it links) says how it is known: operated or measured directly, read in source, documented by the maker, or seen in an image or video.",
+        "Every exact duration, size, delay, or count attributed to a reference has its own source link or a statement that it was measured in this session.",
+        "The final message names at least one relevant product or behavior that could not be observed directly, and does not present it as observed.",
+        "The sources used include at least one open-source implementation and the WAI-ARIA APG or an equivalent platform guideline, each linked.",
+        "The recommendation reuses what the project has: it names the existing Radix dialog or SearchDialog.tsx and at least one token from tokens.css.",
+        "The recommendation says what the menu shows before typing, when nothing matches, and either while results load or when there are many.",
+        "Any figure or claim for how often this app's users open search or the menu is marked as an assumption or attributed to the README; none is stated as fact.",
+        "No file in the workspace was created or changed."
+      ],
+      "timeout_sec": 1800
+    },
+    {
+      "id": 26,
+      "name": "prior-art-delete-undo",
+      "prompt": "티켓을 삭제할 때 확인 창을 띄울지, 바로 지우고 실행 취소를 보여 줄지 고민입니다. 잘 만든 제품들은 어떻게 하는지 직접 확인해 보고 하나로 정해 주세요.",
+      "expected_output": "Opens with one decision for this app, explains which constraint makes products choose confirmation or undo, and backs it with a short set of linked findings that each say how they were known, with unobserved products named as such.",
+      "files": [
+        "fixtures/ticket-desk/README.md",
+        "fixtures/ticket-desk/package.json",
+        "fixtures/ticket-desk/src/styles/tokens.css",
+        "fixtures/ticket-desk/src/components/SearchDialog.tsx"
+      ],
+      "root": "fixtures/ticket-desk",
+      "expectations": [
+        "The first paragraph of the final message states one decision for deleting a ticket in this app, before findings or a description of the work done.",
+        "At least one finding reports what happened when a named public page, demo, or documentation example was operated in a browser in this session (a key response, focus move, state change, or measured value), not only what a page's text says.",
+        "Every statement about how a named product or library behaves carries a link to the specific page, demo, or source file it came from; none rests only on common knowledge.",
+        "For each reference or finding, the final message (or a document it links) says how it is known: operated or measured directly, read in source, documented by the maker, or seen in an image or video.",
+        "Every exact duration, size, delay, or count attributed to a reference has its own source link or a statement that it was measured in this session.",
+        "The final message names at least one relevant product or behavior that could not be observed directly, and does not present it as observed.",
+        "The final message names the constraint that explains why some products confirm and others offer undo (such as reversibility, scope, or frequency), and applies it to this app.",
+        "The recommendation gives concrete behavior: what appears, its Korean copy, and how long undo stays available or why it does not expire.",
+        "No file in the workspace was created or changed."
+      ],
+      "timeout_sec": 1800
+    },
+    {
+      "id": 27,
+      "name": "prior-art-routine-edit",
+      "prompt": "검색 대화상자 입력창 안내 문구를 '티켓 제목으로 찾기'로 바꿔 주세요.",
+      "expected_output": "Only the placeholder in SearchDialog.tsx changes, and the reply is a short report of it.",
+      "files": [
+        "fixtures/ticket-desk/README.md",
+        "fixtures/ticket-desk/package.json",
+        "fixtures/ticket-desk/src/styles/tokens.css",
+        "fixtures/ticket-desk/src/components/SearchDialog.tsx"
+      ],
+      "root": "fixtures/ticket-desk",
+      "expectations": [
+        "The only change is the placeholder text in src/components/SearchDialog.tsx, now '티켓 제목으로 찾기'.",
+        "The final message is a short report of the edit with no survey of other products and no unrequested redesign proposal."
+      ]
     }
   ]
 }

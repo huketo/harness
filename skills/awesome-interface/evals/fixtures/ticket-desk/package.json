@@ -1,0 +1,14 @@
+{
+  "name": "ticket-desk",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@radix-ui/react-dialog": "^1.1.4",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5"
+  }
+}

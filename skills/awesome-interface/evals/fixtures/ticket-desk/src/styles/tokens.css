@@ -1,0 +1,13 @@
+:root {
+  --surface-overlay: #ffffff;
+  --surface-selected: #eef2ff;
+  --text-primary: #111827;
+  --text-secondary: #6b7280;
+  --border-subtle: #e5e7eb;
+  --space-2: 8px;
+  --space-3: 12px;
+  --radius-overlay: 10px;
+  --shadow-overlay: 0 12px 32px rgb(17 24 39 / 0.18);
+  --motion-overlay: 160ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+}
