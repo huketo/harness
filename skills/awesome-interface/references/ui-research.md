@@ -65,9 +65,9 @@ Use this order, in the user's language:
 
 Before sending, reread the whole answer:
 
-- Outside the table and **Not observed**, no sentence describes a reference or library without a finding number. Move the fact into the table or cut it.
+- Outside the table, every sentence about a reference or library carries a finding number or its own link, including what its documentation does not mention. Otherwise move the fact into the table or cut it.
 - How often people use this is quoted from the project's own record or labeled an assumption, including where it is the reason to leave motion out.
-- At least two rows are **Operated**, or the answer says what prevented it.
+- At least two different references were **Operated**, or the answer says what prevented it.
 - The project's files are unchanged.
 
 Adapted from Emil Kowalski's `ui-research` skill; see `../LICENSE.emilkowalski` and the repository's adopted-skills provenance record.
