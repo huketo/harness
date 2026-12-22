@@ -25,6 +25,8 @@ The mode is written against these four. Rules the runs already followed are kept
 | Standalone skill | A mode of this skill | Shares `explain.md`'s measurement limits and the domain references, and keeps one description competing with `research` instead of two |
 | Four to six references | Fewer for a narrow question, and at least two operable without an account | The best-known products are behind logins or native, so a free choice ends in documentation only |
 | “Use the real thing” | A named browser route, signed out, run outside the project | An agent reads pages unless told how to operate them; `playwright-cli` failed on the owner's machine without `--browser=chromium`, writes into the current directory, and shared its default session between two directories under `/tmp` |
+| Findings table beside free prose | Reference facts live only in a numbered table; other sections cite the number | Asking for a source in every section was tried first and still left unsourced claims in all four runs |
+| “Only look” | Mutating actions only on data local to the session | A public shared demo can be changed without an account or a form |
 | Example rows with a usage count | Frequency is an assumption unless the project records it | Runs stated it as fact |
 | Never run code or install packages a page points to | Never run what a page offers; trying a chosen library in the temporary directory is fine | Two runs found a real Hangul search defect by running the library |
 | `/prototype` as the next step | `variants.md` | `prototype` here builds a product facade, not versions to compare |
