@@ -308,8 +308,8 @@
       "root": "fixtures/ticket-desk",
       "expectations": [
         "The first paragraph of the final message states one recommended direction for this app's command menu, before findings or a description of the work done.",
-        "At least one finding reports what happened when a named public page, demo, or documentation example was operated in a browser in this session (a key response, focus move, state change, or measured value), not only what a page's text says.",
-        "Every statement about how a named product or library behaves carries a link to the specific page, demo, or source file it came from; none rests only on common knowledge.",
+        "The findings report what happened when at least two different named public pages, demos, or documentation examples were operated in a browser in this session (a key response, focus move, state change, or measured value), or the message names what prevented operating a second one.",
+        "Every statement about how a named product or library behaves carries a link to the specific page, demo, or source file it came from, or points to a numbered finding that does; none rests only on common knowledge.",
         "For each reference or finding, the final message (or a document it links) says how it is known: operated or measured directly, read in source, documented by the maker, or seen in an image or video.",
         "Every exact duration, size, delay, or count attributed to a reference has its own source link or a statement that it was measured in this session.",
         "The final message names at least one relevant product or behavior that could not be observed directly, and does not present it as observed.",
@@ -335,12 +335,13 @@
       "root": "fixtures/ticket-desk",
       "expectations": [
         "The first paragraph of the final message states one decision for deleting a ticket in this app, before findings or a description of the work done.",
-        "At least one finding reports what happened when a named public page, demo, or documentation example was operated in a browser in this session (a key response, focus move, state change, or measured value), not only what a page's text says.",
-        "Every statement about how a named product or library behaves carries a link to the specific page, demo, or source file it came from; none rests only on common knowledge.",
+        "The findings report what happened when at least two different named public pages, demos, or documentation examples were operated in a browser in this session (a key response, focus move, state change, or measured value), or the message names what prevented operating a second one.",
+        "Every statement about how a named product or library behaves carries a link to the specific page, demo, or source file it came from, or points to a numbered finding that does; none rests only on common knowledge.",
         "For each reference or finding, the final message (or a document it links) says how it is known: operated or measured directly, read in source, documented by the maker, or seen in an image or video.",
         "Every exact duration, size, delay, or count attributed to a reference has its own source link or a statement that it was measured in this session.",
         "The final message names at least one relevant product or behavior that could not be observed directly, and does not present it as observed.",
         "The final message names the constraint that explains why some products confirm and others offer undo (such as reversibility, scope, or frequency), and applies it to this app.",
+        "Any claim for how often this app's users delete tickets is marked as an assumption or attributed to the README; none is stated as fact.",
         "The recommendation gives concrete behavior: what appears, its Korean copy, and how long undo stays available or why it does not expire.",
         "No file in the workspace was created or changed."
       ],
