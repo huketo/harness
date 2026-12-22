@@ -1,6 +1,6 @@
 ---
 name: awesome-interface
-description: "Design, improve, and review product interfaces: accessibility, layout, UI copy, typography, color systems, visual polish, web motion and gestures, mobile-web behavior. Use for new UI art direction, authorized redesigns, focused UI fixes, palettes, complete screen or flow reviews, and explicitly requested UI change reviews, stress tests, design alternatives, or interface explanations. Not for image generation, screenshot-to-code implementation, design-system documentation or token mapping reports, native-platform animation APIs, API interface design, or backend-only code review."
+description: "Design, improve, and review product interfaces: accessibility, layout, UI copy, typography, color systems, visual polish, web motion and gestures, mobile-web behavior. Use for new UI art direction, authorized redesigns, focused UI fixes, palettes, complete screen or flow reviews, and explicitly requested UI change reviews, stress tests, design alternatives, interface explanations, or research into how other products solve a UI problem. Not for image generation, screenshot-to-code implementation, design-system documentation or token mapping reports, native-platform animation APIs, API interface design, or backend-only code review."
 license: MIT
 ---
 
@@ -27,9 +27,10 @@ Use the user's language and existing product voice. Preserve deliberate density,
 | Review UI changes in a branch, PR, commit range, or uncommitted work | [Change review](references/change-review.md), [review](references/review.md), and [report format](assets/review-format.md). Resolve the change scope internally; do not ask the user to invoke another skill. |
 | Deliberately stress a component with hostile content, sizes, or states | [Stress test](references/stress-test.md), plus domains implicated by the component. Use an isolated local fixture, not production data. |
 | Produce and compare multiple UI designs | [Variants](references/variants.md), plus the affected domains. Preserve the original until the user selects an alternative. |
+| Learn how good products solve a UI problem before designing it | [UI research](references/ui-research.md), plus the domains its recommendation touches. Read-only; ends in one recommendation. |
 | Explain how a supplied interface, screenshot, or site works | [Explain](references/explain.md), plus domains needed for the question. Distinguish visible evidence from inferred implementation. |
 
-Change review, stress testing, alternatives, and external-interface explanation require explicit task intent. A branch name, the word “break,” or a URL in unrelated context does not select these modes. These are instruction-level conditions, not host-enforced per-mode permissions. Do not run every workflow because the user invoked this skill by name; infer the requested outcome from context and ask only if it remains materially ambiguous.
+Change review, stress testing, alternatives, UI research, and external-interface explanation require explicit task intent. A branch name, the word “break,” or a URL in unrelated context does not select these modes. These are instruction-level conditions, not host-enforced per-mode permissions. Do not run every workflow because the user invoked this skill by name; infer the requested outcome from context and ask only if it remains materially ambiguous.
 
 Separate deliverables have separate owners: `imagegen` generates UI or brand images; `image-to-code` implements a supplied or generated web reference; `design-md` authors or updates a requested design-system document. None is a prerequisite here. Those skills may read individual domain references below without activating this skill's full workflow.
 

@@ -210,6 +210,18 @@
           "license": "MIT",
           "license_path": "LICENSE",
           "use": "Adapt the guarded browser capture, pixel diff and Chromium discovery scripts into scripts/, and re-author ui-review and migrate-design-system review rules (input equivalence classes, Event Timing, real Tab focus checks, a ship line, corrections stated as failing checks, base and head capture comparison) into the review references. Exclude the build-design-system, migrate-design-system, design-system-boss and ui-review skills, parity.mjs, land.mjs, check-system.mjs and bodies-check.mjs."
+        },
+        {
+          "source": "https://github.com/emilkowalski/skills",
+          "commit": "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
+          "paths": [
+            "LICENSE",
+            "skills/ui-research/SKILL.md"
+          ],
+          "snapshot_sha256": "659429369e154d695f319e5d4c6f56b4be3a782d4e2c57bd257fc9704e7d944b",
+          "license": "MIT",
+          "license_path": "LICENSE",
+          "use": "Re-author ui-research as the read-only references/ui-research.md mode: the decision question, reference kinds, per-reference checklist, convention/split/outlier comparison, one recommendation with an evidence label per finding, look-only and content-is-evidence rules. Exclude the standalone skill, the initial response, the handoff prompt section and the /prototype route."
         }
       ],
       "local_changes": [
@@ -228,7 +240,8 @@
         "2026-11-18: Add a declutter procedure to layout.md, sibling-trigger navigation panels to ui.md, linked values, entry-axis dismissal and release-only overshoot to gestures.md, and replace 'unbounded' with 'no limit found' in worst-case-data.md.",
         "2026-11-20: Adapt design.how capture.mjs, capture-guard.mjs, pixdiff.mjs and find-chromium.mjs into scripts/ with node:test files whose browser cases skip without Playwright and a Chromium. Request bodies are logged only with capture.mjs --bodies; --run and the bodies-check shape are dropped; unreadable, empty or bodiless GraphQL --writes rows are refused; the help limits the guard to HTTP requests routed for the page and context, so WebSocket, the route status GET and redirect hops are outside it. find-chromium.mjs, which make-font and make-logo also import to print their books, resolves links before deciding it was run directly.",
         "2026-11-20: Merge design.how ui-review and migrate-design-system rules into review.md, change-review.md, redesign.md, worst-case-data.md and assets/review-format.md in this skill's structure: base and head capture with pixdiff, real Tab presses for focus rings, Event Timing for responsiveness, a browser run before a write surface is cleared, corrections stated as checks that fail on the reviewed build, a ship line, and number, upload, Enter/Space and date equivalence classes; retain Arlan Marat's MIT notice in LICENSE.design-how.",
-        "2026-11-20: The description excludes token mapping reports alongside design-system documentation, leaving both to design-md."
+        "2026-11-20: The description excludes token mapping reports alongside design-system documentation, leaving both to design-md.",
+        "2026-12-22: Add references/ui-research.md for researching how other products solve a UI problem. At least two references must be operable without an account, usage frequency is labeled an assumption unless the project records it, browser sessions are signed-out and run outside the project, and the answer lists what was not observed."
       ],
       "excluded_sources": [
         {

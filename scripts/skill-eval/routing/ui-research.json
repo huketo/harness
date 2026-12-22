@@ -1,0 +1,76 @@
+{
+	"suite": "ui-research-description-routing",
+	"version": 1,
+	"skills": {
+		"awesome-interface": {
+			"should_fire": [
+				"검색창을 명령 메뉴로 바꾸려고 해요. 잘 만든 앱들은 어떻게 하는지 조사해서 우리는 어떻게 만들지 알려 주세요.",
+				"삭제할 때 확인 창과 실행 취소 중 무엇이 나은지, 좋은 제품들을 직접 확인해 보고 정해 줘.",
+				"How do the best apps handle multi-select in a long table? Find references before we design ours.",
+				"설정 페이지의 간격과 위계가 어색해요. 고쳐 주세요."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "Node.js 22에서 require()로 ES 모듈을 불러올 수 있는지 공식 자료로 확인해 줘.",
+					"goes_to": "research"
+				},
+				{
+					"prompt": "경쟁 제품들의 가격과 강점을 비교해서 우리 차별화 기회를 정리해 줘.",
+					"goes_to": "pm"
+				},
+				{
+					"prompt": "이 유튜브 영상에서 디자이너가 보여 주는 화면 전환을 구간별로 정리해 줘.",
+					"goes_to": "yt-research"
+				},
+				{
+					"prompt": "명령 메뉴를 실제로 써 볼 수 있는 시제품으로 만들어 줘.",
+					"goes_to": "prototype"
+				}
+			]
+		},
+		"research": {
+			"should_fire": [
+				"Postgres 논리 복제가 DDL을 복제하는지 1차 자료로 조사해 줘."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "토스트 알림을 제일 잘 만든 제품들은 어떻게 동작하는지 찾아보고 우리 화면에 맞는 안을 추천해 줘.",
+					"goes_to": "awesome-interface"
+				}
+			]
+		},
+		"pm": {
+			"should_fire": [
+				"이 기능 요청들을 고객 문제 중심으로 묶고 우선순위를 정해 줘."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "잘 만든 앱들의 온보딩 화면은 어떻게 동작하는지 조사해서 우리 화면을 어떻게 설계할지 알려 줘.",
+					"goes_to": "awesome-interface"
+				}
+			]
+		},
+		"yt-research": {
+			"should_fire": [
+				"이 유튜브 발표 영상을 요약하고 슬라이드에 나온 코드를 옮겨 줘."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "드래그로 순서를 바꾸는 목록을 잘 만든 제품들을 찾아서 직접 써 보고 정리해 줘.",
+					"goes_to": "awesome-interface"
+				}
+			]
+		},
+		"prototype": {
+			"should_fire": [
+				"동네 책방 재고 앱을 써 볼 수 있는 목업으로 만들어 줘."
+			],
+			"should_not_fire": [
+				{
+					"prompt": "날짜 선택기를 만들기 전에 참고할 만한 구현을 조사해 줘.",
+					"goes_to": "awesome-interface"
+				}
+			]
+		}
+	}
+}
