@@ -49,8 +49,9 @@ delegate_task(
 - `clientRequestId`는 회차마다 다르게, 같은 회차의 재시도에서는 같게 둔다. 돌아온 `taskId`와 `childThreadId`를 `run.md`에 적는다.
 - 웨이브는 위임 호출을 한 응답에 나란히 보낸다. 그다음 턴을 끝낸다. 비동기 자식의 완료는 알림으로 이 스레드를 깨우므로 `task_status` 반복 호출이나 감시 루프를 만들지 않는다. 턴 안에서 결과가 꼭 필요할 때만 `task_status`를 한 번 읽는다.
 - `task_status`의 `workState`가 `result_available`이고 `summary`의 마지막 줄이 `REPORT_DONE`일 때만 보고가 완료된 것이다. `waiting_for_children`은 완료가 아니다. `summary`를 `<state>/slices/<slice>/report.md`로 저장한다.
-- 자식의 브랜치와 워크트리 경로는 보고의 "브랜치" 절과 `t3_worktree_list`로 확인한다. 추측하지 않는다. 자식 워크트리는 같은 저장소의 워크트리(`~/.t3/worktrees/<repo>/t3-<id>`)이므로 브랜치 이름으로 바로 머지된다.
-- `hasPendingQuestion`이나 `pendingApproval`이 보이면 `t3_pending_request_read`로 원문을 읽는다. 이미 승인된 범위의 답만 `t3_pending_request_respond`로 보낸다. 자식의 승인 요청은 부모에게 승인 권한을 주지 않는다. 사람의 결정이 필요하면 저장소의 HITL 규칙대로 묻는다.
+- 자식의 브랜치와 워크트리 경로는 보고의 "브랜치" 절과 `t3_worktree_list`로 확인한다. 추측하지 않는다. 자식 워크트리는 부모와 같은 저장소의 워크트리이므로 브랜치 이름으로 바로 머지된다.
+- `hasPendingQuestion`이 보이면 `t3_pending_request`에 자식의 `childThreadId`를 `threadId`로 준다. `action: "list"`로 `requestId`를 찾고 `action: "read"`로 원문을 읽는다. 이미 승인된 범위의 답만 `action: "respond"`와 `answers`로 보낸다. 사람의 결정이 필요하면 저장소의 HITL 규칙대로 묻는다.
+- `pendingApproval`은 `t3_pending_request`의 대상이 아니다. 이 도구는 승인 요청을 나열하지 않고 승인하지도 못한다. 자식의 승인 요청은 부모에게 승인 권한을 주지 않는다. 자식이 무엇을 기다리는지는 `t3_thread_read`로 확인하고, 승인이 필요하면 저장소의 HITL 규칙대로 사람에게 묻는다.
 - 막힌 자식을 멈출 때는 `task_cancel`을 쓴다. 원 워크트리와 커밋은 보존한다.
 
 ## 재리뷰와 후속 회차
@@ -63,6 +64,6 @@ T3에는 읽기 전용 실행 모드가 없다. 리뷰어 선택, 워크트리 �
 
 ## 다른 T3 도구
 
-- `t3_thread_launch`: 사람이 별도 스레드나 PR 스택을 요청했을 때 독립 최상위 스레드를 만든다. 슬라이스 워커에는 쓰지 않는다. `workspaceStrategy`를 명시하고(`{type: "worktree", baseRef, branch, startFromOrigin: false}`), 돌아온 `threadId`를 보관한다. 재시도 키가 없으므로 응답을 잃었으면 `t3_thread_list`로 먼저 확인한다.
-- `t3_thread_fork`/`t3_thread_merge_back`: 오케스트레이터 자신의 맥락에서 대안 접근을 따로 시험하고, 채택한 결과의 맥락만 원래 스레드로 되돌릴 때 쓴다. 코드 통합은 git으로 한다.
+- `t3_thread_launch`: 사람이 별도 스레드나 PR 스택을 요청했을 때 독립 최상위 스레드를 만든다. 슬라이스 워커에는 쓰지 않는다. `workspaceStrategy`를 명시하고(`{type: "worktree", baseRef, branch, startFromOrigin: false}`), `clientRequestId`를 주고 돌아온 `threadId`를 보관한다. 오류가 나거나 응답을 잃었으면 같은 `clientRequestId`로 다시 호출한다.
+- `t3_thread_transfer`(`action: "fork"`, `action: "merge_back"`): 오케스트레이터 자신의 맥락에서 대안 접근을 따로 시험하고, 채택한 결과의 맥락만 원래 스레드로 되돌릴 때 쓴다. 코드 통합은 git으로 한다.
 - `t3_worktree_list`/`t3_worktree_status`: 자식 워크트리의 경로·브랜치·변경 상태를 읽는다.
