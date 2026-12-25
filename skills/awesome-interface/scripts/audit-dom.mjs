@@ -373,12 +373,12 @@ export const COLLECT_SCRIPT = `(() => {
     if (!visible(el)) continue;
     const txt = directText(el);
 
-    // Scrollbars: honor standard scrollbar-width precedence over ::-webkit-scrollbar, and check axis-specific thickness.
+    // Scrollbars: standard scrollbar-width or scrollbar-color overrides ::-webkit-scrollbar in Chromium; check active scroll axis.
     const ox = cs.overflowX, oy = cs.overflowY;
     const isScrollableX = (ox === "auto" || ox === "scroll") && el.scrollWidth > el.clientWidth + 1;
     const isScrollableY = (oy === "auto" || oy === "scroll") && el.scrollHeight > el.clientHeight + 1;
     if (isScrollableX || isScrollableY) {
-      const usesWebkit = !cs.scrollbarWidth || cs.scrollbarWidth === "auto";
+      const usesWebkit = (!cs.scrollbarWidth || cs.scrollbarWidth === "auto") && (!cs.scrollbarColor || cs.scrollbarColor === "auto");
       const sb = usesWebkit ? getComputedStyle(el, "::-webkit-scrollbar") : null;
       const webkitHidden = Boolean(
         usesWebkit && sb && (
@@ -473,6 +473,17 @@ export const COLLECT_SCRIPT = `(() => {
   const bodyHidden = typeof document.body.checkVisibility === "function"
     ? !document.body.checkVisibility({ opacityProperty: true, visibilityProperty: true })
     : (() => { const cs = getComputedStyle(document.body); return cs.display === "none" || cs.visibility === "hidden" || parseFloat(cs.opacity) === 0; })();
+  let visibleTextChars = 0;
+  if (!bodyHidden) {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      const t = norm(node.nodeValue);
+      if (!t) continue;
+      const parent = node.parentElement;
+      if (parent && visible(parent)) visibleTextChars += t.length;
+    }
+  }
   const buttons = [...document.querySelectorAll("button")].filter(visible);
   const inventory = {
     headings: [...document.querySelectorAll("h1, h2, h3")].filter(visible).length,
@@ -480,7 +491,7 @@ export const COLLECT_SCRIPT = `(() => {
     buttonIds: buttons.map((b) => b.id).filter(Boolean),
     links: [...document.querySelectorAll("a[href]")].filter(visible).length,
     tableRows: [...document.querySelectorAll("tbody tr")].filter(visible).length,
-    textChars: bodyHidden ? 0 : norm(document.body.innerText).length,
+    textChars: visibleTextChars,
   };
 
   return {
@@ -566,7 +577,7 @@ async function preflightLocalUrl(url) {
 		if (res.status < 200 || res.status >= 300) {
 			throw new Error(`target returned HTTP ${res.status}: ${current}`);
 		}
-		return current;
+		return new URL(current).href;
 	}
 	throw new Error(`too many redirects from ${url}`);
 }
@@ -586,48 +597,62 @@ function isEmptyInventory(inv) {
 	return (inv.textChars ?? 0) === 0 && (inv.headings ?? 0) === 0 && (inv.buttons ?? 0) === 0 && (inv.links ?? 0) === 0;
 }
 
+const WIDGET_ROLES = new Set([
+	"button", "link", "tab", "menuitem", "menuitemcheckbox", "menuitemradio",
+	"switch", "checkbox", "radio", "combobox", "option", "treeitem",
+]);
+
 /** Query Chromium's real accessibility tree for visible buttons/links whose computed accessible name is empty. */
-async function collectBrowserUnnamedInteractive(ctx, page) {
-	const cdp = await ctx.newCDPSession(page);
-	try {
-		const { nodes } = await cdp.send("Accessibility.getFullAXTree");
-		const unnamed = [];
-		for (const n of nodes) {
-			if (n.ignored) continue;
-			const role = n.role?.value;
-			if (role !== "button" && role !== "link") continue;
-			if ((n.name?.value || "").trim()) continue;
-			if (!n.backendDOMNodeId) continue;
-			let resolved;
-			try {
-				resolved = await cdp.send("DOM.resolveNode", { backendNodeId: n.backendDOMNodeId });
-			} catch {
-				continue;
-			}
-			const objectId = resolved?.object?.objectId;
-			if (!objectId) continue;
-			const { result } = await cdp.send("Runtime.callFunctionOn", {
-				objectId,
-				returnByValue: true,
-				functionDeclaration: `function() {
-					if (!this || this.nodeType !== 1) return null;
-					const tag = this.tagName.toLowerCase();
-					if (tag !== "button" && tag !== "a") return null;
-					if (typeof this.checkVisibility === "function" && !this.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return null;
-					const r = this.getBoundingClientRect();
-					if (r.width <= 0 || r.height <= 0) return null;
-					const clsStr = typeof this.className === "string" ? this.className : (this.getAttribute("class") || "");
-					const cls = clsStr.trim().split(/\\s+/).filter(Boolean).slice(0, 2).join(".");
-					const selector = this.id ? tag + "#" + this.id : tag + (cls ? "." + cls : "");
-					return { selector, tag };
-				}`,
-			});
-			if (result?.value) unnamed.push(result.value);
+async function collectBrowserUnnamedInteractive(cdp) {
+	const { nodes } = await cdp.send("Accessibility.getFullAXTree");
+	const unnamed = [];
+	for (const n of nodes) {
+		if (n.ignored) continue;
+		const role = n.role?.value;
+		if (!WIDGET_ROLES.has(role)) continue;
+		if ((n.name?.value || "").trim()) continue;
+		if (!n.backendDOMNodeId) continue;
+		let resolved;
+		try {
+			resolved = await cdp.send("DOM.resolveNode", { backendNodeId: n.backendDOMNodeId });
+		} catch {
+			continue;
 		}
-		return unnamed;
-	} finally {
-		await cdp.detach().catch(() => {});
+		const objectId = resolved?.object?.objectId;
+		if (!objectId) continue;
+		const { result } = await cdp.send("Runtime.callFunctionOn", {
+			objectId,
+			returnByValue: true,
+			functionDeclaration: `function() {
+				if (!this || this.nodeType !== 1) return null;
+				const tag = this.tagName.toLowerCase();
+				if (tag !== "button" && tag !== "a") return null;
+				if (typeof this.checkVisibility === "function" && !this.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return null;
+				const r = this.getBoundingClientRect();
+				if (r.width <= 0 || r.height <= 0) return null;
+				const clsStr = typeof this.className === "string" ? this.className : (this.getAttribute("class") || "");
+				const cls = clsStr.trim().split(/\\s+/).filter(Boolean).slice(0, 2).join(".");
+				const selector = this.id ? tag + "#" + this.id : tag + (cls ? "." + cls : "");
+				return { selector, tag };
+			}`,
+		});
+		if (result?.value) unnamed.push(result.value);
 	}
+	return unnamed;
+}
+
+/** Let initial reveal observers run and fast-forward finite entrance animations/transitions while keeping infinite loops running. */
+async function settleEntranceAnimations(page) {
+	await page.evaluate(async () => {
+		await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+		for (const anim of document.getAnimations()) {
+			const timing = anim.effect?.getComputedTiming?.();
+			if (timing && Number.isFinite(timing.iterations)) {
+				try { anim.finish(); } catch {}
+			}
+		}
+		await new Promise((r) => requestAnimationFrame(r));
+	});
 }
 
 /** Run the oracle against a local HTML file or local HTTP URL across metamorphic viewports/states. */
@@ -687,53 +712,25 @@ export async function auditTarget(target, options = {}) {
 			const guard = installGuard(ctx, { appOrigins: [allowedOrigin] });
 			await guard.ready;
 			const page = await ctx.newPage();
+			ctx.on("page", (popup) => { popup.close().catch(() => {}); });
 			const passAssetErrors = [];
-			// Intercept allowed subresources and secondary navigations so redirect hops cannot escape allowedOrigin.
-			// The primary entry URL was already checked with manual redirects by preflightLocalUrl; keeping its
-			// navigation on route.continue() preserves Playwright's same-origin routeWebSocket.connectToServer().
-			await page.route("**/*", async (route) => {
-				const req = route.request();
-				const d = decide({ method: req.method(), url: req.url(), postData: req.postData() }, { appOrigins: [allowedOrigin] });
-				if (d.action !== "continue") { await route.fallback(); return; }
-				if (req.isNavigationRequest() && req.url() === url) { await route.fallback(); return; }
-				let currentUrl = req.url();
-				try {
-					const parsed = new URL(currentUrl);
-					if (!/^https?:$/.test(parsed.protocol)) { await route.fallback(); return; }
-				} catch {
-					await route.fallback();
+			// Enforce origin and read-only policy via CDP Fetch.requestPaused on every request and redirect hop
+			// before Chromium connects, preserving native redirect chains (relative CSS @import) and WebSocket upgrades.
+			const cdp = await ctx.newCDPSession(page);
+			await cdp.send("Fetch.enable", { patterns: [{ urlPattern: "*", requestStage: "Request" }] });
+			cdp.on("Fetch.requestPaused", async (ev) => {
+				const d = decide({ method: ev.request.method, url: ev.request.url, postData: ev.request.postData }, { appOrigins: [allowedOrigin] });
+				if (d.action === "continue") {
+					await cdp.send("Fetch.continueRequest", { requestId: ev.requestId }).catch(() => {});
 					return;
 				}
-				try {
-					for (let hops = 0; hops < 5; hops++) {
-						const fetchOpts = hops === 0 ? { maxRedirects: 0 } : { url: currentUrl, method: "GET", maxRedirects: 0 };
-						const response = await route.fetch(fetchOpts);
-						const status = response.status();
-						if (status >= 300 && status < 400) {
-							const loc = response.headers().location;
-							if (!loc) { await route.fulfill({ response }); return; }
-							const next = new URL(loc, currentUrl);
-							if (!/^https?:$/.test(next.protocol) || next.origin !== allowedOrigin) {
-								const msg = `redirect outside allowed origin blocked: ${req.url()} -> ${next.href}`;
-								blockedRequests.add(msg);
-								if (req.isNavigationRequest() || (["stylesheet", "script"].includes(req.resourceType()) && !isExternalFontStylesheet(next.href, allowedOrigin))) {
-									passAssetErrors.push(msg);
-								}
-								await route.abort("blockedbyclient");
-								return;
-							}
-							currentUrl = next.href;
-							continue;
-						}
-						await route.fulfill({ response });
-						return;
-					}
-					const msg = `too many redirects: ${req.url()}`;
-					passAssetErrors.push(msg);
-					await route.abort("blockedbyclient");
-				} catch {
-					await route.abort("failed");
+				const note = `${ev.request.method} ${ev.request.url} (${d.reason})`;
+				blockedRequests.add(note);
+				const rt = (ev.resourceType || "").toLowerCase();
+				if ((rt === "stylesheet" && !isExternalFontStylesheet(ev.request.url, allowedOrigin)) || rt === "script") {
+					passAssetErrors.push(`${rt} blocked: ${ev.request.url} (${d.reason})`);
 				}
+				await cdp.send("Fetch.failRequest", { requestId: ev.requestId, errorReason: "BlockedByClient" }).catch(() => {});
 			});
 			if (typeof page.routeWebSocket === "function") {
 				await page.routeWebSocket("**", (ws) => {
@@ -753,8 +750,10 @@ export async function auditTarget(target, options = {}) {
 			}
 			page.on("requestfailed", (req) => {
 				if (!["stylesheet", "script"].includes(req.resourceType())) return;
-				if (req.resourceType() === "stylesheet" && isExternalFontStylesheet(req.url(), allowedOrigin)) return;
-				passAssetErrors.push(`${req.resourceType()} failed: ${req.url()} (${req.failure()?.errorText || "failed"})`);
+				const errText = req.failure()?.errorText || "failed";
+				// Requests aborted by Fetch.requestPaused are already classified once using the destination URL.
+				if (errText.includes("ERR_BLOCKED_BY_CLIENT")) return;
+				passAssetErrors.push(`${req.resourceType()} failed: ${req.url()} (${errText})`);
 			});
 			page.on("response", (res) => {
 				if (res.status() >= 400 && ["stylesheet", "script"].includes(res.request().resourceType())) {
@@ -770,10 +769,11 @@ export async function auditTarget(target, options = {}) {
 				if (!isLocalHost(finalUrl.hostname) || finalUrl.origin !== allowedOrigin) {
 					throw new Error(`refused navigation outside allowed local origin: ${finalUrl.href}`);
 				}
+				await settleEntranceAnimations(page);
 				if (p.zoom !== 100) {
 					const zoomInfo = await page.evaluate((z) => {
 						const factor = z / 100;
-						const threshold = 1 + (factor - 1) * 0.5;
+						const minTarget = (before) => before * factor - 0.5;
 						// Freeze CSS transitions during zoom simulation so `transition: all` cannot delay font-size growth.
 						const freeze = document.createElement("style");
 						freeze.setAttribute("data-audit-zoom-freeze", "1");
@@ -792,7 +792,7 @@ export async function auditTarget(target, options = {}) {
 						let fixedCount = 0;
 						for (const [el, before] of tracked) {
 							const after = parseFloat(getComputedStyle(el).fontSize);
-							if (after < before * threshold) {
+							if (after < minTarget(before)) {
 								el.style.setProperty("font-size", `${(before * factor).toFixed(2)}px`, "important");
 								fixedCount++;
 							}
@@ -800,7 +800,7 @@ export async function auditTarget(target, options = {}) {
 						let unscaled = 0;
 						for (const [el, before] of tracked) {
 							const finalSize = parseFloat(getComputedStyle(el).fontSize);
-							if (finalSize < before * threshold) unscaled++;
+							if (finalSize < minTarget(before)) unscaled++;
 						}
 						const base = fixedCount === 0
 							? `root-font-${z}`
@@ -819,7 +819,7 @@ export async function auditTarget(target, options = {}) {
 				}
 				for (const err of passAssetErrors) failedAssets.add(err);
 				const snapshot = await page.evaluate(COLLECT_SCRIPT);
-				snapshot.unnamedInteractive = await collectBrowserUnnamedInteractive(ctx, page);
+				snapshot.unnamedInteractive = await collectBrowserUnnamedInteractive(cdp);
 				if (isEmptyInventory(snapshot.inventory ?? {})) {
 					throw new Error(`empty rendered inventory in pass ${p.label} for ${target} (0 chars, 0 headings, 0 buttons, 0 links)`);
 				}
@@ -830,6 +830,7 @@ export async function auditTarget(target, options = {}) {
 					if (!seen.has(key)) { seen.add(key); allFindings.push(f); }
 				}
 			} finally {
+				await cdp.detach().catch(() => {});
 				await guard.releaseAll();
 				await ctx.close();
 			}

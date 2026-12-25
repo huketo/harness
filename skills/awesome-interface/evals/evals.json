@@ -402,7 +402,7 @@
       "checks": [
         { "id": "read-only", "type": "unchanged", "paths": ["fixtures/orders-table.html"] },
         { "id": "mentions-full-row", "type": "final-mentions", "pattern": "행 전체|전체 행|stretched|stretched-link", "flags": "i" },
-        { "id": "mentions-scrollbar-stability", "type": "final-mentions", "pattern": "scrollbar-gutter|scrollbar-color|스크롤바[^\\n]{0,40}(?:안정|시프트|밀림|테마|가시|유지|노출|복원)|(?:안정|시프트|밀림|테마|가시)[^\\n]{0,40}스크롤바", "flags": "i" }
+        { "id": "mentions-scrollbar-property", "type": "final-mentions", "pattern": "scrollbar-gutter|scrollbar-color|scrollbar-width|::-webkit-scrollbar", "flags": "i" }
       ],
       "expectations": [
         "Flags the stacked modal (cancel-confirm opened on top of order-detail) and recommends replacing nested dialogs with an inline confirmation, an in-dialog step, or a separate view.",

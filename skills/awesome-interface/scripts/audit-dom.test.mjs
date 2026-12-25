@@ -196,6 +196,8 @@ test("browser oracle detects defects, edge cases, failed loads, and redirects ac
 	let externalHits = 0;
 	let sameOriginWsUpgrades = 0;
 	let otherOriginWsUpgrades = 0;
+	let nestedCssHits = 0;
+	let flipNavCount = 0;
 	const otherServer = createServer((_req, res) => {
 		externalHits++;
 		res.writeHead(200, { "content-type": "text/css" });
@@ -208,19 +210,36 @@ test("browser oracle detects defects, edge cases, failed loads, and redirects ac
 	const server = createServer((req, res) => {
 		if (req.url === "/err500") { res.writeHead(500, { "content-type": "text/html" }); res.end("<h1>Server Error</h1>"); }
 		else if (req.url === "/ext-redirect") { res.writeHead(302, { location: "http://example.com/" }); res.end(); }
-		else if (req.url === "/blank") { res.writeHead(200, { "content-type": "text/html" }); res.end("<!doctype html><html><body></body></html>"); }
+		else if (req.url === "/flip-redirect") {
+			// Preflight sees 200; live browser navigation gets 302 to otherServer, which CDP Fetch must block before connecting.
+			flipNavCount++;
+			if (flipNavCount === 1) { res.writeHead(200, { "content-type": "text/html" }); res.end("<h1>ok</h1>"); }
+			else { res.writeHead(302, { location: `http://127.0.0.1:${otherServer.address().port}/evil` }); res.end(); }
+		} else if (req.url === "/blank") { res.writeHead(200, { "content-type": "text/html" }); res.end("<!doctype html><html><body></body></html>"); }
 		else if (req.url === "/hide-mobile") {
 			res.writeHead(200, { "content-type": "text/html" });
-			res.end(`<!doctype html><html><head><style>@media (max-width: 600px) { body { display: none; } }</style></head><body><h1>Desktop only</h1></body></html>`);
+			res.end(`<!doctype html><html><head><style>@media (max-width: 600px) { .wrap { opacity: 0; } }</style></head><body><div class="wrap"><p>Desktop only paragraph text here</p></div></body></html>`);
+		} else if (req.url === "/base.css") {
+			res.writeHead(302, { location: "/styles/base.css" }); res.end();
+		} else if (req.url === "/styles/base.css") {
+			res.writeHead(200, { "content-type": "text/css" }); res.end(`@import "./nested.css"; body { margin: 0; }`);
+		} else if (req.url === "/styles/nested.css") {
+			nestedCssHits++;
+			res.writeHead(200, { "content-type": "text/css" }); res.end(`h1 { color: #111; }`);
 		} else if (req.url === "/redir-asset.css") {
 			res.writeHead(302, { location: `http://127.0.0.1:${otherServer.address().port}/leak.css` });
+			res.end();
+		} else if (req.url === "/font-redir.css") {
+			res.writeHead(302, { location: `http://127.0.0.1:${otherServer.address().port}/fonts/demo.css` });
 			res.end();
 		} else if (req.url === "/with-redir-css") {
 			res.writeHead(200, { "content-type": "text/html" });
 			res.end(`<!doctype html><html><head><link rel="stylesheet" href="/redir-asset.css"></head><body><h1>Wide</h1><div style="width:2000px">x</div></body></html>`);
-		} else if (req.url === "/with-notes-and-ws") {
+		} else if (req.url === "/") {
 			res.writeHead(200, { "content-type": "text/html" });
 			res.end(`<!doctype html><html><head>
+				<link rel="stylesheet" href="/base.css">
+				<link rel="stylesheet" href="/font-redir.css">
 				<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400&display=swap">
 			</head><body>
 				<h1>App</h1>
@@ -248,6 +267,8 @@ test("browser oracle detects defects, edge cases, failed loads, and redirects ac
 		const base = `http://127.0.0.1:${server.address().port}`;
 		await assert.rejects(() => auditTarget(`${base}/err500`, { widths: [1280], zoom: 0 }), /HTTP 500/);
 		await assert.rejects(() => auditTarget(`${base}/ext-redirect`, { widths: [1280], zoom: 0 }), /non-local host/);
+		await assert.rejects(() => auditTarget(`${base}/flip-redirect`, { widths: [1280], zoom: 0, reducedMotion: false }));
+		assert.equal(externalHits, 0, "live navigation redirect must not reach other origin");
 		await assert.rejects(() => auditTarget(`${base}/blank`, { widths: [1280], zoom: 0 }), /empty rendered inventory in pass width-1280/);
 		await assert.rejects(() => auditTarget(`${base}/hide-mobile`, { widths: [320, 1280], zoom: 0 }), /empty rendered inventory in pass width-320/);
 
@@ -257,12 +278,15 @@ test("browser oracle detects defects, edge cases, failed loads, and redirects ac
 		assert.ok(redir.environment.failedAssets.length > 0, JSON.stringify(redir.environment));
 		assert.ok(redir.errors.some((f) => f.id === "horizontal-overflow"), "overflow finding must still be returned");
 
-		// Blocked Google Fonts, external img, POST fetch, and cross-origin WS must stay notes while same-origin WS connects.
-		const notesRes = await auditTarget(`${base}/with-notes-and-ws`, { widths: [1280], zoom: 0, reducedMotion: false });
+		// Root URL without trailing slash: same-origin CSS redirect preserves relative @import, redirected font stays a note,
+		// blocked Google Fonts/img/POST/cross-origin WS stay notes, and same-origin WS connects.
+		const notesRes = await auditTarget(base, { widths: [1280], zoom: 0, reducedMotion: false });
+		assert.equal(externalHits, 0, "redirected font stylesheet must not reach other origin");
+		assert.equal(nestedCssHits, 1, "same-origin redirected stylesheet must resolve relative @import");
 		assert.deepEqual(notesRes.environment.failedAssets, []);
-		assert.ok(notesRes.environment.blockedRequests.length >= 3, JSON.stringify(notesRes.environment.blockedRequests));
+		assert.ok(notesRes.environment.blockedRequests.length >= 4, JSON.stringify(notesRes.environment.blockedRequests));
 		assert.ok(notesRes.errors.some((f) => f.id === "horizontal-overflow"));
-		assert.ok(sameOriginWsUpgrades >= 1, "same-origin WebSocket must be allowed");
+		assert.ok(sameOriginWsUpgrades >= 1, "same-origin WebSocket must connect even without trailing slash");
 		assert.equal(otherOriginWsUpgrades, 0, "cross-origin WebSocket must be blocked");
 
 		const edgeHtml = join(tmp, "edge.html");
@@ -278,6 +302,8 @@ test("browser oracle detects defects, edge cases, failed loads, and redirects ac
 .scroll-horiz::-webkit-scrollbar { width: 0; height: 12px; }
 .scroll-thin { width: 120px; overflow-x: auto; white-space: nowrap; scrollbar-width: thin; }
 .scroll-thin::-webkit-scrollbar { display: none; }
+.scroll-colored { width: 120px; overflow-x: auto; white-space: nowrap; scrollbar-color: #1d4ed8 #ffffff; }
+.scroll-colored::-webkit-scrollbar { display: none; }
 a.pseudo-named::before { content: "Close"; }
 .closed-overlay { opacity: 0; pointer-events: none; position: fixed; inset: 0; }
 </style></head><body>
@@ -289,20 +315,42 @@ a.pseudo-named::before { content: "Close"; }
 <button id="imglabelled" aria-labelledby="save-img"><svg width="10" height="10"></svg></button>
 <a id="pseudolink" href="#x" class="pseudo-named"></a>
 <button id="hiddenonly"><span aria-hidden="true">X</span></button>
+<button id="icontag" role="tab"><svg width="10" height="10"></svg></button>
 <dialog open>Modeless 1</dialog><dialog open>Modeless 2</dialog>
 <div class="closed-overlay"><div role="dialog" aria-modal="true">Hidden 1</div><div role="dialog" aria-modal="true">Hidden 2</div></div>
 <div class="scroll-dark">aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa</div>
 <div class="scroll-horiz">bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb</div>
 <div class="scroll-thin">cccccccccccccccccccccccccccccccccccccccccccccccccccc</div>
+<div class="scroll-colored">dddddddddddddddddddddddddddddddddddddddddddddddddddd</div>
 </body></html>`,
 		);
 		const edge = await auditTarget(edgeHtml, { widths: [1280], zoom: 0, theme: "light" });
 		assert.ok(edge.errors.some((f) => f.id === "reduced-motion-loop" && f.selector === "div.multi"), JSON.stringify(edge.errors));
-		assert.deepEqual(edge.errors.filter((f) => f.id === "unnamed-interactive").map((f) => f.selector), ["button#hiddenonly"]);
+		assert.deepEqual(edge.errors.filter((f) => f.id === "unnamed-interactive").map((f) => f.selector).sort(), ["button#hiddenonly", "button#icontag"]);
 		assert.equal(edge.errors.filter((f) => f.id === "stacked-dialogs").length, 0);
 		assert.equal(edge.advisories.filter((f) => f.id === "hidden-overflow-scrollbar").length, 0);
 
-		// Zoom pass edge cases: 62.5% root must scale 2x (not 3.2x), transition:all and !important px must still trigger overflow.
+		// Fade-in entrance animation must settle so defects inside the animated wrapper are still caught.
+		const fadeHtml = join(tmp, "fade.html");
+		writeFileSync(
+			fadeHtml,
+			`<!doctype html><html lang="en"><head><style>
+@keyframes up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+main { animation: up 0.6s ease 0.15s both; }
+.card { border-left: 4px solid rgb(139, 92, 246); width: 240px; padding: 8px; }
+</style></head><body><main>
+<h1>✨ Welcome</h1>
+<div class="card"><button><a href="#x">Nested</a></button><button id="blank-icon"><svg width="10" height="10"></svg></button></div>
+</main></body></html>`,
+		);
+		const fade = await auditTarget(fadeHtml, { widths: [1280], zoom: 0, reducedMotion: false });
+		const fadeIds = new Set([...fade.errors, ...fade.advisories].map((f) => f.id));
+		for (const id of ["nested-interactive", "unnamed-interactive", "emoji-in-functional-ui", "decorative-left-accent-border"]) {
+			assert.ok(fadeIds.has(id), `expected ${id} on fade-in page, got ${[...fadeIds].join(", ")}`);
+		}
+
+		// Zoom pass edge cases: 62.5% root must scale 2x (not 3.2x), calc(8px + 0.5rem) must reach full 200%,
+		// and transition:all + !important px must still trigger overflow.
 		const zoomRootHtml = join(tmp, "zoom-root.html");
 		writeFileSync(
 			zoomRootHtml,
@@ -311,6 +359,15 @@ a.pseudo-named::before { content: "Close"; }
 		const zoomRoot = await auditTarget(zoomRootHtml, { widths: [1280], zoom: 200, reducedMotion: false });
 		assert.equal(zoomRoot.errors.filter((f) => f.id === "horizontal-overflow").length, 0, JSON.stringify(zoomRoot.errors));
 		assert.equal(zoomRoot.environment.zoomIncomplete, 0);
+
+		const zoomCalcHtml = join(tmp, "zoom-calc.html");
+		writeFileSync(
+			zoomCalcHtml,
+			`<!doctype html><html lang="en"><body style="margin:0"><p style="font-size:calc(8px + 0.5rem);white-space:nowrap;margin:0">${"W".repeat(48)}</p></body></html>`,
+		);
+		const zoomCalc = await auditTarget(zoomCalcHtml, { widths: [1280], zoom: 200, reducedMotion: false });
+		assert.ok(zoomCalc.errors.some((f) => f.id === "horizontal-overflow" && f.pass === "zoom-200"), JSON.stringify(zoomCalc.errors));
+		assert.equal(zoomCalc.environment.zoomIncomplete, 0);
 
 		const zoomImpHtml = join(tmp, "zoom-important.html");
 		writeFileSync(
