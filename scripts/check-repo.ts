@@ -209,6 +209,107 @@ function decodeTarget(target: string): string {
 	}
 }
 
+const ADOPTED_SKILLS = "third-party/adopted-skills.json";
+const SPDX_TOKEN = /\b(?:MIT|BSD-[23]-Clause|Apache-2\.0|CC-BY-4\.0|CC-BY-SA-4\.0|CC0-1\.0|OFL-1\.1|ISC|MPL-2\.0|Unlicense|[AL]?GPL-[23]\.0(?:-only|-or-later)?)\b/g;
+
+interface AdoptedUpstream {
+	source?: string;
+	license?: string;
+	retained_license_path?: string;
+}
+
+interface AdoptedSkillRecord {
+	license?: string;
+	license_path?: string;
+	license_paths?: string[];
+	additional_license_paths?: string[];
+	upstreams?: AdoptedUpstream[];
+}
+
+interface AdoptedSkillsFile {
+	license?: string;
+	skills?: Record<string, AdoptedSkillRecord>;
+}
+
+function licenseSection(text: string): { text: string; line: number } | null {
+	const lines = text.split("\n");
+	const start = lines.findIndex((line) => /^##\s+(?:License|라이선스)\s*$/.test(line.trim()));
+	if (start < 0) return null;
+	const endRel = lines.slice(start + 1).findIndex((line) => /^##\s+/.test(line));
+	const end = endRel < 0 ? lines.length : start + 1 + endRel;
+	return { text: lines.slice(start, end).join("\n"), line: start + 1 };
+}
+
+function repoSlug(url: string): string {
+	const match = /github\.com\/([^/\s]+\/[^/\s#?]+)/i.exec(url);
+	return match?.[1]?.replace(/\.git$/i, "") ?? url;
+}
+
+/**
+ * Every license type and non-MIT upstream recorded in `third-party/adopted-skills.json` must be reflected in the
+ * License section of `README.md` and `README.ko.md`, and every referenced notice file must exist on disk.
+ */
+export function checkReadmeLicenses(repo: string): Problem[] {
+	const manifestPath = join(repo, ADOPTED_SKILLS);
+	if (!existsSync(manifestPath)) return [];
+	const problems: Problem[] = [];
+	let manifest: AdoptedSkillsFile;
+	try {
+		manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as AdoptedSkillsFile;
+	} catch (error) {
+		return [{ path: ADOPTED_SKILLS, line: 1, message: `Not valid JSON (${(error as Error).message}). Fix the syntax.` }];
+	}
+	const licenses = new Set<string>();
+	const nonMitUpstreams = new Map<string, string>();
+	const addTokens = (raw: string | undefined) => {
+		if (!raw) return;
+		for (const match of raw.matchAll(SPDX_TOKEN)) licenses.add(match[0]);
+	};
+	addTokens(manifest.license);
+	for (const [skillName, record] of Object.entries(manifest.skills ?? {})) {
+		addTokens(record.license);
+		const noticePaths = [
+			...(record.license_path ? [record.license_path] : []),
+			...(record.license_paths ?? []),
+			...(record.additional_license_paths ?? []),
+			...(record.upstreams ?? []).flatMap((u) => (u.retained_license_path ? [u.retained_license_path] : [])),
+		];
+		for (const notice of noticePaths) {
+			if (!existsSync(join(repo, notice))) {
+				problems.push({ path: ADOPTED_SKILLS, line: 1, message: `\`${skillName}\` references missing notice file \`${notice}\`. Restore the file or update ${ADOPTED_SKILLS}.` });
+			}
+		}
+		for (const upstream of record.upstreams ?? []) {
+			if (upstream.license) {
+				addTokens(upstream.license);
+				if (upstream.license !== "MIT" && upstream.source) {
+					nonMitUpstreams.set(repoSlug(upstream.source), upstream.license);
+				}
+			}
+		}
+	}
+	for (const readme of ["README.md", "README.ko.md"]) {
+		const full = join(repo, readme);
+		if (!existsSync(full)) continue;
+		const section = licenseSection(readFileSync(full, "utf8"));
+		if (!section) {
+			problems.push({ path: readme, line: 1, message: `Missing a \`## License\` / \`## 라이선스\` section summarizing ${ADOPTED_SKILLS}.` });
+			continue;
+		}
+		for (const id of [...licenses].sort()) {
+			if (!section.text.includes(id)) {
+				problems.push({ path: readme, line: section.line, message: `License section omits \`${id}\`, which ${ADOPTED_SKILLS} records. Add \`${id}\` to ${readme}.` });
+			}
+		}
+		for (const [slug, license] of [...nonMitUpstreams.entries()].sort()) {
+			if (!section.text.includes(slug)) {
+				problems.push({ path: readme, line: section.line, message: `License section omits non-MIT upstream \`${slug}\` (${license}) from ${ADOPTED_SKILLS}. Name it in ${readme}.` });
+			}
+		}
+	}
+	return problems;
+}
+
 export function checkRepo(repo: string): Problem[] {
 	const problems: Problem[] = [];
 	// Shared skills this checkout installs, and the project-local skills agents read while working here.
@@ -223,6 +324,7 @@ export function checkRepo(repo: string): Problem[] {
 
 	problems.push(...checkEvals(repo));
 	problems.push(...checkSkillLinks(repo));
+	problems.push(...checkReadmeLicenses(repo));
 
 	const roots = readdirSync(repo, { withFileTypes: true });
 	const files = roots.filter((entry) => entry.isFile() && entry.name.endsWith(".md")).map((entry) => entry.name);
@@ -245,5 +347,5 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
 		console.error(`check-repo: ${problems.length} problem${problems.length === 1 ? "" : "s"}`);
 		process.exit(1);
 	}
-	console.log("check-repo: skill frontmatter, skill cases, skill dependencies, and relative links are consistent");
+	console.log("check-repo: skill frontmatter, skill cases, skill dependencies, README licenses, and relative links are consistent");
 }

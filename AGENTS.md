@@ -46,6 +46,7 @@ A rule that a check can enforce lives in the check, not in prose. This table pai
 | A skill carries cases the skill-eval runner can execute (`evals/evals.json`), or is still listed in `scripts/evals-owed.txt`, which only shrinks. | `scripts/check-repo.ts` (`mise run rules`) |
 | A relative Markdown link points at a file that exists. | `scripts/check-repo.ts` (`mise run rules`) |
 | A skill's files link only inside `skills/`, and its `metadata.requires` lists exactly the other skills they link to. | `scripts/check-repo.ts` (`mise run rules`) |
+| Every license type, non-MIT upstream, and notice file in `third-party/adopted-skills.json` is reflected in `README.md` and `README.ko.md` and exists on disk. | `scripts/check-repo.ts` (`mise run rules`) |
 | The tracked plugin files match their sources. | `node plugin/build.mjs --host claude --check` (`mise run check`) |
 | `harness-mode` and the merge guard read the full-send allowlist the same way. | `plugin/hooks/allowlist.property.test.mjs` |
 | Code comments follow the code rule in [`plugin/rules/common.md`](plugin/rules/common.md). | `judgment` (the `code-review` skill's comment baseline) |

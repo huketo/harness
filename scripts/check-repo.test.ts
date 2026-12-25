@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { checkEvals, checkFrontmatter, checkRepo, checkSkillLinks, EVALS_OWED, relativeLinks } from "./check-repo.ts";
+import { checkEvals, checkFrontmatter, checkReadmeLicenses, checkRepo, checkSkillLinks, EVALS_OWED, relativeLinks } from "./check-repo.ts";
 import { skillRequires } from "./skill-requires.ts";
 
 function repoWith(files: Record<string, string>): string {
@@ -214,4 +214,44 @@ test("reads metadata.requires as space-separated names, quoted or not", () => {
 	assert.deepEqual(skillRequires("---\nname: a\nmetadata:\n  version: \"1\"\n\n  requires: b\n---\n"), ["b"]);
 	assert.deepEqual(skillRequires("---\nname: a\nmetadata:\n  summary: |\n    requires: b\n---\n"), []);
 	assert.deepEqual(skillRequires("---\nname: a\nmetadata:\n    # dependencies\n  requires: b\n---\n"), ["b"]);
+});
+
+test("requires README License sections to match adopted-skills.json licenses, non-MIT upstreams, and notice files", () => {
+	const manifest = JSON.stringify({
+		license: "MIT",
+		skills: {
+			demo: {
+				license: "MIT AND BSD-3-Clause AND CC-BY-4.0",
+				license_paths: ["skills/demo/LICENSE.unslop"],
+				upstreams: [
+					{ source: "https://github.com/org/bsd-lib", license: "BSD-3-Clause" },
+					{ source: "https://github.com/org/cc-lib", license: "CC-BY-4.0", retained_license_path: "skills/demo/LICENSE.unslop" },
+				],
+			},
+		},
+	});
+	const incomplete = repoWith({
+		"third-party/adopted-skills.json": manifest,
+		"README.md": "# Demo\n\n## License\n\nMIT only.\n",
+		"README.ko.md": "# Demo\n\n## 라이선스\n\nMIT, BSD-3-Clause (org/bsd-lib).\n",
+	});
+	const complete = repoWith({
+		"third-party/adopted-skills.json": manifest,
+		"skills/demo/LICENSE.unslop": "CC BY 4.0\n",
+		"README.md": "# Demo\n\n## License\n\nMIT, BSD-3-Clause (org/bsd-lib), CC-BY-4.0 (org/cc-lib).\n",
+		"README.ko.md": "# Demo\n\n## 라이선스\n\nMIT, BSD-3-Clause (org/bsd-lib), CC-BY-4.0 (org/cc-lib).\n",
+	});
+	try {
+		const problems = checkReadmeLicenses(incomplete).map(({ path, message }) => `${path}: ${message}`);
+		assert.ok(problems.some((p) => p.includes("missing notice file `skills/demo/LICENSE.unslop`")));
+		assert.ok(problems.some((p) => p.startsWith("README.md:") && p.includes("BSD-3-Clause")));
+		assert.ok(problems.some((p) => p.startsWith("README.md:") && p.includes("CC-BY-4.0")));
+		assert.ok(problems.some((p) => p.startsWith("README.md:") && p.includes("org/bsd-lib")));
+		assert.ok(problems.some((p) => p.startsWith("README.ko.md:") && p.includes("CC-BY-4.0")));
+		assert.ok(problems.some((p) => p.startsWith("README.ko.md:") && p.includes("org/cc-lib")));
+		assert.deepEqual(checkReadmeLicenses(complete), []);
+	} finally {
+		rmSync(incomplete, { recursive: true, force: true });
+		rmSync(complete, { recursive: true, force: true });
+	}
 });

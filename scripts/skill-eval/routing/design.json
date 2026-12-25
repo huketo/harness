@@ -7,7 +7,8 @@
 				"The spacing and hierarchy on our settings page feel off. Fix them.",
 				"Review the checkout flow for accessibility problems before we ship.",
 				"대시보드 카드의 글자 대비가 낮아서 읽기 어려워요. 고쳐 주세요.",
-				"이 브랜치에서 바꾼 UI를 리뷰해 줘."
+				"이 브랜치에서 바꾼 UI를 리뷰해 줘.",
+				"이 대시보드가 AI가 대충 만든 느낌이라 촌스러운데, 기능은 유지하고 자연스럽게 unslop해 줘."
 			],
 			"should_not_fire": [
 				{ "prompt": "Write a DESIGN.md that documents our color, type, and spacing rules.", "goes_to": "design-md" },
