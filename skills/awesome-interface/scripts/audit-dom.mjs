@@ -4,6 +4,7 @@
 // Original to this repository (MIT).
 import { createServer, request as httpRequest } from "node:http";
 import { connect as netConnect } from "node:net";
+import { pipeline } from "node:stream";
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, extname, isAbsolute, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -230,7 +231,7 @@ export function evaluateSnapshot(snapshot, passLabel = "default") {
 const COLLECT_SCRIPT = `(() => {
   const CJK = /[\\u3040-\\u30ff\\u3400-\\u9fff\\uac00-\\ud7af]/;
   const HANGUL = /[\\uac00-\\ud7af]/;
-  const EMOJI = /[\\p{Emoji_Presentation}\\u2728\\u2726\\u2605\\u2606\\u2764\\u26a1\\u26a0]/u;
+  const EMOJI = /(?:\\p{Emoji_Presentation}|\\p{Extended_Pictographic}\\uFE0F|[\\u2728\\u2726\\u2605\\u2606\\u2764\\u26a1\\u26a0])/u;
   const INTERACTIVE = 'a[href], button, input:not([type="hidden"]), select, textarea, [role="button"], [role="link"]';
   const clsStr = (el) => typeof el.className === "string" ? el.className : (el.getAttribute && el.getAttribute("class")) || "";
   const sel = (el) => {
@@ -382,7 +383,10 @@ const COLLECT_SCRIPT = `(() => {
     const opacityOnly = animatedProps.length > 0 && animatedProps.every((p) => p === "opacity");
     const r = target.getBoundingClientRect();
     const cls = clsStr(target);
-    const smallDot = (r.width <= 24 && r.height <= 24) || Boolean(pseudo);
+    const pr = pseudo ? getComputedStyle(target, pseudo) : null;
+    const pw = pr ? parseFloat(pr.width) || r.width : r.width;
+    const ph = pr ? parseFloat(pr.height) || r.height : r.height;
+    const smallDot = pw <= 24 && ph <= 24;
     const looksLikePulse = /pulse|ping|blink|glow|breathe/i.test(name) || (smallDot && !/spin|rotate/i.test(name));
     if (/spin|rotate/i.test(name) || /spinner/i.test(cls)) hasSpinner = true;
     infiniteAnimations.push({ selector: sel(target) + pseudo, name, looksLikePulse, opacityOnly });
@@ -457,7 +461,7 @@ const COLLECT_SCRIPT = `(() => {
         const { color, blur } = parseShadowLayer(layer);
         if (blur < 12 || !color) continue;
         const rgb = toRgb(color);
-        if (rgb && Math.max(rgb[0], rgb[1], rgb[2]) - Math.min(rgb[0], rgb[1], rgb[2]) >= 35) {
+        if (rgb && rgb[3] >= 10 && Math.max(rgb[0], rgb[1], rgb[2]) - Math.min(rgb[0], rgb[1], rgb[2]) >= 35) {
           glowOrGradientText.push({ selector: sel(el), detail: "colored glow box-shadow (" + layer.slice(0, 48) + ")" });
           break;
         }
@@ -642,6 +646,7 @@ function isEmptyInventory(inv) {
 const WIDGET_ROLES = new Set([
 	"button", "link", "tab", "menuitem", "menuitemcheckbox", "menuitemradio",
 	"switch", "checkbox", "radio", "combobox", "option", "treeitem",
+	"textbox", "searchbox", "spinbutton", "slider",
 ]);
 
 /** Query Chromium's real accessibility tree for visible buttons/links whose computed accessible name is empty. */
@@ -745,10 +750,13 @@ function startOriginProxy(allowedParsed, blockedRequests) {
 			}
 			const up = httpRequest(u, { method: req.method, headers: req.headers }, (ures) => {
 				res.writeHead(ures.statusCode || 502, ures.headers);
-				ures.pipe(res);
+				ures.on("aborted", () => res.destroy());
+				pipeline(ures, res, () => { up.destroy(); });
 			});
-			up.on("error", () => { if (!res.headersSent) res.writeHead(502); res.end(); });
-			req.pipe(up);
+			res.on("close", () => up.destroy());
+			req.on("error", () => up.destroy());
+			up.on("error", () => { if (!res.headersSent) res.writeHead(502); res.destroy(); });
+			pipeline(req, up, () => {});
 		} catch {
 			res.writeHead(403);
 			res.end();
@@ -801,7 +809,6 @@ export async function auditTarget(target, options = {}) {
 		allowedOrigin = new URL(url).origin;
 	}
 	const allowedParsed = new URL(allowedOrigin);
-	const expectedWsProto = allowedParsed.protocol === "https:" ? "wss:" : "ws:";
 	const blockedRequests = new Set();
 	const { proxy, serverUrl: proxyServerUrl } = await startOriginProxy(allowedParsed, blockedRequests);
 
@@ -855,24 +862,6 @@ export async function auditTarget(target, options = {}) {
 				colorScheme: theme === "dark" ? "dark" : "light",
 				reducedMotion: p.reducedMotion ? "reduce" : "no-preference",
 				serviceWorkers: "block",
-			});
-			if (typeof ctx.routeWebSocket !== "function") {
-				await ctx.close();
-				throw new Error("Playwright BrowserContext.routeWebSocket is required to enforce WebSocket origin guard");
-			}
-			await ctx.routeWebSocket("**", (ws) => {
-				try {
-					const wsUrl = new URL(ws.url());
-					if (wsUrl.protocol === expectedWsProto && wsUrl.host === allowedParsed.host) {
-						ws.connectToServer();
-					} else {
-						blockedRequests.add(`WS ${ws.url()} (non-allowed origin)`);
-						ws.close({ code: 1008, reason: "blocked by audit-dom local-only guard" });
-					}
-				} catch {
-					blockedRequests.add(`WS ${ws.url()} (invalid URL)`);
-					ws.close({ code: 1008, reason: "blocked by audit-dom" });
-				}
 			});
 			const page = await ctx.newPage();
 			ctx.on("page", (popup) => { popup.close().catch(() => {}); });
@@ -977,6 +966,11 @@ export async function auditTarget(target, options = {}) {
 				for (const err of passAssetErrors) failedAssets.add(err);
 				const snapshot = await page.evaluate(COLLECT_SCRIPT);
 				snapshot.unnamedInteractive = await collectBrowserUnnamedInteractive(cdp);
+				const settledUrl = new URL(page.url());
+				if (!isLocalHost(settledUrl.hostname) || settledUrl.origin !== allowedOrigin) {
+					throw new Error(`refused navigation outside allowed local origin: ${settledUrl.href}`);
+				}
+				auditedFinalUrl = settledUrl.href;
 				if (isEmptyInventory(snapshot.inventory ?? {})) {
 					throw new Error(`empty rendered inventory in pass ${p.label} for ${target} (0 chars, 0 headings, 0 buttons, 0 links)`);
 				}

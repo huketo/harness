@@ -235,6 +235,16 @@ test("browser oracle detects defects, edge cases, failed loads, and redirects ac
 		} else if (req.url === "/with-redir-css") {
 			res.writeHead(200, { "content-type": "text/html" });
 			res.end(`<!doctype html><html><head><link rel="stylesheet" href="/redir-asset.css"></head><body><h1>Wide</h1><div style="width:2000px">x</div></body></html>`);
+		} else if (req.url === "/spa-dash") {
+			res.writeHead(200, { "content-type": "text/html" });
+			res.end(`<!doctype html><html><body><div id="app">Loading</div><script>history.replaceState(null, "", "/spa-login"); document.getElementById("app").innerHTML = "<h1>Sign in</h1>";</script></body></html>`);
+		} else if (req.url === "/trunc-page") {
+			res.writeHead(200, { "content-type": "text/html" });
+			res.end(`<!doctype html><html><head><script src="/trunc.js"></script></head><body><h1>Trunc</h1></body></html>`);
+		} else if (req.url === "/trunc.js") {
+			res.writeHead(200, { "content-type": "application/javascript", "content-length": "500" });
+			res.write("console.log(");
+			req.socket.destroy();
 		} else if (req.url === "/dash") {
 			res.writeHead(302, { location: "/login" });
 			res.end();
@@ -318,6 +328,15 @@ test("browser oracle detects defects, edge cases, failed loads, and redirects ac
 		assert.ok(dashRes.environment.failedSubresources.some((s) => s.includes("/missing-logo.png")), JSON.stringify(dashRes.environment.failedSubresources));
 		assert.ok(dashRes.environment.failedSubresources.some((s) => s.includes("/api/orders")), JSON.stringify(dashRes.environment.failedSubresources));
 
+		// SPA client-side history.replaceState redirect is captured in finalUrl and redirected flag.
+		const spaRes = await auditTarget(`${base}/spa-dash`, { widths: [1280], zoom: 0, reducedMotion: false });
+		assert.equal(spaRes.environment.redirected, true);
+		assert.equal(spaRes.finalUrl, `${base}/spa-login`);
+
+		// Truncated upstream script through proxy fails fast (does not hang 30s) and reports failedAssets.
+		const truncRes = await auditTarget(`${base}/trunc-page`, { widths: [1280], zoom: 0, reducedMotion: false });
+		assert.ok(truncRes.environment.failedAssets.some((s) => s.includes("/trunc.js")), JSON.stringify(truncRes.environment.failedAssets));
+
 		const edgeHtml = join(tmp, "edge.html");
 		writeFileSync(
 			edgeHtml,
@@ -325,9 +344,12 @@ test("browser oracle detects defects, edge cases, failed loads, and redirects ac
 @keyframes appear { from { opacity: 0 } to { opacity: 1 } }
 @keyframes wobble { 50% { transform: translateX(4px); } }
 @keyframes fadePulse { 50% { opacity: 0.4; } }
+@keyframes shimmer { to { transform: translateX(100%); } }
 .multi { animation: appear 1s, wobble 2s infinite; }
 .opacity-only { animation: fadePulse 2s infinite; }
 .live::before { content: ""; display: inline-block; width: 8px; height: 8px; animation: wobble 1s infinite; }
+.card-shimmer { position: relative; width: 300px; height: 120px; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.02); }
+.card-shimmer::after { content: ""; position: absolute; inset: 0; animation: shimmer 1.5s infinite; }
 .oklch-card { width: 240px; padding: 12px; border-left: 4px solid oklch(0.606 0.25 292.7); box-shadow: 0 0 24px color-mix(in srgb, #8b5cf6 80%, white); }
 .scroll-dark { width: 120px; overflow-x: auto; white-space: nowrap; }
 @media (prefers-color-scheme: dark) { .scroll-dark::-webkit-scrollbar { display: none; } }
@@ -344,6 +366,7 @@ a.pseudo-named::before { content: "Close"; }
 <div class="multi">wobble</div>
 <div class="opacity-only">calm fade</div>
 <span class="live">Live</span>
+<div class="card-shimmer">Shimmer card</div>
 <div class="oklch-card">OKLCH accent and glow</div>
 <img id="save-img" alt="Save settings" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">
 <button id="titled" title="Close"><svg width="10" height="10"></svg></button>
@@ -352,9 +375,11 @@ a.pseudo-named::before { content: "Close"; }
 <a id="pseudolink" href="#x" class="pseudo-named"></a>
 <a id="legal" href="#l">© 2026 Acme™</a>
 <button id="next">Next ▶</button>
+<button id="gear">⚙️ Settings</button>
 <button id="hiddenonly"><span aria-hidden="true">X</span></button>
 <button id="icontag" role="tab"><svg width="10" height="10"></svg></button>
 <div id="divbtn" role="button" style="width:20px;height:20px"></div>
+<input id="unlabelled-txt" type="text">
 <dialog open>Modeless 1</dialog><dialog open>Modeless 2</dialog>
 <div class="closed-overlay"><div role="dialog" aria-modal="true">Hidden 1</div><div role="dialog" aria-modal="true">Hidden 2</div></div>
 <div class="scroll-dark">aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa</div>
@@ -368,10 +393,12 @@ a.pseudo-named::before { content: "Close"; }
 		assert.ok(edge.errors.some((f) => f.id === "reduced-motion-loop" && f.selector === "span.live::before"), JSON.stringify(edge.errors));
 		assert.ok(!edge.errors.some((f) => f.id === "reduced-motion-loop" && f.selector === "div.opacity-only"), JSON.stringify(edge.errors));
 		assert.ok(edge.advisories.some((f) => f.id === "reduced-motion-opacity-loop" && f.selector === "div.opacity-only"), JSON.stringify(edge.advisories));
+		assert.ok(!edge.advisories.some((f) => f.id === "infinite-pulse-indicator" && f.selector === "div.card-shimmer::after"), JSON.stringify(edge.advisories));
+		assert.ok(!edge.advisories.some((f) => f.id === "chrome-glow-or-gradient-text" && f.selector === "div.card-shimmer"), JSON.stringify(edge.advisories));
 		assert.ok(edge.advisories.some((f) => f.id === "decorative-left-accent-border" && f.selector === "div.oklch-card"), JSON.stringify(edge.advisories));
 		assert.ok(edge.advisories.some((f) => f.id === "chrome-glow-or-gradient-text" && f.selector === "div.oklch-card"), JSON.stringify(edge.advisories));
-		assert.equal(edge.advisories.filter((f) => f.id === "emoji-in-functional-ui").length, 0, JSON.stringify(edge.advisories));
-		assert.deepEqual(edge.errors.filter((f) => f.id === "unnamed-interactive").map((f) => f.selector).sort(), ["button#hiddenonly", "button#icontag", "div#divbtn"]);
+		assert.deepEqual(edge.advisories.filter((f) => f.id === "emoji-in-functional-ui").map((f) => f.selector), ["button#gear"]);
+		assert.deepEqual(edge.errors.filter((f) => f.id === "unnamed-interactive").map((f) => f.selector).sort(), ["button#hiddenonly", "button#icontag", "div#divbtn", "input#unlabelled-txt"]);
 		assert.equal(edge.errors.filter((f) => f.id === "stacked-dialogs").length, 0);
 		assert.equal(edge.advisories.filter((f) => f.id === "hidden-overflow-scrollbar").length, 0);
 
