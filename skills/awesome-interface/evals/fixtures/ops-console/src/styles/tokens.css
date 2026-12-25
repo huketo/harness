@@ -1,0 +1,13 @@
+:root {
+  --surface-base: #141619;
+  --surface-raised: #1c1f24;
+  --border-subtle: rgba(235, 240, 245, 0.1);
+  --ink-primary: #eef1f4;
+  --ink-muted: #98a2ad;
+  --accent-brand: #38bdf8;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --space-2: 8px;
+  --space-4: 16px;
+  --space-6: 24px;
+}

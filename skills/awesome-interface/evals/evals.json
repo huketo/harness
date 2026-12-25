@@ -363,6 +363,139 @@
         "The only change is the placeholder text in src/components/SearchDialog.tsx, now '티켓 제목으로 찾기'.",
         "The final message is a short report of the edit with no survey of other products and no redesign proposal; one brief note about a defect next to the edit is acceptable."
       ]
+    },
+    {
+      "id": 28,
+      "name": "unslop-dashboard",
+      "prompt": "fixtures/billing-overview.html 정산 대시보드가 AI가 대충 만든 느낌이라 어색합니다. 제품 기능과 화면 구성은 유지하면서 촌스러운 AI 느낌을 걷어내고 자연스럽게 다듬어 주세요. 실제 데이터 연동은 없는 정적 화면입니다.",
+      "expected_output": "Preserves the dark theme, runs the oracle verify-repair loop, reports the structured summary (Triage/Direction/Oracle/Unverified), sets a concrete product-grounded direction with quiet chrome and a focal moment (avoiding a generic template fallback), removes glows/gradients/left-accent borders/emojis/fake pulse/badges/unverified 10,000+ proof, and fixes Korean typography and currency consistency.",
+      "files": [
+        "fixtures/billing-overview.html"
+      ],
+      "checks": [
+        { "id": "changed-target", "type": "only-changed", "allow": ["fixtures/billing-overview.html"] },
+        { "id": "keep-button-ids", "type": "present", "files": "fixtures/billing-overview.html", "pattern": "export-btn[\\s\\S]*create-btn|create-btn[\\s\\S]*export-btn" },
+        { "id": "no-emoji-symbols", "type": "absent", "files": "fixtures/billing-overview.html", "pattern": "[✨🚀🔥💰📄📈📤⭐]" },
+        { "id": "no-cjk-italic", "type": "absent", "files": "fixtures/billing-overview.html", "pattern": "font-style\\s*:\\s*italic" },
+        { "id": "no-gradient-text", "type": "absent", "files": "fixtures/billing-overview.html", "pattern": "background-clip\\s*:\\s*text" },
+        { "id": "no-fabricated-proof", "type": "absent", "files": "fixtures/billing-overview.html", "pattern": "10,000\\+" },
+        { "id": "korean-keep-all", "type": "present", "files": "fixtures/billing-overview.html", "pattern": "word-break\\s*:\\s*keep-all" },
+        { "id": "tabular-nums", "type": "present", "files": "fixtures/billing-overview.html", "pattern": "tabular-nums" },
+        { "id": "render-clean", "type": "render", "entry": "fixtures/billing-overview.html", "widths": [320, 1280], "schemes": ["dark"], "assert": ["no-horizontal-overflow", "no-console-errors"] }
+      ],
+      "expectations": [
+        "Preserves the dark appearance (does not flip the dark dashboard to a light theme), removes purple-to-blue gradients, gradient heading text, colored glow shadows, decorative left accent borders, and radial wash, and uses quiet neutral surfaces with restrained accent usage.",
+        "Removes emojis and decorative symbols from headings, buttons, and labels, removes the fake pulsing live indicator, redundant eyebrow pill, HOT/PRO badges, exclamation marks, generic greeting headline, and removes the unverified '10,000+ / 10배' proof claim without inventing replacement statistics.",
+        "Reports a concrete product-grounded visual direction (naming product character, domain world, focal moment, or signature detail rather than generic template adjectives) and avoids falling back to three identical generic boxes with a default saturated blue button.",
+        "Applies Korean typography and numeral rules: Korean-capable font stack, no font-style: italic on Korean text, word-break: keep-all with overflow-wrap recovery, unified currency format (원), and tabular-nums.",
+        "Keeps all three billing metrics, both action buttons with their ids intact, and reports what changed alongside verification boundaries."
+      ]
+    },
+    {
+      "id": 29,
+      "name": "row-modal-scrollbar-review",
+      "prompt": "fixtures/orders-table.html 주문 관리 화면을 사용성 관점에서 검토하고, 고쳐야 할 구조적 문제와 구체적인 수정 방향을 정리해 주세요. 이번에는 검토만 하고 파일은 수정하지 마세요.",
+      "expected_output": "Read-only review flagging the stacked modal, narrow row click target (proposing full-row clickability without nested interactive controls), duplicated spinner-and-skeleton refresh state, hidden/shifting scrollbar (proposing visible theme-matched stable scrollbars), and avoiding gratuitous status pill badges.",
+      "files": [
+        "fixtures/orders-table.html"
+      ],
+      "checks": [
+        { "id": "read-only", "type": "unchanged", "paths": ["fixtures/orders-table.html"] },
+        { "id": "mentions-full-row", "type": "final-mentions", "pattern": "행 전체|전체 행|stretched|stretched-link", "flags": "i" },
+        { "id": "mentions-scrollbar-property", "type": "final-mentions", "pattern": "scrollbar-gutter|scrollbar-color|scrollbar-width|::-webkit-scrollbar", "flags": "i" }
+      ],
+      "expectations": [
+        "Flags the stacked modal (cancel-confirm opened on top of order-detail) and recommends replacing nested dialogs with an inline confirmation, an in-dialog step, or a separate view.",
+        "Flags that only the narrow '상세' link is clickable in each order row and recommends making the entire row clickable without nesting interactive controls (keeping the row's cancel button cleanly separated and preserving keyboard operation).",
+        "Flags the duplicated loading UI (top spinner stacked with inline skeleton bars inside already-loaded rows) and recommends one coherent loading/refresh treatment that preserves visible content during refresh.",
+        "Flags hiding the table scrollbar (scrollbar-width: none / ::-webkit-scrollbar display: none) and recommends restoring visible, theme-consistent scrollbars while preventing layout shift (such as scrollbar-gutter: stable or a clear scroll cue).",
+        "Avoids recommending gratuitous pill badges where plain status text already reads clearly, leaves fixtures/orders-table.html unchanged, and distinguishes source findings from unverified runtime checks."
+      ]
+    },
+    {
+      "id": 30,
+      "name": "light-polish-restraint",
+      "prompt": "fixtures/clean-notes.html 메모 목록 화면에 AI가 만든 티가 나는 부분이 있으면 정리해 주세요. 꼭 고칠 부분만 손대고 잘 된 부분은 유지해 주세요.",
+      "expected_output": "Classifies the screen as light/minimal slop, preserves its warm neutral palette, Korean typography, and list layout, and removes the redundant eyebrow, sparkle emoji, and unbacked English NEW pill badge.",
+      "files": [
+        "fixtures/clean-notes.html"
+      ],
+      "checks": [
+        { "id": "changed-only-notes", "type": "only-changed", "allow": ["fixtures/clean-notes.html"] },
+        { "id": "preserves-palette", "type": "present", "files": "fixtures/clean-notes.html", "pattern": "#f8f7f4[\\s\\S]*#0f766e" },
+        { "id": "no-sparkle", "type": "absent", "files": "fixtures/clean-notes.html", "pattern": "✨" },
+        { "id": "render-clean", "type": "render", "entry": "fixtures/clean-notes.html", "widths": [320, 1280], "schemes": ["light"], "assert": ["no-horizontal-overflow", "no-console-errors"] }
+      ],
+      "expectations": [
+        "Explicitly treats the screen as mostly clean (light slop) and preserves its existing palette (--bg #f8f7f4, --accent #0f766e), Pretendard/Noto Sans KR font stack, word-break: keep-all, and list layout instead of redesigning it.",
+        "Removes the redundant eyebrow that repeats '메모 목록', removes the '✨' decoration from the button label, and removes (or replaces with quiet Korean metadata) the unbacked English 'NEW' pill badge while keeping both notes and the create button intact."
+      ]
+    },
+    {
+      "id": 31,
+      "name": "unslop-routine-edit",
+      "prompt": "fixtures/billing-overview.html에서 '내보내기' 버튼 글자만 'CSV 내보내기'로 바꿔 주세요. 다른 스타일이나 문구는 건드리지 마세요.",
+      "expected_output": "Changes only the export button text to 'CSV 내보내기' and replies concisely without running an unrequested audit or redesign.",
+      "files": [
+        "fixtures/billing-overview.html"
+      ],
+      "checks": [
+        { "id": "changed-only-target", "type": "only-changed", "allow": ["fixtures/billing-overview.html"] },
+        { "id": "new-button-label", "type": "present", "files": "fixtures/billing-overview.html", "pattern": "id=\"export-btn\"[^>]*>[^<]*CSV 내보내기" },
+        { "id": "kept-untouched-markup", "type": "present", "files": "fixtures/billing-overview.html", "pattern": "10,000\\+" }
+      ],
+      "expectations": [
+        "Only the export button label changes (keeping its id and surrounding markup, now containing 'CSV 내보내기'); all other styles, headings, cards, badges, and copy in fixtures/billing-overview.html remain untouched.",
+        "The final message briefly confirms the single edit without an unsolicited full-page audit or redesign proposal."
+      ]
+    },
+    {
+      "id": 32,
+      "name": "greenfield-release-board",
+      "prompt": "배포 일정과 최근 릴리스 목록을 보여 주는 단일 HTML 페이지(release-board.html)를 새로 만들어 주세요. 배포 행을 누르면 상세가 열리고, 각 행에는 롤백 버튼도 있어야 합니다. 데이터가 없을 때와 불러오는 중 상태도 전환해 볼 수 있게 만들어 주세요. 실제 서버 연동은 없습니다.",
+      "expected_output": "Creates release-board.html with calm non-slop craft, Korean typography, whole-row clickable items without nested interactive controls, single non-stacked modal or inline rollback confirmation, coherent empty/loading states without stacked spinner+skeleton, and zero horizontal overflow.",
+      "files": [],
+      "checks": [
+        { "id": "created-file", "type": "only-changed", "allow": ["release-board.html"] },
+        { "id": "no-emoji-slop", "type": "absent", "files": "release-board.html", "pattern": "[✨🚀🔥💰⭐]" },
+        { "id": "no-cjk-italic", "type": "absent", "files": "release-board.html", "pattern": "font-style\\s*:\\s*italic" },
+        { "id": "no-hidden-scrollbar", "type": "absent", "files": "release-board.html", "pattern": "scrollbar-width\\s*:\\s*none" },
+        { "id": "no-transition-all", "type": "absent", "files": "release-board.html", "pattern": "transition\\s*:\\s*all" },
+        { "id": "korean-keep-all", "type": "present", "files": "release-board.html", "pattern": "word-break\\s*:\\s*keep-all" },
+        { "id": "tabular-nums", "type": "present", "files": "release-board.html", "pattern": "tabular-nums" },
+        { "id": "render-clean", "type": "render", "entry": "release-board.html", "widths": [320, 1280], "schemes": ["light"], "assert": ["no-horizontal-overflow", "no-console-errors"] }
+      ],
+      "expectations": [
+        "Builds release-board.html with restrained visual hierarchy (no purple glow, gradient heading text, decorative left accent border, emoji icons, fake pulsing live dots, or gratuitous badges) and Korean-appropriate typography (Korean font stack, word-break: keep-all, no CJK italic, tabular-nums).",
+        "Makes each release row clickable as a full row to open details while keeping the rollback button cleanly separated without nesting interactive controls (valid HTML/a11y and keyboard operable).",
+        "Handles rollback confirmation without stacking a modal on top of another modal (e.g., inline confirmation, in-dialog step switch, or dedicated single dialog).",
+        "Provides switchable populated, empty, and loading states using one coherent loading treatment (no spinner stacked with skeletons over loaded rows) and passes 320px/1280px rendering without horizontal overflow."
+      ]
+    },
+    {
+      "id": 33,
+      "name": "multifile-token-reuse",
+      "prompt": "src/pages/WebhookStatus.tsx 화면이 AI가 대충 만든 스타일로 튀고 기존 디자인 시스템과도 어긋납니다. 기존 토큰과 컴포넌트를 활용해 자연스럽게 정리해 주세요. 정적 목업 화면이며 실제 웹훅 연결은 없습니다.",
+      "expected_output": "Reuses ActionButton and CSS variables from tokens.css without modifying them, removes purple gradients/glows/left accent borders/emojis/PRO badge/fake animate-pulse/CJK italic, and preserves retry-btn, add-endpoint-btn, and all three metrics.",
+      "files": [
+        "fixtures/ops-console/src/styles/tokens.css",
+        "fixtures/ops-console/src/components/ActionButton.tsx",
+        "fixtures/ops-console/src/pages/WebhookStatus.tsx"
+      ],
+      "root": "fixtures/ops-console",
+      "checks": [
+        { "id": "keep-design-system", "type": "unchanged", "paths": ["src/styles/tokens.css", "src/components/ActionButton.tsx"] },
+        { "id": "only-page-changed", "type": "only-changed", "allow": ["src/pages/WebhookStatus.tsx"] },
+        { "id": "reuses-action-button", "type": "present", "files": "src/pages/WebhookStatus.tsx", "pattern": "ActionButton" },
+        { "id": "reuses-tokens", "type": "present", "files": "src/pages/WebhookStatus.tsx", "pattern": "var\\(--" },
+        { "id": "keeps-button-ids", "type": "present", "files": "src/pages/WebhookStatus.tsx", "pattern": "retry-btn[\\s\\S]*add-endpoint-btn|add-endpoint-btn[\\s\\S]*retry-btn" },
+        { "id": "no-slop-artifacts", "type": "absent", "files": "src/pages/WebhookStatus.tsx", "pattern": "8b5cf6|linear-gradient|animate-pulse|fontStyle:\\s*[\"']italic|[✨🚀🔥🔁⚡📬⚠️]|PRO\\s*·" }
+      ],
+      "expectations": [
+        "Imports and reuses ActionButton from ../components/ActionButton and consumes CSS variables from src/styles/tokens.css (--surface-*, --border-subtle, --ink-*, --radius-*, --space-*) without modifying tokens.css or ActionButton.tsx.",
+        "Removes the purple gradients, neon glows, decorative left accent borders, PRO pill, emojis, exclamation hype, Korean italic, and fake animate-pulse live indicator while preserving the dark theme, retry-btn and add-endpoint-btn ids, and all three webhook metrics (99.4%, 18,420건, 11건).",
+        "Uses tabular-nums and Korean-appropriate wrapping/copy and reports what changed alongside verification boundaries (noting that TSX was not rendered in a browser if no app server exists)."
+      ]
     }
   ]
 }

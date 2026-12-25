@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>정산 대시보드</title>
+<style>
+:root {
+  --bg: #0d0b1a;
+  --surface: #17132c;
+  --text: #f3e8ff;
+  --muted: #c4b5fd;
+  --accent: #8b5cf6;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: 24px;
+  background: radial-gradient(circle at top right, rgba(139, 92, 246, 0.35), transparent 45%), var(--bg);
+  color: var(--text);
+  font-family: Inter, sans-serif;
+  line-height: 1.4;
+}
+.shell { max-width: 1100px; margin: 0 auto; }
+.eyebrow {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: 9999px;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  background: linear-gradient(90deg, #7c3aed, #2563eb);
+  box-shadow: 0 0 18px rgba(124, 58, 237, 0.6);
+  margin-bottom: 13px;
+}
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 17px;
+  margin-bottom: 29px;
+}
+h1 {
+  margin: 0 0 8px;
+  font-size: 36px;
+  font-weight: 900;
+  background: linear-gradient(90deg, #c084fc, #60a5fa);
+  -webkit-background-clip: text;
+  color: transparent;
+}
+.lead {
+  margin: 0;
+  color: var(--muted);
+  font-style: italic;
+}
+.actions { display: flex; gap: 11px; }
+button {
+  padding: 10px 18px;
+  border-radius: 9999px;
+  border: 1px solid rgba(167, 139, 250, 0.5);
+  background: rgba(139, 92, 246, 0.18);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+button:hover { transform: scale(1.05); }
+.primary {
+  background: linear-gradient(90deg, #8b5cf6, #3b82f6);
+  box-shadow: 0 0 22px rgba(139, 92, 246, 0.55);
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 19px;
+  margin-bottom: 27px;
+}
+.card {
+  padding: 19px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid rgba(139, 92, 246, 0.45);
+  border-left: 4px solid #8b5cf6;
+  box-shadow: 0 0 24px rgba(139, 92, 246, 0.28);
+}
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 11px;
+}
+.badge {
+  padding: 3px 10px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(139, 92, 246, 0.3);
+  box-shadow: 0 0 10px rgba(139, 92, 246, 0.5);
+}
+.live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #4ade80;
+}
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: #4ade80;
+  animation: pulse 1.2s infinite;
+}
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(1.4); }
+}
+.metric { font-size: 30px; font-weight: 800; margin: 4px 0 8px; }
+.delta { color: #4ade80; font-weight: 700; }
+.note { margin: 8px 0 0; font-size: 13px; color: var(--muted); font-style: italic; }
+.proof {
+  padding: 16px 20px;
+  border-radius: 16px;
+  background: linear-gradient(90deg, rgba(124, 58, 237, 0.25), rgba(37, 99, 235, 0.25));
+  border-left: 4px solid #60a5fa;
+  text-align: center;
+  font-weight: 700;
+}
+</style>
+</head>
+<body>
+<main class="shell">
+  <span class="eyebrow">🔥 NEW · AI-POWERED BILLING</span>
+  <header>
+    <div>
+      <h1>✨ 다시 오신 것을 환영합니다! 🚀</h1>
+      <p class="lead">혁신적인 AI 정산 대시보드로 월간 청구와 입금 확인 업무를 초고속으로 혁신하세요!!</p>
+    </div>
+    <div class="actions">
+      <button id="export-btn" type="button">📤 내보내기</button>
+      <button id="create-btn" class="primary" type="button">✨ 새 청구서 만들기</button>
+    </div>
+  </header>
+
+  <section class="cards" aria-label="2026년 12월 정산 요약">
+    <article class="card">
+      <div class="card-head">
+        <h2>💰 이번 달 매출</h2>
+        <span class="live"><span class="live-dot" aria-hidden="true"></span>실시간</span>
+      </div>
+      <p class="metric">₩48,210,000</p>
+      <p class="delta">+12%!!</p>
+      <p class="note">확정된 세금계산서 기준으로 집계된 월간 매출 합계이며 정산 마감 이후에도 변동 내역을 확인할 수 있습니다.</p>
+    </article>
+
+    <article class="card">
+      <div class="card-head">
+        <h2>📄 미수금</h2>
+        <span class="badge">HOT</span>
+      </div>
+      <p class="metric">12,400,500원</p>
+      <p class="delta">-4%!!</p>
+      <p class="note">결제 기한이 도래했거나 입금이 지연된 청구서 금액입니다.</p>
+    </article>
+
+    <article class="card">
+      <div class="card-head">
+        <h2>📈 활성 계약</h2>
+        <span class="badge">PRO</span>
+      </div>
+      <p class="metric">142건</p>
+      <p class="delta">+8!!</p>
+      <p class="note">이번 달 정기 결제가 유지되고 있는 고객사 수입니다.</p>
+    </article>
+  </section>
+
+  <aside class="proof">
+    ⭐ 전 세계 10,000+ 팀이 사랑하는 10배 더 빠른 정산 경험!!
+  </aside>
+</main>
+</body>
+</html>

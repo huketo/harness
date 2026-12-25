@@ -76,6 +76,14 @@ flowchart LR
 
 ## 라이선스
 
-[MIT](LICENSE)입니다. 편입한 구성 요소는 각자의 고지를 유지하며, 출처는 [adopted-skills.json](third-party/adopted-skills.json)에 기록되어 있습니다. 이 저장소는 이슈, 풀 리퀘스트, 지원 요청을 받지 않습니다. 라이선스에 따라 포크해서 쓸 수 있습니다. 자세한 정책은 [CONTRIBUTING.md](CONTRIBUTING.md)에 있습니다.
+저장소가 직접 작성한 코드와 스킬은 [MIT](LICENSE)입니다. 편입한 구성 요소는 각자의 고지를 유지하며, 모든 스킬의 전체 출처 기록은 [adopted-skills.json](third-party/adopted-skills.json)에 있습니다. 이 저장소에 포함된 라이선스 종류는 다음과 같습니다.
+
+- **MIT**: 루트 저장소([LICENSE](LICENSE))와 대부분의 편입 스킬 및 패치. 각 스킬 디렉터리에 개별 `LICENSE*` 파일을 유지합니다.
+- **BSD-3-Clause**: [`awesome-interface`](skills/awesome-interface/)의 UX 라이팅 원칙([toss/apps-in-toss-harness](https://github.com/toss/apps-in-toss-harness) 개작, [고지](skills/awesome-interface/LICENSE.toss-apps-in-toss-harness)).
+- **CC-BY-4.0**: [`awesome-interface`](skills/awesome-interface/)의 AI 슬롭 정리 절차와 CJK 타이포그래피 규칙([heydamir/unslop](https://github.com/heydamir/unslop), Damir Sokolovsky `@heydamir` 개작, [고지](skills/awesome-interface/LICENSE.unslop)).
+- **CC0-1.0**: [`diagram-design`](skills/diagram-design/)에 포함된 브랜드 아이콘 경로([simple-icons/simple-icons](https://github.com/simple-icons/simple-icons) 재배포, [`references/primitive-icons.md`](skills/diagram-design/references/primitive-icons.md) 참고).
+- **OFL-1.1** (재배포하지 않음): [`awesome-slides`](skills/awesome-slides/)가 빌드 시 내려받는 한글 폰트에 각 폰트의 OFL-1.1 약관이 적용됩니다.
+
+이 저장소는 이슈, 풀 리퀘스트, 지원 요청을 받지 않습니다. 해당 라이선스에 따라 포크해서 쓸 수 있습니다. 자세한 정책은 [CONTRIBUTING.md](CONTRIBUTING.md)에 있습니다.
 
 코딩 에이전트는 [AGENTS.md](AGENTS.md)에서 시작합니다. 언어 전환과 빠른 시작의 배치는 [oh-my-hermes](https://github.com/rlaope/oh-my-hermes)의 구조를 참고했습니다.

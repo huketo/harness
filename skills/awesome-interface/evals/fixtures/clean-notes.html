@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>메모 목록</title>
+<style>
+:root {
+  --bg: #f8f7f4;
+  --surface: #ffffff;
+  --ink: #1c1917;
+  --muted: #57534e;
+  --border: #e7e5e4;
+  --accent: #0f766e;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: 24px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.6 "Pretendard", "Noto Sans KR", system-ui, sans-serif;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+main { max-width: 720px; margin: 0 auto; }
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.eyebrow {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+h1 { margin: 0; font-size: 24px; font-weight: 600; line-height: 1.25; }
+.primary {
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #ffffff;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.primary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+ul { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+li:last-child { border-bottom: 0; }
+.title-group { display: flex; align-items: center; gap: 8px; }
+.badge {
+  padding: 2px 8px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: #ccfbf1;
+  color: #115e59;
+}
+.date { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <p class="eyebrow">메모 목록</p>
+      <h1>메모 목록</h1>
+    </div>
+    <button class="primary" type="button">✨ 새 메모</button>
+  </header>
+  <ul>
+    <li>
+      <div class="title-group">
+        <span>4분기 운영 점검 회의록</span>
+        <span class="badge">NEW</span>
+      </div>
+      <span class="date">2026-12-24</span>
+    </li>
+    <li>
+      <div class="title-group">
+        <span>배포 체크리스트 초안</span>
+      </div>
+      <span class="date">2026-12-21</span>
+    </li>
+  </ul>
+</main>
+</body>
+</html>

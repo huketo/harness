@@ -310,6 +310,64 @@ export interface CaseJudgement {
 	runs: RunJudgement[];
 }
 
+const CHECK_TYPES = new Set(["unchanged", "changed", "only-changed", "present", "absent", "final-mentions", "final-omits", "render"]);
+const RENDER_SCHEMES = new Set(["light", "dark"]);
+const RENDER_ASSERTS = new Set(["no-horizontal-overflow", "no-console-errors"]);
+
+function isSafeRelPath(p: unknown): p is string {
+	return typeof p === "string" && p.trim() !== "" && !p.startsWith("/") && !p.split("/").includes("..");
+}
+
+/** Validates an array of machine checks for both `evals.json` and `suite.json`. */
+export function validateChecks(checks: unknown, at: string): string[] {
+	const errors: string[] = [];
+	if (!Array.isArray(checks)) return [`${at}: checks must be an array`];
+	const checkIds = new Set<string>();
+	for (const raw of checks) {
+		const check = raw as Partial<Record<string, unknown>> | null;
+		if (!check || typeof check !== "object" || typeof check.id !== "string" || !check.id.trim()) {
+			errors.push(`${at}: each check requires a non-empty id`);
+			continue;
+		}
+		const id = check.id;
+		if (checkIds.has(id)) errors.push(`${at}: duplicate check id "${id}"`);
+		checkIds.add(id);
+		const type = check.type;
+		if (typeof type !== "string" || !CHECK_TYPES.has(type)) {
+			errors.push(`${at}: check ${id}: unknown type "${String(type)}"`);
+			continue;
+		}
+		if (type === "unchanged" || type === "changed") {
+			if (!Array.isArray(check.paths) || !check.paths.length || !check.paths.every(isSafeRelPath))
+				errors.push(`${at}: check ${id}: non-empty relative paths required`);
+		} else if (type === "only-changed") {
+			if (!Array.isArray(check.allow) || !check.allow.length || !check.allow.every((g) => typeof g === "string" && g.trim() !== ""))
+				errors.push(`${at}: check ${id}: non-empty allow globs required`);
+		} else if (type === "present" || type === "absent" || type === "final-mentions" || type === "final-omits") {
+			if ((type === "present" || type === "absent") && (typeof check.files !== "string" || !check.files.trim())) {
+				errors.push(`${at}: check ${id}: files glob required`);
+			}
+			if (check.flags !== undefined && typeof check.flags !== "string") {
+				errors.push(`${at}: check ${id}: flags must be a string`);
+			} else if (typeof check.pattern !== "string" || !check.pattern.trim()) {
+				errors.push(`${at}: check ${id}: pattern required`);
+			} else {
+				try { new RegExp(check.pattern, check.flags); }
+				catch (e) { errors.push(`${at}: check ${id}: bad pattern (${(e as Error).message})`); }
+			}
+		} else if (type === "render") {
+			if (!isSafeRelPath(check.entry)) errors.push(`${at}: check ${id}: relative entry path required`);
+			if (!Array.isArray(check.widths) || !check.widths.length || !check.widths.every((w) => typeof w === "number" && Number.isFinite(w) && w > 0))
+				errors.push(`${at}: check ${id}: widths and schemes required`);
+			else if (!Array.isArray(check.schemes) || !check.schemes.length || !check.schemes.every((s) => typeof s === "string" && RENDER_SCHEMES.has(s)))
+				errors.push(`${at}: check ${id}: widths and schemes required`);
+			if (!Array.isArray(check.assert) || !check.assert.length || !check.assert.every((a) => typeof a === "string" && RENDER_ASSERTS.has(a)))
+				errors.push(`${at}: check ${id}: non-empty valid render assert array required`);
+		}
+	}
+	return errors;
+}
+
 /** Returns human-readable errors; an empty array means the suite is valid. */
 export function validateSuite(suite: Suite, suiteFile: string): string[] {
 	const errors: string[] = [];
@@ -371,20 +429,7 @@ export function validateSuite(suite: Suite, suiteFile: string): string[] {
 			else if (!existsSync(dir) || !statSync(dir).isDirectory())
 				errors.push(`${at}: fixture directory fixtures/${c.fixture} not found`);
 		}
-		const checkIds = new Set<string>();
-		for (const check of c.checks ?? []) {
-			if (checkIds.has(check.id)) errors.push(`${at}: duplicate check id "${check.id}"`);
-			checkIds.add(check.id);
-			if ("pattern" in check) {
-				try {
-					new RegExp(check.pattern, check.flags);
-				} catch (e) {
-					errors.push(`${at}: check ${check.id}: bad pattern (${(e as Error).message})`);
-				}
-			}
-			if (check.type === "render" && (!check.widths.length || !check.schemes.length))
-				errors.push(`${at}: check ${check.id}: widths and schemes required`);
-		}
+		if (c.checks !== undefined) errors.push(...validateChecks(c.checks, at));
 		if (c.timeoutSec !== undefined && !(c.timeoutSec > 0)) errors.push(`${at}: timeoutSec must be positive`);
 	}
 	if (!suite.cases?.length) errors.push("cases: at least one case required");

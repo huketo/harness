@@ -1,7 +1,9 @@
 ---
 name: awesome-interface
-description: "Design, improve, and review product interfaces: accessibility, layout, UI copy, typography, color systems, visual polish, web motion and gestures, mobile-web behavior. Use for new UI art direction, authorized redesigns, focused UI fixes, palettes, complete screen or flow reviews, and explicitly requested UI change reviews, stress tests, design alternatives, interface explanations, or research into how other products solve a UI problem. Not for image generation, screenshot-to-code implementation, design-system documentation or token mapping reports, native-platform animation APIs, API interface design, or backend-only code review."
-license: MIT
+description: "Design, improve, and review product interfaces: accessibility, layout, UI copy, typography, color systems, visual polish, web motion and gestures, mobile-web behavior. Use for new UI art direction, authorized redesigns, unslopping AI-generated UI, focused UI fixes, palettes, complete screen or flow reviews, and explicitly requested UI change reviews, stress tests, design alternatives, interface explanations, or research into how other products solve a UI problem. Not for image generation, screenshot-to-code implementation, design-system documentation or token mapping reports, native-platform animation APIs, API interface design, or backend-only code review."
+license: MIT AND BSD-3-Clause AND CC-BY-4.0
+metadata:
+  notices: "LICENSE, LICENSE.emilkowalski, LICENSE.taste-skill, LICENSE.toss-apps-in-toss-harness, LICENSE.design-how, LICENSE.unslop (heydamir/unslop by Damir Sokolovsky, CC BY 4.0)"
 ---
 
 # Awesome interface
@@ -23,6 +25,7 @@ Use the user's language and existing product voice. Preserve deliberate density,
 | Build, improve, or fix a specific UI concern; generate a palette or product copy | Load the relevant domains below, implement within scope, then verify the changed surface. No review report is required unless requested. |
 | Create a new screen or site that needs visual direction | [Art direction](references/art-direction.md), then only the domains needed to implement the brief. Skip this workflow for a bounded component fix. |
 | Redesign an existing interface | [Redesign](references/redesign.md) to establish what is preserved and what may change, then the affected domains. “Improve” alone is not permission to replace the brand or information architecture. |
+| Clean up or unslop AI-generated UI | [Unslop](references/unslop.md) to audit tells, triage change scope (heavy/light/none), set a product-grounded direction when needed, and apply only the affected domains. |
 | Review a screen, component, or complete flow | [Review](references/review.md) and [report format](assets/review-format.md). For a comprehensive review, load all six domains in the listed order. |
 | Review UI changes in a branch, PR, commit range, or uncommitted work | [Change review](references/change-review.md), [review](references/review.md), and [report format](assets/review-format.md). Resolve the change scope internally; do not ask the user to invoke another skill. |
 | Deliberately stress a component with hostile content, sizes, or states | [Stress test](references/stress-test.md), plus domains implicated by the component. Use an isolated local fixture, not production data. |
@@ -36,7 +39,7 @@ Separate deliverables have separate owners: `imagegen` generates UI or brand ima
 
 ## 3. Load only the domains needed
 
-The links below are the authoritative rules. Read the relevant document before applying it; add another only when its rule is involved in the request or an observed failure. Cross-domain effects do not justify an unsolicited whole-product audit. When a request names a pattern or symptom rather than a domain, such as declutter, spacing, imagery, a navigation dropdown, an arrow shift button or a reveal hero, the [playbook](references/playbook.md) routes it to the owning section and holds the recipes.
+The links below are the authoritative rules. Read the relevant document before applying it; add another only when its rule is involved in the request or an observed failure. Cross-domain effects do not justify an unsolicited whole-product audit. When a request names a pattern or symptom rather than a domain, such as declutter, unslop, spacing, imagery, a navigation dropdown, an arrow shift button or a reveal hero, the [playbook](references/playbook.md) routes it to the owning section and holds the recipes.
 
 | Domain | Read when |
 | --- | --- |
@@ -60,7 +63,7 @@ For creation, apply the relevant domain guidance during implementation rather th
 
 Exercise the relevant existing preview or runtime. Inspect rendered states when layout, motion, contrast, focus, or interaction determines the result. For changed interactive web UI, check keyboard operation and the supported narrow-width state; include empty/loading/error and reduced-motion states where the change reaches them. Separate 320px reflow from 200% zoom rather than claiming one proves both.
 
-Use available browser/runtime tools rather than prescribing a specific automation package. For before-and-after screenshots of a locally served web surface with its writes blocked, use the bundled scripts as [capture and compare](references/review.md#capture-and-compare) describes. When the runtime is unavailable, do the reachable source checks and identify the unverified states. Source inspection cannot prove visual correctness; a screenshot cannot prove keyboard behavior. Do not invent passing measurements or runtime output.
+Use available browser/runtime tools rather than prescribing a specific automation package. For locally served web surfaces or HTML files, use [`scripts/audit-dom.mjs`](scripts/audit-dom.mjs) for deterministic DOM, computed-style, and loaded-state checks (320px, 1280px, simulated 200% text scaling, reduced motion), and use [`scripts/capture.mjs`](scripts/capture.mjs) and [`scripts/pixdiff.mjs`](scripts/pixdiff.mjs) for guarded before-and-after captures as [capture and compare](references/review.md#capture-and-compare) describes. When the runtime is unavailable, do the reachable source checks and identify the unverified states. Source inspection cannot prove visual correctness; a screenshot cannot prove keyboard behavior. Do not invent passing measurements or runtime output.
 
 Size the answer to the question. A naming, choice or short explanation question gets a direct answer at the length the user asked for, without unrequested implementation, requirements or tool lists. State versions, release dates, download counts or maintenance status only when checked in this session against a source you name, such as the lockfile, registry or release page; otherwise omit them or mark them unverified.
 

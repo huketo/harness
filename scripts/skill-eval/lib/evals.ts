@@ -6,7 +6,7 @@
 
 import { cpSync, lstatSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, normalize, relative } from "node:path";
-import { KEY_PATTERN, type Arm, type Case, type Suite } from "./schema.ts";
+import { KEY_PATTERN, type Arm, type Case, type Check, type Suite, validateChecks } from "./schema.ts";
 
 export interface EvalCase {
 	id: number | string;
@@ -22,6 +22,8 @@ export interface EvalCase {
 	root?: string;
 	/** Pass/fail statements the judge decides. */
 	expectations: string[];
+	/** Optional deterministic machine checks executed by grade.ts. */
+	checks?: Check[];
 	/** Agent wall-clock limit in seconds; the runner's default applies when absent. */
 	timeout_sec?: number;
 }
@@ -83,6 +85,7 @@ export function validateEvals(data: unknown, skillDir: string): string[] {
 			errors.push(`${at}: expectations must be a non-empty array of pass/fail statements`);
 		if (entry.timeout_sec !== undefined && !(Number.isInteger(entry.timeout_sec) && entry.timeout_sec > 0 && entry.timeout_sec <= MAX_TIMEOUT_SEC))
 			errors.push(`${at}: timeout_sec must be a whole number of seconds from 1 to ${MAX_TIMEOUT_SEC}`);
+		if (entry.checks !== undefined) errors.push(...validateChecks(entry.checks, at));
 		if (!Array.isArray(entry.files) || !entry.files.every(text)) {
 			errors.push(`${at}: files must be an array of paths relative to evals/ (use [] for none)`);
 			continue;
@@ -125,7 +128,7 @@ export function suiteFromEvals(file: EvalsFile, options: SuiteOptions): Suite {
 		arms: Object.keys(arms),
 		expectations: entry.expectations,
 		rubric: [entry.expected_output],
-		checks: [],
+		checks: entry.checks ?? [],
 		...(entry.timeout_sec === undefined ? {} : { timeoutSec: entry.timeout_sec }),
 	}));
 	return { suite: `${file.skill_name}-cases`, version: 1, sources: {}, arms, cases };

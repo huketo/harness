@@ -200,3 +200,25 @@ test("pixdiff finds the one element changed between a before and an after captur
 	assert.match(r.out, /bbox \d+,\d+ 120x60/);
 	assert.ok(existsSync(join(shots, "home-after-390.diff.png")), r.out);
 });
+
+test("omitting --out creates a unique temporary capture directory automatically", BROWSER_CASE, async (t) => {
+	if (noBrowser) return t.skip(noBrowser);
+	const r = await capture("--kind", "before", "--routes", "/", "--widths", "390", "--no-backend", "--no-aria");
+	assert.equal(r.code, 0, r.out);
+	const match = /in (\/[^\s,]+),/.exec(r.out);
+	assert.ok(match, r.out);
+	const autoOut = match[1];
+	try {
+		assert.ok(existsSync(join(autoOut, "home-before-390.png")), r.out);
+	} finally {
+		rmSync(autoOut, { recursive: true, force: true });
+	}
+});
+
+test("--out without a folder path is refused before any request", async () => {
+	const seen = hits.length;
+	const r = await capture("--kind", "before", "--out", "--routes", "/", "--no-backend");
+	assert.equal(r.code, 2, r.out);
+	assert.match(r.out, /--out takes a folder path/);
+	assert.equal(hits.length, seen);
+});

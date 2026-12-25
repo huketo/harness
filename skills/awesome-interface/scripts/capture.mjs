@@ -2,7 +2,8 @@
 // capture.mjs: screenshots of every route, width, theme and state, behind capture-guard. Node 18+, Playwright 1.49+.
 // Run `node capture.mjs --help` for usage. Tests: capture.test.mjs.
 // Adapted from design.how skills/build-design-system/scripts (MIT, see ../LICENSE.design-how).
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { launchChromium, repoRoot } from "./find-chromium.mjs";
@@ -11,14 +12,14 @@ import { installGuard, isLocalHost, parseWrites, prove } from "./capture-guard.m
 const HELP = `capture.mjs: screenshots and accessibility trees for every route, width and theme, with page writes blocked
 
 Usage
-  node capture.mjs --base <url> --kind before|after --out <folder> (--routes <r>... | --surfaces <tsv>)
+  node capture.mjs --base <url> --kind before|after [--out <folder>] (--routes <r>... | --surfaces <tsv>)
                    (--writes <file> | --no-backend) [options]
   node capture.mjs --base <url> --status (--routes <r>... | --surfaces <tsv>)
   node capture.mjs --help
 
-  Example, with the app served on port 3000 and the captures kept outside the checkout:
-  node capture.mjs --base http://localhost:3000 --kind before --out /tmp/ui-review/captures \\
-    --surfaces /tmp/ui-review/surfaces.tsv --writes /tmp/ui-review/writes.txt
+  Example, with the app served on port 3000 (omit --out to auto-create a unique temporary folder):
+  node capture.mjs --base http://localhost:3000 --kind before \\
+    --surfaces <dir>/surfaces.tsv --writes <dir>/writes.txt
 
 Routes
   --routes <r>...      each a path (/settings/profile) or surface=path (profile=/settings/profile), separated by
@@ -107,15 +108,16 @@ async function main(argv) {
 	const base = val("--base"); if (!base || !/^https?:\/\//.test(base)) die("--base <http://host:port> is required");
 	const statusOnly = argv.includes("--status");
 	const kind = val("--kind");
-	const out = val("--out") && resolve(val("--out"));
+	const rawOut = val("--out");
+	if (argv.includes("--out") && !rawOut) die("--out takes a folder path");
+	let out = rawOut ? resolve(rawOut) : null;
 	if (!statusOnly) {
 		if (!/^(before|after)$/.test(kind || "")) die("--kind before or --kind after is required");
-		if (!out) die("--out <folder> is required");
 		if (!val("--writes") && !argv.includes("--no-backend")) die("give --writes <file> (every write the app sends, proven blocked before the browser opens) or --no-backend (the app sends none). See --help");
 		if (val("--writes") && argv.includes("--no-backend")) die("give --writes or --no-backend, not both");
 	}
 	const bodiesFile = val("--bodies") && resolve(val("--bodies"));
-	if (argv.includes("--bodies") && !bodiesFile) die("--bodies takes a file, such as /tmp/ui-review/bodies.before.json");
+	if (argv.includes("--bodies") && !bodiesFile) die("--bodies takes a file, such as <dir>/bodies.before.json");
 	if (bodiesFile && statusOnly) die("--bodies records request bodies from a capture, so it does not go with --status");
 	const widths = val("--widths", "390,1280").split(",").map(Number);
 	if (widths.some((w) => !w)) die("--widths takes numbers, such as 390,1280");
@@ -208,7 +210,8 @@ async function main(argv) {
 	}
 	const off = statuses.filter(([s, c]) => c !== s.expect);
 	if (statusOnly) { console.log(`${statuses.length} route(s), ${off.length} not as expected`); process.exit(off.length ? 1 : 0); }
-	mkdirSync(out, { recursive: true });
+	if (!out) out = mkdtempSync(join(tmpdir(), `ui-capture-${kind}-`));
+	else mkdirSync(out, { recursive: true });
 
 	const FREEZE = `(() => { let s = 42; Math.random = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; })();`;
 	const HYDRATED = `new Promise((ok) => { const t0 = Date.now(); const tick = () => { const el = document.querySelector("button, a[href], input, select, textarea, [role=button]"); const ready = !el || Object.keys(el).some((k) => k.startsWith("__reactProps") || k.startsWith("__reactFiber")) || !document.querySelector("#__next, [data-reactroot], script[src*='_next']"); if (ready || Date.now() - t0 > 5000) ok(ready); else setTimeout(tick, 50); }; tick(); })`;

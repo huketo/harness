@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { checkEvals, checkFrontmatter, checkRepo, checkSkillLinks, EVALS_OWED, relativeLinks } from "./check-repo.ts";
+import { checkEvals, checkFrontmatter, checkReadmeLicenses, checkRepo, checkSkillLinks, EVALS_OWED, relativeLinks } from "./check-repo.ts";
 import { skillRequires } from "./skill-requires.ts";
 
 function repoWith(files: Record<string, string>): string {
@@ -214,4 +214,44 @@ test("reads metadata.requires as space-separated names, quoted or not", () => {
 	assert.deepEqual(skillRequires("---\nname: a\nmetadata:\n  version: \"1\"\n\n  requires: b\n---\n"), ["b"]);
 	assert.deepEqual(skillRequires("---\nname: a\nmetadata:\n  summary: |\n    requires: b\n---\n"), []);
 	assert.deepEqual(skillRequires("---\nname: a\nmetadata:\n    # dependencies\n  requires: b\n---\n"), ["b"]);
+});
+
+test("requires README License sections to match adopted-skills.json licenses, paired non-MIT upstreams, both READMEs, and notice files", () => {
+	const manifest = JSON.stringify({
+		license: "MIT",
+		skills: {
+			demo: {
+				license: "MIT AND BSD-3-Clause AND CC-BY-4.0 AND EPL-2.0",
+				license_paths: ["skills/demo/LICENSE.unslop"],
+				upstreams: [
+					{ source: "https://github.com/org/bsd-lib", license: "BSD-3-Clause", license_path: "skills/demo/bundled/LICENSE.txt" },
+					{ source: "https://github.com/org/cc-lib", license: "CC-BY-4.0", retained_license_path: "skills/demo/LICENSE.unslop" },
+				],
+			},
+		},
+	});
+	const swappedAndMissingKo = repoWith({
+		"third-party/adopted-skills.json": manifest,
+		"README.md": "# Demo\n\n## License\n\n- MIT\n- BSD-3-Clause: org/cc-lib\n- CC-BY-4.0: org/cc-lib-extras\n",
+	});
+	const complete = repoWith({
+		"third-party/adopted-skills.json": manifest,
+		"skills/demo/LICENSE.unslop": "CC BY 4.0\n",
+		"skills/demo/bundled/LICENSE.txt": "BSD\n",
+		"README.md": "# Demo\n\n## License\n\n- MIT, EPL-2.0\n- BSD-3-Clause: org/bsd-lib\n- CC-BY-4.0: org/cc-lib\n",
+		"README.ko.md": "# Demo\n\n## 라이선스\n\n- MIT, EPL-2.0\n- BSD-3-Clause: org/bsd-lib\n- CC-BY-4.0: org/cc-lib\n",
+	});
+	try {
+		const problems = checkReadmeLicenses(swappedAndMissingKo).map(({ path, message }) => `${path}: ${message}`);
+		assert.ok(problems.some((p) => p.includes("missing notice file `skills/demo/LICENSE.unslop`")), problems.join("\n"));
+		assert.ok(problems.some((p) => p.includes("missing notice file `skills/demo/bundled/LICENSE.txt`")), problems.join("\n"));
+		assert.ok(problems.some((p) => p.startsWith("README.ko.md:") && p.includes("Missing README.ko.md")), problems.join("\n"));
+		assert.ok(problems.some((p) => p.startsWith("README.md:") && p.includes("EPL-2.0")), problems.join("\n"));
+		assert.ok(problems.some((p) => p.startsWith("README.md:") && p.includes("org/bsd-lib") && p.includes("BSD-3-Clause")), problems.join("\n"));
+		assert.ok(problems.some((p) => p.startsWith("README.md:") && p.includes("org/cc-lib") && p.includes("CC-BY-4.0")), problems.join("\n"));
+		assert.deepEqual(checkReadmeLicenses(complete), []);
+	} finally {
+		rmSync(swappedAndMissingKo, { recursive: true, force: true });
+		rmSync(complete, { recursive: true, force: true });
+	}
 });

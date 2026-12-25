@@ -71,6 +71,8 @@ Store natural case and use presentation CSS where appropriate. Keep exact code, 
 
 Use correct `lang` and `dir` boundaries for shaping, hyphenation and bidirectional text. Isolate embedded mixed-direction values with `<bdi>` or the established equivalent; let the Unicode bidi algorithm preserve number order. Never manually reverse strings. Spatial mirroring belongs to layout.
 
+For Korean, Japanese and Chinese interfaces, pick a font family designed for the script with real weights (for example Pretendard, Noto Sans KR or IBM Plex Sans KR for Korean; Noto Sans JP for Japanese) rather than relying on a Latin-only stack whose fallback shifts glyph widths and weights. Set `lang` on the root (`ko`, `ja`, `zh-Hans`, `zh-Hant`), avoid `font-style: italic` on CJK scripts (use weight or color instead), allow `600`–`700` heading weights so dense CJK strokes separate cleanly from `400` body text, keep body line-height around `1.5`–`1.7` and `letter-spacing: 0` on body and small text, use `word-break: keep-all` with `overflow-wrap: anywhere` for Korean, and `line-break: strict` for Japanese and Chinese. (CJK rules selectively adapted from `heydamir/unslop` by Damir Sokolovsky, CC BY 4.0; see `../LICENSE.unslop`.)
+
 ## Rendering details
 
 - Prefer font underline metrics (`text-underline-position: from-font`, `text-decoration-thickness: from-font`) when they work for the face; tune offset and `text-decoration-skip-ink` if descenders collide. Link identification requirements belong to accessibility.

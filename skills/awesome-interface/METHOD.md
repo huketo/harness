@@ -40,3 +40,58 @@ The mode is written against these four. Rules the runs already followed are kept
 - Check: whether a reference was operated, or a figure assumed, cannot be read from structure or lint.
 - Tool: browser tools do the operating; none chooses references or compares them.
 - Known methodology: comparative and heuristic review are known to the model, and the runs above still did not observe anything.
+
+---
+
+# Method: Unslop workflow and UI craft principles
+
+## Evidence (new capability and observed gaps)
+
+Four cases run without the skill on 2026-12-26 (`claude-opus-5-6`, high, two runs each, `iteration-10`):
+
+- **`unslop-dashboard`**: both baseline runs removed obvious purple gradients, glows, emojis, and fabricated `10,000+` stats, but both fell back to a generic template look (plain gray surfaces, generic blue button, three identical stat boxes, no product-derived direction or template check), and one run silently flipped the dark dashboard into a light theme.
+- **`row-modal-scrollbar-review`**: both baseline runs caught the stacked modal and hidden scrollbar, but 0/2 proposed making the full order row clickable without nested interactive controls, 0/2 addressed `scrollbar-gutter` / theme-consistent scrollbar polish beyond removing `display: none`, and both actually proposed adding gratuitous status pill badges.
+- **`light-polish-restraint`**: both baseline runs kept the clean layout and removed the duplicate eyebrow and `✨`, but 0/2 removed or toned down the unbacked English `NEW` pill badge on a Korean screen.
+- **`unslop-routine-edit`**: both baseline runs made the one-line button label edit cleanly in under 8 s (control case).
+
+The edits target only these observed gaps plus the missing structural craft rules (no stacked modals, full-row click targets without nested controls, scrollbar visibility/stability, non-duplicated skeletons, language-agnostic emoji/symbol ban, fake live indicator ban, CJK typography).
+
+## Rung: 4, another team's practice
+
+- Damir Sokolovsky (`@heydamir`), `heydamir/unslop` (CC BY 4.0), commit `7b01aa91a3f0074dadc00d6d4b3d098ab12dcbfd`, <https://github.com/heydamir/unslop/tree/7b01aa91a3f0074dadc00d6d4b3d098ab12dcbfd>.
+- Taken: AI-slop tell audit, 3-level triage (heavy slop / light slop / no slop), 5-line product-grounded direction (Product, Character, World, Moments, Signature) with quiet chrome + focal moments, ordered cleanup pass routing to existing domain owners, template check, and CJK typography guidance (`references/cjk.md`).
+
+## What was adapted and why
+
+| Theirs | Here | Why |
+| --- | --- | --- |
+| Standalone skill with 9 inline passes | Conditional `references/unslop.md` mode routing to existing domain files | Preserves single-owner rules and keeps routine/focused UI edits free of extra context load |
+| Hardcoded 4px grid, Graphite/Warm/Ink hex tables, Latin 400–500 weight ban, blanket gradient/italic bans | Project-token-first and conditional restraint rules | Keeps `awesome-interface`'s preservation of legitimate brand systems and separates taste from user-facing defects |
+| Image generation workflow (`visuals.md`) and `story.mjs` video script | Excluded (`imagegen` and `make-video` own those) | Avoids duplicate workflows and extra dependencies (`ffmpeg`) |
+| `snapshot.mjs` live capture | Excluded (`scripts/capture.mjs` and `pixdiff.mjs` already exist) | Reuses existing guarded browser capture scripts |
+
+## Why a higher rung does not apply
+
+- Check: whether a redesigned screen fell into a generic template, kept full-row clickability, or preserved dark appearance cannot be enforced by lint.
+- Tool: browser capture checks layout/pixels, not product direction or slop triage.
+- Known methodology: general visual hierarchy is known to the model, yet baseline runs still shipped generic gray/blue templates, flipped dark mode unasked, missed full-row click targets, and suggested gratuitous status badges.
+
+---
+
+# Method: Executable UI oracle, Poka-Yoke capture, and ecological eval cases
+
+## Evidence (gaps observed in `iteration-11`)
+
+In `iteration-11`, `skill` beat `none` 7–1 and `previous` 8–0, yet four operational limits surfaced:
+
+- `row-modal-scrollbar-review`: secondary prose rules (`scrollbar-gutter`, full-row clickability on run-1) were still dropped when larger bugs competed for attention.
+- `unslop-dashboard`: both runs copied the concrete `ledgers` metaphor from `unslop.md` (prompt-anchor bias) and omitted the triage label in the report, while reading 7–8 reference files upfront doubled latency (`66.0 s` vs `32.3 s`).
+- Parallel capture collision: two concurrent runs chose the same hardcoded `/tmp/billing-check` path because `capture.mjs` required a manual `--out` and `review.md` showed `--out /tmp/...`.
+- Evaluation scope: `evals.ts` dropped `checks` (`0/0 checks passed`), and cases covered only single-file HTML repairs/reviews (no greenfield creation or multi-file component/token reuse).
+
+## Rung: 1 + 2 (executable check and tool) for mechanical invariants
+
+- Added `scripts/audit-dom.mjs` (original MIT) as an executable DOM/computed-style/metamorphic oracle (320px, 1280px, 200% text zoom, `prefers-reduced-motion: reduce`) returning `error` vs `advisory` findings mapped to single-owner `references/*.md#<anchor>` targets (`owners to read`), `noWebFontLoaded`, and a non-vacuity `inventory`. `scripts/audit-dom.test.mjs` mechanically verifies every owner anchor exists in `references/`.
+- Made `--out` optional in `scripts/capture.mjs` so omitting it auto-allocates a unique `mkdtempSync` directory (Poka-Yoke), and updated `references/review.md` to forbid shared hardcoded `/tmp/<name>` paths.
+- Debiased `references/unslop.md` (removed the `ledgers` domain exemplar), switched it to defect-gated reference loading + verify-repair loop + compact 4-field delivery contract (`Triage`, `Direction`, `Oracle`, `Unverified`).
+- Enabled optional `checks` pass-through in `scripts/skill-eval/lib/evals.ts` and added deterministic checks + `greenfield-release-board` and `multifile-token-reuse` cases to `evals/evals.json`.

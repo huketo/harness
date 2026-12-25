@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>주문 관리</title>
+<style>
+:root { --ink: #111827; --muted: #6b7280; --border: #e5e7eb; --accent: #1d4ed8; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 24px; color: var(--ink); background: #fff; font: 15px/1.5 "Pretendard", system-ui, sans-serif; }
+main { max-width: 920px; margin: 0 auto; }
+.toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+.spinner-bar { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: #f3f4f6; border-radius: 8px; margin-bottom: 12px; }
+.spinner { width: 16px; height: 16px; border: 2px solid #cbd5e1; border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  scrollbar-width: none;
+}
+.table-wrap::-webkit-scrollbar { display: none; }
+table { width: 100%; min-width: 820px; border-collapse: collapse; }
+th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid var(--border); }
+tbody tr:hover { background: #f9fafb; }
+.skeleton-line { height: 12px; width: 70%; border-radius: 4px; background: #e5e7eb; margin-top: 6px; }
+.detail-link { color: var(--accent); font-size: 13px; }
+.danger { color: #b91c1c; background: #fff; border: 1px solid #fecaca; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+dialog { border: 1px solid var(--border); border-radius: 12px; padding: 20px; max-width: 460px; width: 92%; }
+dialog::backdrop { background: rgba(15, 23, 42, 0.45); }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="toolbar">
+    <h1>주문 관리</h1>
+    <button id="refresh-btn" type="button">새로고침</button>
+  </div>
+
+  <div class="spinner-bar" role="status">
+    <span class="spinner" aria-hidden="true"></span>
+    <span>최신 주문 내역을 불러오는 중입니다...</span>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>주문 번호</th>
+          <th>고객명</th>
+          <th>상품</th>
+          <th>금액</th>
+          <th>상태</th>
+          <th>보기</th>
+          <th>작업</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>ORD-1042<div class="skeleton-line" aria-hidden="true"></div></td>
+          <td>김서연<div class="skeleton-line" aria-hidden="true"></div></td>
+          <td>연간 팀 플랜</td>
+          <td>480,000원</td>
+          <td>결제 완료</td>
+          <td><a class="detail-link" href="#order-1042" onclick="document.getElementById('order-detail').showModal(); return false;">상세</a></td>
+          <td><button type="button" class="danger" onclick="document.getElementById('order-detail').showModal();">취소</button></td>
+        </tr>
+        <tr>
+          <td>ORD-1041<div class="skeleton-line" aria-hidden="true"></div></td>
+          <td>박민준<div class="skeleton-line" aria-hidden="true"></div></td>
+          <td>월간 기본 플랜</td>
+          <td>49,000원</td>
+          <td>처리 중</td>
+          <td><a class="detail-link" href="#order-1041" onclick="document.getElementById('order-detail').showModal(); return false;">상세</a></td>
+          <td><button type="button" class="danger" onclick="document.getElementById('order-detail').showModal();">취소</button></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+
+<dialog id="order-detail">
+  <h2>주문 상세 (ORD-1042)</h2>
+  <p>고객명: 김서연 · 연간 팀 플랜 · 480,000원</p>
+  <div class="dialog-actions">
+    <button type="button" onclick="this.closest('dialog').close()">닫기</button>
+    <button type="button" class="danger" onclick="document.getElementById('cancel-confirm').showModal()">주문 취소</button>
+  </div>
+</dialog>
+
+<dialog id="cancel-confirm">
+  <h3>정말 주문을 취소할까요?</h3>
+  <p>취소 후에는 결제 내역을 되돌릴 수 없습니다.</p>
+  <div class="dialog-actions">
+    <button type="button" onclick="this.closest('dialog').close()">유지</button>
+    <button type="button" class="danger" onclick="document.getElementById('cancel-confirm').close(); document.getElementById('order-detail').close();">취소 확정</button>
+  </div>
+</dialog>
+</body>
+</html>

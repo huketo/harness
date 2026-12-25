@@ -7,6 +7,8 @@ Read this when a request names a pattern or symptom ("declutter this", "the spac
 | Play | Symptom it answers | Read |
 | --- | --- | --- |
 | Declutter | One relationship is drawn by borders, backgrounds, dividers and gaps at once; decoration or motion competes with content | [Layout: group with space](layout.md#group-with-space-and-shared-edges) |
+| Unslop / AI polish | Purple glows, gradient headings, emoji icons, fake live dots, decorative left accent stripes, hype copy or generic template fallback | [Unslop](unslop.md) |
+| Clickable rows, modals, scrollbars | Tiny row link instead of full-row target, modal stacked over modal, duplicated skeletons or hidden/shifting scrollbars | [Accessibility: pointer targets](accessibility.md#pointer-and-touch-boundaries), [layout](layout.md#progressive-disclosure-without-hidden-work) |
 | Spacing | Equal gaps everywhere, so groups do not read | [Layout: group with space](layout.md#group-with-space-and-shared-edges), line height in [typography](typography.md#hierarchy-measure-and-spacing) |
 | Copy | Labels, confirmations or errors do not say what happens next | [Writing: labels](writing.md#labels-that-predict-the-outcome), [errors](writing.md#errors-are-recovery-instructions) |
 | Alignment | Ragged left edges; a centered icon that looks off-center | Shared edges in [layout](layout.md#group-with-space-and-shared-edges), [optical alignment](ui.md#optical-alignment) |
