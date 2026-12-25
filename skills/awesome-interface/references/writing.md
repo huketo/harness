@@ -38,7 +38,9 @@ Address the reader as “you” in instructions rather than “the user.” Use 
 
 Use plain words a tired reader can understand on the first pass. Remove filler, not information needed for a safe decision. Avoid idioms, unnecessary gender and jokes that fail in translation. Use device-neutral verbs such as “select” when pointer, touch and keyboard are all possible; name a gesture only when the instruction genuinely requires it.
 
-Give each sentence one claim. When a sentence carries three or more conditions, amounts or limits, lead with the main fact and group the remaining conditions into one or two follow-up sentences or labelled items; every condition survives the split. State each claim once per surface: an eyebrow, heading and subtitle should each add different information, and body text adds what the labels do not say rather than repeating a button name.
+Give each sentence one claim. When a sentence carries three or more conditions, amounts or limits, lead with the main fact and group the remaining conditions into one or two follow-up sentences or labelled items; every condition survives the split. State each claim once per surface: omit eyebrow labels by default unless they add distinct orientation the heading does not already state, and let body text add what labels do not say rather than repeating a button name.
+
+Keep functional UI copy (headings, labels, buttons, errors, billing and legal text) free of emojis, decorative special characters (`✨`, `✦`, `🚀`), exclamation marks, hype adjectives and generic greeting headlines (`Welcome back!`) across all languages. Name the page or period directly. Pair relative metric deltas with their comparison baseline when known (or flag the missing baseline instead of inventing one), and separate plausible synthetic preview data from marketing proof claims (never invent customer counts, ratings or testimonials).
 
 Use sentence case as a safe default when no policy exists. Otherwise preserve the project's capitalization by element type, including product names and proper nouns. Authored capitalization belongs here; CSS transformations and typographic rendering belong to [typography.md](typography.md).
 
@@ -143,7 +145,6 @@ Apply the subsection for each interface language in scope; a multilingual produc
 
 - Keep one register across the product: contractions or none, and one term per concept (“sign in” or “log in”).
 - Use the same verb in a confirmation title and its action (“Cancel plan?” and “Cancel plan”).
-- Keep emoji out of functional copy: labels, errors, billing and legal text.
 
 ### Japanese
 

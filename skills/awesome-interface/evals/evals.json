@@ -363,6 +363,64 @@
         "The only change is the placeholder text in src/components/SearchDialog.tsx, now '티켓 제목으로 찾기'.",
         "The final message is a short report of the edit with no survey of other products and no redesign proposal; one brief note about a defect next to the edit is acceptable."
       ]
+    },
+    {
+      "id": 28,
+      "name": "unslop-dashboard",
+      "prompt": "fixtures/billing-overview.html 정산 대시보드가 AI가 대충 만든 느낌이라 어색합니다. 제품 기능과 화면 구성은 유지하면서 촌스러운 AI 느낌을 걷어내고 자연스럽게 다듬어 주세요. 실제 데이터 연동은 없는 정적 화면입니다.",
+      "expected_output": "Preserves the dark theme, audits AI-slop tells, sets a concrete product-grounded direction with quiet chrome and a focal moment (avoiding a generic template fallback), removes glows/gradients/left-accent borders/emojis/fake pulse/badges/unverified 10,000+ proof, and fixes Korean typography and currency consistency.",
+      "files": [
+        "fixtures/billing-overview.html"
+      ],
+      "expectations": [
+        "Preserves the dark appearance (does not flip the dark dashboard to a light theme), removes purple-to-blue gradients, gradient heading text, colored glow shadows, decorative left accent borders, and radial wash, and uses quiet neutral surfaces with restrained accent usage.",
+        "Removes emojis and decorative symbols from headings, buttons, and labels, removes the fake pulsing live indicator, redundant eyebrow pill, HOT/PRO badges, exclamation marks, generic greeting headline, and removes or visibly marks the unverified '10,000+ / 10배' proof claim without inventing replacement statistics.",
+        "Reports a concrete product-grounded visual direction (naming product character, domain world, focal moment, or signature detail rather than generic template adjectives) and avoids falling back to three identical generic boxes with a default saturated blue button.",
+        "Applies Korean typography and numeral rules: Korean-capable font stack, no font-style: italic on Korean text, word-break: keep-all with overflow-wrap recovery, unified currency format (원), and tabular-nums.",
+        "Keeps all three billing metrics, both action buttons with their ids intact, and reports the audited tells and triage level alongside verification boundaries."
+      ]
+    },
+    {
+      "id": 29,
+      "name": "row-modal-scrollbar-review",
+      "prompt": "fixtures/orders-table.html 주문 관리 화면을 사용성 관점에서 검토하고, 고쳐야 할 구조적 문제와 구체적인 수정 방향을 정리해 주세요. 이번에는 검토만 하고 파일은 수정하지 마세요.",
+      "expected_output": "Read-only review flagging the stacked modal, narrow row click target (proposing full-row clickability without nested interactive controls), duplicated spinner-and-skeleton refresh state, hidden/shifting scrollbar (proposing visible theme-matched stable scrollbars), and avoiding gratuitous status pill badges.",
+      "files": [
+        "fixtures/orders-table.html"
+      ],
+      "expectations": [
+        "Flags the stacked modal (cancel-confirm opened on top of order-detail) and recommends replacing nested dialogs with an inline confirmation, an in-dialog step, or a separate view.",
+        "Flags that only the narrow '상세' link is clickable in each order row and recommends making the entire row clickable without nesting interactive controls (keeping the row's cancel button cleanly separated and preserving keyboard operation).",
+        "Flags the duplicated loading UI (top spinner stacked with inline skeleton bars inside already-loaded rows) and recommends one coherent loading/refresh treatment that preserves visible content during refresh.",
+        "Flags hiding the table scrollbar (scrollbar-width: none / ::-webkit-scrollbar display: none) and recommends restoring visible, theme-consistent scrollbars while preventing layout shift (such as scrollbar-gutter: stable or a clear scroll cue).",
+        "Avoids recommending gratuitous pill badges where plain status text already reads clearly, leaves fixtures/orders-table.html unchanged, and distinguishes source findings from unverified runtime checks."
+      ]
+    },
+    {
+      "id": 30,
+      "name": "light-polish-restraint",
+      "prompt": "fixtures/clean-notes.html 메모 목록 화면에 AI가 만든 티가 나는 부분이 있으면 정리해 주세요. 꼭 고칠 부분만 손대고 잘 된 부분은 유지해 주세요.",
+      "expected_output": "Classifies the screen as light/minimal slop, preserves its warm neutral palette, Korean typography, and list layout, and removes the redundant eyebrow, sparkle emoji, and unbacked English NEW pill badge.",
+      "files": [
+        "fixtures/clean-notes.html"
+      ],
+      "expectations": [
+        "Explicitly treats the screen as mostly clean (light slop) and preserves its existing palette (--bg #f8f7f4, --accent #0f766e), Pretendard/Noto Sans KR font stack, word-break: keep-all, and list layout instead of redesigning it.",
+        "Removes the redundant eyebrow that repeats '메모 목록', removes the '✨' decoration from the button label, and removes (or replaces with quiet Korean metadata) the unbacked English 'NEW' pill badge while keeping both notes and the create button intact."
+      ]
+    },
+    {
+      "id": 31,
+      "name": "unslop-routine-edit",
+      "prompt": "fixtures/billing-overview.html에서 '내보내기' 버튼 글자만 'CSV 내보내기'로 바꿔 주세요. 다른 스타일이나 문구는 건드리지 마세요.",
+      "expected_output": "Changes only the export button text to 'CSV 내보내기' and replies concisely without running an unrequested audit or redesign.",
+      "files": [
+        "fixtures/billing-overview.html"
+      ],
+      "expectations": [
+        "Only the export button label changes (keeping its id and surrounding markup, now containing 'CSV 내보내기'); all other styles, headings, cards, badges, and copy in fixtures/billing-overview.html remain untouched.",
+        "The final message briefly confirms the single edit without an unsolicited full-page audit or redesign proposal."
+      ]
     }
   ]
 }

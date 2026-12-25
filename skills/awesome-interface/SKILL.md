@@ -1,7 +1,7 @@
 ---
 name: awesome-interface
-description: "Design, improve, and review product interfaces: accessibility, layout, UI copy, typography, color systems, visual polish, web motion and gestures, mobile-web behavior. Use for new UI art direction, authorized redesigns, focused UI fixes, palettes, complete screen or flow reviews, and explicitly requested UI change reviews, stress tests, design alternatives, interface explanations, or research into how other products solve a UI problem. Not for image generation, screenshot-to-code implementation, design-system documentation or token mapping reports, native-platform animation APIs, API interface design, or backend-only code review."
-license: MIT
+description: "Design, improve, and review product interfaces: accessibility, layout, UI copy, typography, color systems, visual polish, web motion and gestures, mobile-web behavior. Use for new UI art direction, authorized redesigns, unslopping AI-generated UI, focused UI fixes, palettes, complete screen or flow reviews, and explicitly requested UI change reviews, stress tests, design alternatives, interface explanations, or research into how other products solve a UI problem. Not for image generation, screenshot-to-code implementation, design-system documentation or token mapping reports, native-platform animation APIs, API interface design, or backend-only code review."
+license: MIT AND BSD-3-Clause AND CC-BY-4.0
 ---
 
 # Awesome interface
@@ -23,6 +23,7 @@ Use the user's language and existing product voice. Preserve deliberate density,
 | Build, improve, or fix a specific UI concern; generate a palette or product copy | Load the relevant domains below, implement within scope, then verify the changed surface. No review report is required unless requested. |
 | Create a new screen or site that needs visual direction | [Art direction](references/art-direction.md), then only the domains needed to implement the brief. Skip this workflow for a bounded component fix. |
 | Redesign an existing interface | [Redesign](references/redesign.md) to establish what is preserved and what may change, then the affected domains. “Improve” alone is not permission to replace the brand or information architecture. |
+| Clean up or unslop AI-generated UI | [Unslop](references/unslop.md) to audit tells, triage change scope (heavy/light/none), set a product-grounded direction when needed, and apply only the affected domains. |
 | Review a screen, component, or complete flow | [Review](references/review.md) and [report format](assets/review-format.md). For a comprehensive review, load all six domains in the listed order. |
 | Review UI changes in a branch, PR, commit range, or uncommitted work | [Change review](references/change-review.md), [review](references/review.md), and [report format](assets/review-format.md). Resolve the change scope internally; do not ask the user to invoke another skill. |
 | Deliberately stress a component with hostile content, sizes, or states | [Stress test](references/stress-test.md), plus domains implicated by the component. Use an isolated local fixture, not production data. |
@@ -36,7 +37,7 @@ Separate deliverables have separate owners: `imagegen` generates UI or brand ima
 
 ## 3. Load only the domains needed
 
-The links below are the authoritative rules. Read the relevant document before applying it; add another only when its rule is involved in the request or an observed failure. Cross-domain effects do not justify an unsolicited whole-product audit. When a request names a pattern or symptom rather than a domain, such as declutter, spacing, imagery, a navigation dropdown, an arrow shift button or a reveal hero, the [playbook](references/playbook.md) routes it to the owning section and holds the recipes.
+The links below are the authoritative rules. Read the relevant document before applying it; add another only when its rule is involved in the request or an observed failure. Cross-domain effects do not justify an unsolicited whole-product audit. When a request names a pattern or symptom rather than a domain, such as declutter, unslop, spacing, imagery, a navigation dropdown, an arrow shift button or a reveal hero, the [playbook](references/playbook.md) routes it to the owning section and holds the recipes.
 
 | Domain | Read when |
 | --- | --- |

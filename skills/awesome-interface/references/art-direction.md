@@ -22,6 +22,8 @@ Use three qualitative controls to make tradeoffs explicit:
 
 These are reasoning aids, not numeric configuration or fixed presets. Quiet, familiar, compact UI can be the right design. Existing brand fonts, purple palettes, centered heroes, cards, gradients, and borders are neither universally wrong nor mandatory. Choose a treatment because it serves this content and audience; do not enforce an upstream style blacklist.
 
+Keep navigation, borders, and chrome quiet while concentrating visual richness into one or two content moments that belong to this product. Before finalizing a direction, run a template check: if you swapped the product name for another product's, would the copy, hierarchy, and visual emphasis still fit? If so, make the direction more specific to the product's actual subject.
+
 ## Compose with real content
 
 1. Put the primary task and its evidence first. Build the information hierarchy before decorative detail.

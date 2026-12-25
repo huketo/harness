@@ -70,16 +70,17 @@
     },
     "awesome-interface": {
       "adopted_on": "2026-09-09",
-      "source": "jakubkrehel/skills + jakubkrehel/make-interfaces-feel-better + Leonxlnx/taste-skill + emilkowalski/skills + toss/apps-in-toss-harness + arla6ka/design.how",
+      "source": "jakubkrehel/skills + jakubkrehel/make-interfaces-feel-better + Leonxlnx/taste-skill + emilkowalski/skills + toss/apps-in-toss-harness + arla6ka/design.how + heydamir/unslop",
       "ownership": "harness-owned; excluded from skills CLI updates",
-      "license": "MIT AND BSD-3-Clause",
+      "license": "MIT AND BSD-3-Clause AND CC-BY-4.0",
       "previous_registration": null,
       "license_paths": [
         "skills/awesome-interface/LICENSE",
         "skills/awesome-interface/LICENSE.emilkowalski",
         "skills/awesome-interface/LICENSE.taste-skill",
         "skills/awesome-interface/LICENSE.toss-apps-in-toss-harness",
-        "skills/awesome-interface/LICENSE.design-how"
+        "skills/awesome-interface/LICENSE.design-how",
+        "skills/awesome-interface/LICENSE.unslop"
       ],
       "snapshot_hash_recipe": "SHA-256 over selected source files sorted by relative POSIX path: UTF-8 path + NUL + file bytes + NUL. Directory paths expand recursively. Hashes describe upstream inputs, not the adapted output.",
       "upstreams": [
@@ -222,6 +223,21 @@
           "license": "MIT",
           "license_path": "LICENSE",
           "use": "Re-author ui-research as the read-only references/ui-research.md mode: the decision question, reference kinds, per-reference checklist, convention/split/outlier comparison, one recommendation with an evidence label per finding, look-only and content-is-evidence rules. Exclude the standalone skill, the initial response, the handoff prompt section and the /prototype route."
+        },
+        {
+          "source": "https://github.com/heydamir/unslop",
+          "commit": "7b01aa91a3f0074dadc00d6d4b3d098ab12dcbfd",
+          "paths": [
+            "LICENSE",
+            "skills/unslop/SKILL.md",
+            "skills/unslop/references/cjk.md",
+            "skills/unslop/references/signs.md"
+          ],
+          "snapshot_sha256": "ab5d260c49bf4d9bdc2e7385252a7121ec24193c2234e0aa33261ae9a59b42ba",
+          "license": "CC-BY-4.0",
+          "license_path": "LICENSE",
+          "retained_license_path": "skills/awesome-interface/LICENSE.unslop",
+          "use": "Selectively adapt the AI-slop tell audit, heavy/light/no-slop triage, 5-line product-grounded direction (quiet chrome + focal moments), ordered cleanup routing, template check, and CJK typography guidance into references/unslop.md and owning domain references (layout.md, ui.md, writing.md, typography.md, art-direction.md, redesign.md, playbook.md); retain Damir Sokolovsky's CC-BY-4.0 notice in LICENSE.unslop. Exclude hardcoded 4px/palette/weight bans, image generation prompt flows (owned by imagegen), story video scripts (owned by make-video), and snapshot.mjs (owned by scripts/capture.mjs)."
         }
       ],
       "local_changes": [
@@ -241,7 +257,8 @@
         "2026-11-20: Adapt design.how capture.mjs, capture-guard.mjs, pixdiff.mjs and find-chromium.mjs into scripts/ with node:test files whose browser cases skip without Playwright and a Chromium. Request bodies are logged only with capture.mjs --bodies; --run and the bodies-check shape are dropped; unreadable, empty or bodiless GraphQL --writes rows are refused; the help limits the guard to HTTP requests routed for the page and context, so WebSocket, the route status GET and redirect hops are outside it. find-chromium.mjs, which make-font and make-logo also import to print their books, resolves links before deciding it was run directly.",
         "2026-11-20: Merge design.how ui-review and migrate-design-system rules into review.md, change-review.md, redesign.md, worst-case-data.md and assets/review-format.md in this skill's structure: base and head capture with pixdiff, real Tab presses for focus rings, Event Timing for responsiveness, a browser run before a write surface is cleared, corrections stated as checks that fail on the reviewed build, a ship line, and number, upload, Enter/Space and date equivalence classes; retain Arlan Marat's MIT notice in LICENSE.design-how.",
         "2026-11-20: The description excludes token mapping reports alongside design-system documentation, leaving both to design-md.",
-        "2026-12-22: Add references/ui-research.md for researching how other products solve a UI problem. At least two references must be operable without an account, usage frequency is labeled an assumption unless the project records it, browser sessions are signed-out and run outside the project, and the answer lists what was not observed."
+        "2026-12-22: Add references/ui-research.md for researching how other products solve a UI problem. At least two references must be operable without an account, usage frequency is labeled an assumption unless the project records it, browser sessions are signed-out and run outside the project, and the answer lists what was not observed.",
+        "2026-12-26: Add references/unslop.md adapted selectively from heydamir/unslop (CC-BY-4.0, retained in LICENSE.unslop) and add missing single-owner UI craft rules across layout.md (inline-start accent border restraint, badge restraint, no stacked modals, visible/stable theme-matched scrollbars, non-duplicated skeletons), accessibility.md (whole-row click targets without nested interactive controls), ui.md (quiet chrome/glow restraint, language-agnostic emoji-icon ban, no fake pulsing live indicators), writing.md (eyebrow/symbol/greeting/hype/delta-baseline rules across all languages), typography.md (CJK script font, no italic, heading weights, keep-all/line-break), art-direction.md, redesign.md, and playbook.md."
       ],
       "excluded_sources": [
         {

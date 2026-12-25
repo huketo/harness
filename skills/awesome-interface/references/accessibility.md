@@ -122,6 +122,8 @@ Larger targets improve touch usability: roughly 44 CSS pixels is a useful web to
 
 Prefer real padding or minimum box dimensions; they give scrolling and gestures accurate geometry. If the visible shape must stay small, extend the target on its button or wrapping label with a pseudo-element, not on a replaced input. Check neighboring controls and stacking: expanded areas must not overlap or create dead zones. Give purely decorative overlays `pointer-events: none`; a dismissing scrim is interactive, not decoration.
 
+In clickable lists, tables and cards, make the entire row or card the click target rather than leaving only a small trailing link clickable. Never nest interactive controls inside a link or button: use a stretched-link pseudo-element on the primary link or button and layer secondary row actions (such as a delete or menu button) above it as sibling controls with higher stacking order, while preserving keyboard activation and text selection where needed.
+
 Gate hover-only treatments with hover capability and keep the underlying action available on touch and keyboard. Retain pinch zoom and page scrolling. Scope any custom `touch-action` restriction to the gesture surface that needs it; provide alternatives to precise dragging or path gestures. If overriding the tap highlight, preserve perceivable activation feedback.
 
 ## Motion, timing and reflow

@@ -22,7 +22,9 @@ Choose the least visual structure that communicates the relationship:
 2. A background shape when the group must behave or read as a unit, such as a selectable row or draggable card.
 3. Separators for dense tables or long lists where spacing alone is insufficient.
 
-Keep necessary separators quiet but perceivable. Preserve borders that communicate structure or state; avoid adding a line, card and large gap to solve the same grouping problem. Do not turn every subsection into nested cards.
+Keep necessary separators quiet but perceivable. Preserve borders that communicate structure or state; avoid adding a line, card and large gap to solve the same grouping problem. Do not turn every subsection into nested cards, and avoid decorative inline-start accent borders on ordinary cards when spacing, typography or a hairline already establishes grouping; reserve inline-start accent bars for explicit callouts or selected state.
+
+Use badges only when scannable status or count emphasis genuinely aids the task. Prefer plain muted text for routine metadata, counts or categories, and drop unbacked promotional pills (`NEW`, `PRO`, `HOT`, `Beta`). Do not add pill badges where plain text already communicates status clearly.
 
 To declutter a requested scope, inventory its visual devices (borders, backgrounds, dividers, shadows, badges, icons and decorative motion) and name the relationship, state or action each one communicates. Remove a device whose job another device already does, keeping the least structure from the order above, and a device that communicates nothing. Content, controls and deliberate density stay: decluttering removes redundancy, not information. Decorative motion follows the frequency rule in [UI motion](ui.md#decide-before-animating). When no device is redundant, report that and offer any other cause you see, such as undifferentiated spacing, as a proposal rather than restyling it. Afterward, confirm that every group, state and action still reads at the narrowest supported width.
 
@@ -50,6 +52,8 @@ Every collapsed or off-screen region needs a recognizable affordance:
 - A details view preserves enough context to return to the originating item or task.
 
 Make the cue honest: hide or disable a next affordance when no next content exists, and ensure the final item and its actions are fully reachable. Do not place required form errors only inside a collapsed section without revealing a route to them. Keep persistent guidance outside an empty-state region that disappears after the first item is added.
+
+Do not stack a modal on top of another modal. When an action inside a dialog needs confirmation or secondary input, use an inline confirmation, a step transition inside the same dialog, or a dedicated view rather than opening a second overlapping modal. Focus containment and dismissal behavior belong to [accessibility.md](accessibility.md#dialogs-and-route-changes).
 
 ## Responsive structure follows content
 
@@ -86,7 +90,7 @@ For sticky headers, floating buttons and action bars, account for actual physica
 
 Critical actions must remain reachable when the pane shrinks, content grows or the software keyboard opens. Normal flow is often sufficient. Use a sticky action row or stable chrome only when it solves an observed reachability problem; reserve enough scroll space so it does not cover the final content or focused control. In a scrolling modal, keep the action area reachable without making the body impossible to inspect.
 
-Prefer one understandable scrolling region. Where nested scrolling is needed, make boundaries clear, preserve access to the first and last items and prevent unwanted scroll chaining. Sticky positioning alone does not prove that content remains visible.
+Prefer one understandable scrolling region. Where nested scrolling is needed, make boundaries clear, preserve access to the first and last items and prevent unwanted scroll chaining. Keep scrollbars visible when overflow is not otherwise obvious (avoid `scrollbar-width: none` or `::-webkit-scrollbar { display: none }` on scrollable tables or panels), reserve space with `scrollbar-gutter: stable` where toggling scrollbars shifts layout, and match scrollbar contrast and colors to the active theme (`color-scheme` and `scrollbar-color`). Sticky positioning alone does not prove that content remains visible.
 
 ## Design every content state
 
@@ -96,8 +100,8 @@ Keep the page's identity, navigation and useful task context recognizable across
 | --- | --- |
 | First-use empty | Put orientation and one plausible next action where content will appear; avoid a large decorative treatment that pushes the action out of reach |
 | No search/filter results | Keep the query and filters available; put reset or adjustment controls beside the explanation rather than replacing the whole view |
-| Initial loading | Preserve the surrounding structure; reserve realistic space for incoming content when useful, without making skeletons look interactive |
-| Refreshing existing content | Keep useful content and controls in place where safe; distinguish updating from an empty result and avoid disruptive page replacement |
+| Initial loading | Preserve the surrounding structure; reserve realistic space for incoming content with one coherent skeleton or placeholder per region, without making skeletons look interactive or stacking a spinner and nested skeletons together |
+| Refreshing existing content | Keep useful content and controls in place with a quiet status cue rather than overlaying skeletons inside loaded rows or replacing the view; distinguish updating from an empty result |
 | Field or section failure | Place recovery at the affected region; preserve unaffected content and entered values |
 | Whole-view failure | Retain navigation and a stable recovery location; do not leave the user in an unexplained blank pane |
 | Partial data / unusually large data | Show which region is unavailable or overflowing without breaking neighboring structure; keep pagination or expansion reachable |
