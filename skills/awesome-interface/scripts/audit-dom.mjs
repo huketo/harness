@@ -26,7 +26,8 @@ Options
   --strict                exit 1 on advisory findings as well as error findings
 
 Limits
-  Checks the initial loaded DOM state only (modals or panels opened by clicks are not exercised).
+  Checks the initial loaded DOM state only (modals or panels opened by clicks are not exercised, and
+  scroll-reveal settling scrolls the document only, not inner scroll containers).
   The --zoom pass scales root font-size first and falls back to computed text scaling for px-sized
   text; it approximates text resize and is not identical to native browser page zoom.
 
@@ -487,10 +488,10 @@ export const COLLECT_SCRIPT = `(() => {
       while (boxAnc && getComputedStyle(boxAnc).display === "contents") boxAnc = boxAnc.parentElement;
       if (!boxAnc) continue;
       if (typeof boxAnc.checkVisibility === "function") {
-        if (!boxAnc.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+        if (!boxAnc.checkVisibility({ opacityProperty: true })) continue;
       } else {
         const bcs = getComputedStyle(boxAnc);
-        if (bcs.display === "none" || bcs.visibility === "hidden" || parseFloat(bcs.opacity) === 0) continue;
+        if (bcs.display === "none" || parseFloat(bcs.opacity) === 0) continue;
       }
       range.selectNodeContents(node);
       const r = range.getBoundingClientRect();
@@ -664,10 +665,10 @@ async function settleEntranceAnimations(page) {
 		if (maxScroll > 0) {
 			const steps = Math.min(20, Math.ceil(maxScroll / vh));
 			for (let i = 1; i <= steps; i++) {
-				window.scrollTo(0, Math.min(maxScroll, i * vh));
+				window.scrollTo({ top: Math.min(maxScroll, i * vh), behavior: "instant" });
 				await twoFrames();
 			}
-			window.scrollTo(0, 0);
+			window.scrollTo({ top: 0, behavior: "instant" });
 			await twoFrames();
 		}
 		for (const anim of document.getAnimations()) {
@@ -675,8 +676,18 @@ async function settleEntranceAnimations(page) {
 			const timing = anim.effect?.getComputedTiming?.();
 			if (!timing || !Number.isFinite(timing.iterations)) continue;
 			const frames = anim.effect?.getKeyframes?.() ?? [];
-			const last = frames[frames.length - 1];
-			if (last && last.opacity !== undefined && parseFloat(String(last.opacity)) === 0) continue;
+			if (frames.length) {
+				const dir = timing.direction || "normal";
+				const endsAtStart = dir === "reverse"
+					|| (dir === "alternate" && timing.iterations % 2 === 0)
+					|| (dir === "alternate-reverse" && timing.iterations % 2 !== 0);
+				const endFrame = endsAtStart ? frames[0] : frames[frames.length - 1];
+				if (endFrame && (
+					(endFrame.opacity !== undefined && parseFloat(String(endFrame.opacity)) === 0)
+					|| endFrame.visibility === "hidden"
+					|| endFrame.display === "none"
+				)) continue;
+			}
 			try { anim.finish(); } catch {}
 		}
 		await new Promise((r) => requestAnimationFrame(r));
@@ -714,7 +725,7 @@ export async function auditTarget(target, options = {}) {
 	if (launched.error) { server?.close(); throw new Error(launched.error); }
 
 	const browser = launched.browser;
-	// Enforce origin and read-only policy at the browser CDP level across every target (main page, popups,
+	// Enforce HTTP origin and read-only policy at the browser CDP level across every target (main page, popups,
 	// iframes, dedicated/shared workers) and every redirect hop before Chromium connects.
 	const browserCdp = await browser.newBrowserCDPSession();
 	await browserCdp.send("Fetch.enable", { patterns: [{ urlPattern: "*", requestStage: "Request" }] });
@@ -761,8 +772,8 @@ export async function auditTarget(target, options = {}) {
 			const passAssetErrors = [];
 			activePassAssetErrors = passAssetErrors;
 			const cdp = await ctx.newCDPSession(page);
-			if (typeof page.routeWebSocket === "function") {
-				await page.routeWebSocket("**", (ws) => {
+			if (typeof ctx.routeWebSocket === "function") {
+				await ctx.routeWebSocket("**", (ws) => {
 					try {
 						const wsUrl = new URL(ws.url());
 						if (wsUrl.protocol === expectedWsProto && wsUrl.host === allowedParsed.host) {
@@ -810,10 +821,21 @@ export async function auditTarget(target, options = {}) {
 						freeze.textContent = "*, *::before, *::after { transition: none !important; }";
 						(document.head || document.documentElement).appendChild(freeze);
 						const tracked = [];
+						const range = document.createRange();
 						for (const el of document.querySelectorAll("body, body *")) {
-							const hasText = [...el.childNodes].some((n) => n.nodeType === 3 && (n.textContent || "").trim());
-							if (!hasText) continue;
-							if (typeof el.checkVisibility === "function" && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+							const textNodes = [...el.childNodes].filter((n) => n.nodeType === 3 && (n.textContent || "").trim());
+							if (!textNodes.length) continue;
+							if (getComputedStyle(el).visibility === "hidden") continue;
+							let boxAnc = el;
+							while (boxAnc && getComputedStyle(boxAnc).display === "contents") boxAnc = boxAnc.parentElement;
+							if (!boxAnc) continue;
+							if (typeof boxAnc.checkVisibility === "function" && !boxAnc.checkVisibility({ opacityProperty: true })) continue;
+							const hasRenderedText = textNodes.some((n) => {
+								range.selectNodeContents(n);
+								const r = range.getBoundingClientRect();
+								return r.width > 0 && r.height > 0;
+							});
+							if (!hasRenderedText) continue;
 							const before = parseFloat(getComputedStyle(el).fontSize);
 							if (before > 0) tracked.push([el, before]);
 						}

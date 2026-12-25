@@ -343,18 +343,21 @@ a.pseudo-named::before { content: "Close"; }
 		const fadeHtml = join(tmp, "fade.html");
 		writeFileSync(
 			fadeHtml,
-			`<!doctype html><html lang="en"><head><style>
+			`<!doctype html><html lang="en" style="scroll-behavior:smooth"><head><style>
 @keyframes up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes hide { from { visibility: visible; } to { visibility: hidden; } }
 main { animation: up 0.6s ease 0.15s both; }
 .hero { min-height: 1100px; }
 .reveal { opacity: 0; transition: opacity 0.4s ease; }
 .reveal.in { opacity: 1; }
 .card { border-left: 4px solid rgb(139, 92, 246); width: 240px; padding: 8px; }
 .toast { animation: out 0.3s 5s forwards; }
+.rev-fade { animation: up 0.3s 5s reverse forwards; }
+.delayed-hide { animation: hide 0.3s 5s forwards; }
 .paused-head { animation: out 1s paused; }
 </style></head><body><main>
-<section class="hero"><h1 class="paused-head">Hero</h1><div class="toast"><p>Notice</p></div></section>
+<section class="hero"><h1 class="paused-head">Hero</h1><div class="toast"><p>Notice</p></div><p class="rev-fade">Stay</p><p class="delayed-hide">Visible now</p></section>
 <section class="reveal" id="below">
 <h2>✨ Below fold</h2>
 <div class="card"><button><a href="#x">Nested</a></button><button id="blank-icon"><svg width="10" height="10"></svg></button></div>
@@ -373,14 +376,24 @@ obs.observe(document.getElementById("below"));
 			assert.ok(fadeIds.has(id), `expected ${id} on fade-in/scroll-reveal page, got ${[...fadeIds].join(", ")}`);
 		}
 
-		// display:contents text wrapper and paused opacity:1->0 sole heading must NOT be rejected as empty.
+		// display:contents text (including visibility:visible inside visibility:hidden ancestor), reverse/discrete
+		// delayed exit animations, and zoom-200 scaling of display:contents text must all work.
 		const contentsHtml = join(tmp, "contents.html");
 		writeFileSync(
 			contentsHtml,
-			`<!doctype html><html lang="en"><head><style>@keyframes out { from { opacity: 1 } to { opacity: 0 } } h1 { animation: out 1s paused; }</style></head><body><h1>Paused heading</h1><div style="display:contents">Visible order summary</div></body></html>`,
+			`<!doctype html><html lang="en"><head><style>
+@keyframes up { from { opacity: 0 } to { opacity: 1 } }
+@keyframes hide { from { visibility: visible } to { visibility: hidden } }
+h1 { animation: up 0.5s 5s reverse forwards; }
+.outer { visibility: hidden; }
+.inner { display: contents; visibility: visible; font-size: 32px; white-space: nowrap; }
+.delayed { animation: hide 0.5s 5s forwards; }
+</style></head><body style="margin:0"><h1>Reverse exit heading</h1><p class="delayed">Delayed hide</p><div class="outer"><div class="inner">${"W".repeat(28)}</div></div></body></html>`,
 		);
-		const contentsRes = await auditTarget(contentsHtml, { widths: [1280], zoom: 0, reducedMotion: false });
-		assert.ok(contentsRes.inventory.textChars >= 20, JSON.stringify(contentsRes.inventory));
+		const contentsRes = await auditTarget(contentsHtml, { widths: [1280], zoom: 200, reducedMotion: false });
+		assert.ok(contentsRes.inventory.textChars >= 40, JSON.stringify(contentsRes.inventory));
+		assert.ok(contentsRes.errors.some((f) => f.id === "horizontal-overflow" && f.pass === "zoom-200"), JSON.stringify(contentsRes.errors));
+		assert.equal(contentsRes.environment.zoomIncomplete, 0);
 
 		// Zoom pass edge cases: 62.5% root must scale 2x (not 3.2x), calc(8px + 0.5rem) must reach full 200%,
 		// and transition:all + !important px must still trigger overflow.
