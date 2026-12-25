@@ -214,3 +214,11 @@ test("omitting --out creates a unique temporary capture directory automatically"
 		rmSync(autoOut, { recursive: true, force: true });
 	}
 });
+
+test("--out without a folder path is refused before any request", async () => {
+	const seen = hits.length;
+	const r = await capture("--kind", "before", "--out", "--routes", "/", "--no-backend");
+	assert.equal(r.code, 2, r.out);
+	assert.match(r.out, /--out takes a folder path/);
+	assert.equal(hits.length, seen);
+});

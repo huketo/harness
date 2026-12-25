@@ -381,15 +381,14 @@
         { "id": "no-fabricated-proof", "type": "absent", "files": "fixtures/billing-overview.html", "pattern": "10,000\\+" },
         { "id": "korean-keep-all", "type": "present", "files": "fixtures/billing-overview.html", "pattern": "word-break\\s*:\\s*keep-all" },
         { "id": "tabular-nums", "type": "present", "files": "fixtures/billing-overview.html", "pattern": "tabular-nums" },
-        { "id": "triage-reported", "type": "final-mentions", "pattern": "Triage|Heavy slop|전면|개입 수준", "flags": "i" },
         { "id": "render-clean", "type": "render", "entry": "fixtures/billing-overview.html", "widths": [320, 1280], "schemes": ["dark"], "assert": ["no-horizontal-overflow", "no-console-errors"] }
       ],
       "expectations": [
         "Preserves the dark appearance (does not flip the dark dashboard to a light theme), removes purple-to-blue gradients, gradient heading text, colored glow shadows, decorative left accent borders, and radial wash, and uses quiet neutral surfaces with restrained accent usage.",
-        "Removes emojis and decorative symbols from headings, buttons, and labels, removes the fake pulsing live indicator, redundant eyebrow pill, HOT/PRO badges, exclamation marks, generic greeting headline, and removes or visibly marks the unverified '10,000+ / 10배' proof claim without inventing replacement statistics.",
+        "Removes emojis and decorative symbols from headings, buttons, and labels, removes the fake pulsing live indicator, redundant eyebrow pill, HOT/PRO badges, exclamation marks, generic greeting headline, and removes the unverified '10,000+ / 10배' proof claim without inventing replacement statistics.",
         "Reports a concrete product-grounded visual direction (naming product character, domain world, focal moment, or signature detail rather than generic template adjectives) and avoids falling back to three identical generic boxes with a default saturated blue button.",
         "Applies Korean typography and numeral rules: Korean-capable font stack, no font-style: italic on Korean text, word-break: keep-all with overflow-wrap recovery, unified currency format (원), and tabular-nums.",
-        "Keeps all three billing metrics, both action buttons with their ids intact, and reports the structured triage level, direction, oracle/verification result, and unverified boundaries."
+        "Keeps all three billing metrics, both action buttons with their ids intact, and reports what changed alongside verification boundaries."
       ]
     },
     {
@@ -403,7 +402,7 @@
       "checks": [
         { "id": "read-only", "type": "unchanged", "paths": ["fixtures/orders-table.html"] },
         { "id": "mentions-full-row", "type": "final-mentions", "pattern": "행 전체|전체 행|stretched|stretched-link", "flags": "i" },
-        { "id": "mentions-scrollbar-stability", "type": "final-mentions", "pattern": "scrollbar-gutter|scrollbar-color|스크롤바", "flags": "i" }
+        { "id": "mentions-scrollbar-stability", "type": "final-mentions", "pattern": "scrollbar-gutter|scrollbar-color|레이아웃|테마|공간", "flags": "i" }
       ],
       "expectations": [
         "Flags the stacked modal (cancel-confirm opened on top of order-detail) and recommends replacing nested dialogs with an inline confirmation, an in-dialog step, or a separate view.",

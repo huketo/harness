@@ -215,6 +215,7 @@ const SPDX_TOKEN = /\b(?:MIT|BSD-[23]-Clause|Apache-2\.0|CC-BY-4\.0|CC-BY-SA-4\.
 interface AdoptedUpstream {
 	source?: string;
 	license?: string;
+	license_path?: string;
 	retained_license_path?: string;
 }
 
@@ -231,13 +232,22 @@ interface AdoptedSkillsFile {
 	skills?: Record<string, AdoptedSkillRecord>;
 }
 
-function licenseSection(text: string): { text: string; line: number } | null {
+function escapeRegExp(s: string): string {
+	return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function hasLicenseToken(text: string, id: string): boolean {
+	return new RegExp(`(?<![A-Za-z0-9-])${escapeRegExp(id)}(?![A-Za-z0-9-])`).test(text);
+}
+
+function licenseSection(text: string): { text: string; lines: string[]; line: number } | null {
 	const lines = text.split("\n");
 	const start = lines.findIndex((line) => /^##\s+(?:License|라이선스)\s*$/.test(line.trim()));
 	if (start < 0) return null;
 	const endRel = lines.slice(start + 1).findIndex((line) => /^##\s+/.test(line));
 	const end = endRel < 0 ? lines.length : start + 1 + endRel;
-	return { text: lines.slice(start, end).join("\n"), line: start + 1 };
+	const slice = lines.slice(start, end);
+	return { text: slice.join("\n"), lines: slice, line: start + 1 };
 }
 
 function repoSlug(url: string): string {
@@ -247,7 +257,8 @@ function repoSlug(url: string): string {
 
 /**
  * Every license type and non-MIT upstream recorded in `third-party/adopted-skills.json` must be reflected in the
- * License section of `README.md` and `README.ko.md`, and every referenced notice file must exist on disk.
+ * License section of both `README.md` and `README.ko.md` (with each non-MIT upstream paired with its license in the
+ * same entry), and every referenced repository-local notice file must exist on disk.
  */
 export function checkReadmeLicenses(repo: string): Problem[] {
 	const manifestPath = join(repo, ADOPTED_SKILLS);
@@ -261,18 +272,30 @@ export function checkReadmeLicenses(repo: string): Problem[] {
 	}
 	const licenses = new Set<string>();
 	const nonMitUpstreams = new Map<string, string>();
-	const addTokens = (raw: string | undefined) => {
+	const addTokens = (raw: string | undefined, requireKnown = false) => {
 		if (!raw) return;
-		for (const match of raw.matchAll(SPDX_TOKEN)) licenses.add(match[0]);
+		const matched = [...raw.matchAll(SPDX_TOKEN)].map((m) => m[0]);
+		for (const id of matched) licenses.add(id);
+		if (requireKnown && matched.length === 0) {
+			const trimmed = raw.trim();
+			if (trimmed) licenses.add(trimmed);
+		}
 	};
-	addTokens(manifest.license);
+	addTokens(manifest.license, true);
 	for (const [skillName, record] of Object.entries(manifest.skills ?? {})) {
-		addTokens(record.license);
+		const isSimpleId = typeof record.license === "string" && !/[.;]/.test(record.license);
+		addTokens(record.license, isSimpleId);
+		const localUpstreamNotices = (record.upstreams ?? []).flatMap((u) => {
+			const paths: string[] = [];
+			if (u.retained_license_path) paths.push(u.retained_license_path);
+			if (u.license_path && (u.license_path.startsWith(`skills/${skillName}/`) || u.license_path.startsWith("third-party/"))) paths.push(u.license_path);
+			return paths;
+		});
 		const noticePaths = [
 			...(record.license_path ? [record.license_path] : []),
 			...(record.license_paths ?? []),
 			...(record.additional_license_paths ?? []),
-			...(record.upstreams ?? []).flatMap((u) => (u.retained_license_path ? [u.retained_license_path] : [])),
+			...localUpstreamNotices,
 		];
 		for (const notice of noticePaths) {
 			if (!existsSync(join(repo, notice))) {
@@ -281,7 +304,7 @@ export function checkReadmeLicenses(repo: string): Problem[] {
 		}
 		for (const upstream of record.upstreams ?? []) {
 			if (upstream.license) {
-				addTokens(upstream.license);
+				addTokens(upstream.license, true);
 				if (upstream.license !== "MIT" && upstream.source) {
 					nonMitUpstreams.set(repoSlug(upstream.source), upstream.license);
 				}
@@ -290,20 +313,24 @@ export function checkReadmeLicenses(repo: string): Problem[] {
 	}
 	for (const readme of ["README.md", "README.ko.md"]) {
 		const full = join(repo, readme);
-		if (!existsSync(full)) continue;
+		if (!existsSync(full)) {
+			problems.push({ path: readme, line: 1, message: `Missing ${readme}, required to publish the license summary from ${ADOPTED_SKILLS}.` });
+			continue;
+		}
 		const section = licenseSection(readFileSync(full, "utf8"));
 		if (!section) {
 			problems.push({ path: readme, line: 1, message: `Missing a \`## License\` / \`## 라이선스\` section summarizing ${ADOPTED_SKILLS}.` });
 			continue;
 		}
 		for (const id of [...licenses].sort()) {
-			if (!section.text.includes(id)) {
+			if (!hasLicenseToken(section.text, id)) {
 				problems.push({ path: readme, line: section.line, message: `License section omits \`${id}\`, which ${ADOPTED_SKILLS} records. Add \`${id}\` to ${readme}.` });
 			}
 		}
 		for (const [slug, license] of [...nonMitUpstreams.entries()].sort()) {
-			if (!section.text.includes(slug)) {
-				problems.push({ path: readme, line: section.line, message: `License section omits non-MIT upstream \`${slug}\` (${license}) from ${ADOPTED_SKILLS}. Name it in ${readme}.` });
+			const paired = section.lines.some((line) => line.includes(slug) && hasLicenseToken(line, license));
+			if (!paired) {
+				problems.push({ path: readme, line: section.line, message: `License section must pair non-MIT upstream \`${slug}\` with \`${license}\` in the same entry in ${readme}.` });
 			}
 		}
 	}

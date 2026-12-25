@@ -142,11 +142,26 @@ test("validates optional checks and forwards them into the generated suite", () 
 	const bad = validateEvals(
 		{
 			skill_name: "demo",
-			evals: [{ ...routine, checks: [{ id: "dup", type: "present", files: "*.md", pattern: "[" }, { id: "dup", type: "render", entry: "a.html", widths: [], schemes: [], assert: [] }] }],
+			evals: [
+				{
+					...routine,
+					checks: [
+						{ id: "typo", type: "presnt" },
+						{ id: "missing-pattern", type: "present", files: "*.md" },
+						{ id: "escape-path", type: "unchanged", paths: ["../secret.md"] },
+						{ id: "dup", type: "present", files: "*.md", pattern: "[" },
+						{ id: "dup", type: "render", entry: "a.html", widths: [], schemes: [], assert: [] },
+					],
+				},
+			],
 		},
 		join(repo, "skills/demo"),
 	);
+	assert.ok(bad.some((e) => e.includes('unknown type "presnt"')), bad.join("\n"));
+	assert.ok(bad.some((e) => e.includes("missing-pattern: pattern required")), bad.join("\n"));
+	assert.ok(bad.some((e) => e.includes("escape-path: non-empty relative paths required")), bad.join("\n"));
 	assert.ok(bad.some((e) => e.includes("bad pattern")), bad.join("\n"));
 	assert.ok(bad.some((e) => e.includes('duplicate check id "dup"')), bad.join("\n"));
 	assert.ok(bad.some((e) => e.includes("widths and schemes required")), bad.join("\n"));
+	assert.ok(bad.some((e) => e.includes("valid render assert array required")), bad.join("\n"));
 });

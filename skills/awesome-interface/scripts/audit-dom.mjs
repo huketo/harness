@@ -3,8 +3,8 @@
 // Run `node audit-dom.mjs --help` for usage. Tests: audit-dom.test.mjs.
 // Original to this repository (MIT).
 import { createServer } from "node:http";
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { dirname, extname, join, resolve } from "node:path";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { basename, dirname, extname, isAbsolute, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { installGuard, isLocalHost } from "./capture-guard.mjs";
 import { launchChromium, repoRoot } from "./find-chromium.mjs";
@@ -16,19 +16,24 @@ Usage
   node audit-dom.mjs --help
 
 Options
-  --widths 320,1280       viewport widths to check (default: 320,1280)
-  --height 900            viewport height (default: 900)
-  --zoom 200              also check text zoom percentage on the widest viewport; 0 skips (default: 200)
+  --widths 320,1280       viewport widths to check (positive integers, default: 320,1280)
+  --height 900            viewport height (positive integer, default: 900)
+  --zoom 200              text-scale percentage on the widest viewport; 0 skips (default: 200)
   --no-reduced-motion     skip the prefers-reduced-motion: reduce pass
   --theme light|dark      preferred color scheme (default: light)
   --root <dir>            app repo root where Playwright is searched first
   --json                  print JSON report only
   --strict                exit 1 on advisory findings as well as error findings
 
+Limits
+  Checks the initial loaded DOM state only (modals or panels opened by clicks are not exercised).
+  The --zoom pass scales root font-size first and falls back to computed text scaling for px-sized
+  text; it approximates text resize and is not identical to native browser page zoom.
+
 Exit codes
   0  zero error findings (and zero advisories under --strict)
   1  one or more error findings (or advisories under --strict)
-  2  bad input, non-local URL, or unavailable Playwright/Chromium`;
+  2  bad input, non-local URL/redirect, failed page/subresource load, empty render, or no browser`;
 
 /**
  * Authoritative rule registry. Every `owner` points to a real file and heading anchor in `../references/`,
@@ -50,11 +55,6 @@ export const RULES = {
 		owner: "references/layout.md#progressive-disclosure-without-hidden-work",
 		summary: "Multiple modal dialogs open simultaneously",
 	},
-	"hidden-overflow-scrollbar": {
-		severity: "error",
-		owner: "references/layout.md#edges-safe-areas-and-scrolling",
-		summary: "Scrollable container hides its scrollbar without an alternate cue",
-	},
 	"cjk-italic": {
 		severity: "error",
 		owner: "references/typography.md#numerals-punctuation-and-language",
@@ -70,6 +70,11 @@ export const RULES = {
 		owner: "references/accessibility.md#start-with-the-interaction-contract",
 		summary: "Visible button or link has no accessible name",
 	},
+	"hidden-overflow-scrollbar": {
+		severity: "advisory",
+		owner: "references/layout.md#edges-safe-areas-and-scrolling",
+		summary: "Scrollable container hides its scrollbar (waive only when an explicit scroll cue exists)",
+	},
 	"cjk-missing-keep-all": {
 		severity: "advisory",
 		owner: "references/typography.md#numerals-punctuation-and-language",
@@ -83,7 +88,7 @@ export const RULES = {
 	"missing-scrollbar-gutter": {
 		severity: "advisory",
 		owner: "references/layout.md#edges-safe-areas-and-scrolling",
-		summary: "Scrollable container lacks scrollbar-gutter: stable",
+		summary: "Vertically scrollable container lacks scrollbar-gutter: stable",
 	},
 	"decorative-left-accent-border": {
 		severity: "advisory",
@@ -122,10 +127,6 @@ export const RULES = {
 	},
 };
 
-const CJK_RE = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/;
-const HANGUL_RE = /[\uac00-\ud7af]/;
-const EMOJI_SYMBOL_RE = /[\p{Extended_Pictographic}\u2728\u2726\u2605\u2606\u2764]/u;
-
 /**
  * Pure classifier over a DOM/computed-style snapshot collected from a rendered page.
  * Exported so unit tests exercise every rule offline without Playwright.
@@ -142,7 +143,7 @@ export function evaluateSnapshot(snapshot, passLabel = "default") {
 		push("horizontal-overflow", "html", `scrollWidth exceeds clientWidth by ${snapshot.overflowPx}px`);
 	}
 	if ((snapshot.openDialogCount ?? 0) > 1) {
-		push("stacked-dialogs", "dialog[open]", `${snapshot.openDialogCount} modal dialogs open at once`);
+		push("stacked-dialogs", "dialog:modal", `${snapshot.openDialogCount} modal dialogs open at once`);
 	}
 	for (const item of snapshot.nestedInteractive ?? []) {
 		push("nested-interactive", item.selector, `${item.tag} nested inside ${item.ancestor}`);
@@ -153,8 +154,8 @@ export function evaluateSnapshot(snapshot, passLabel = "default") {
 	for (const item of snapshot.scrollContainers ?? []) {
 		if (item.overflows && item.scrollbarHidden) {
 			push("hidden-overflow-scrollbar", item.selector, `overflow container hides scrollbar (${item.reason})`);
-		} else if (item.overflows && !item.hasScrollbarGutter) {
-			push("missing-scrollbar-gutter", item.selector, `scrollable container has scrollbar-gutter: ${item.scrollbarGutter || "auto"}`);
+		} else if (item.overflowsY && !item.hasScrollbarGutter) {
+			push("missing-scrollbar-gutter", item.selector, `vertically scrollable container has scrollbar-gutter: ${item.scrollbarGutter || "auto"}`);
 		}
 	}
 	for (const item of snapshot.cjkElements ?? []) {
@@ -199,7 +200,7 @@ export function evaluateSnapshot(snapshot, passLabel = "default") {
 	const environment = {
 		declaredFonts: snapshot.declaredFonts ?? [],
 		loadedFonts: snapshot.loadedFonts ?? [],
-		fontFallbackSuspected: Boolean(snapshot.fontFallbackSuspected),
+		noWebFontLoaded: Boolean(snapshot.noWebFontLoaded),
 	};
 	return { findings, inventory: snapshot.inventory ?? {}, environment };
 }
@@ -212,10 +213,11 @@ export const COLLECT_SCRIPT = `(() => {
   const HANGUL = /[\\uac00-\\ud7af]/;
   const EMOJI = /[\\p{Extended_Pictographic}\\u2728\\u2726\\u2605\\u2606\\u2764]/u;
   const INTERACTIVE = 'a[href], button, input:not([type="hidden"]), select, textarea, [role="button"], [role="link"]';
+  const clsStr = (el) => typeof el.className === "string" ? el.className : (el.getAttribute && el.getAttribute("class")) || "";
   const sel = (el) => {
     if (!el || el.nodeType !== 1) return "unknown";
     if (el.id) return el.tagName.toLowerCase() + "#" + el.id;
-    const cls = typeof el.className === "string" ? el.className.trim().split(/\\s+/).filter(Boolean).slice(0, 2).join(".") : "";
+    const cls = clsStr(el).trim().split(/\\s+/).filter(Boolean).slice(0, 2).join(".");
     return el.tagName.toLowerCase() + (cls ? "." + cls : "");
   };
   const visible = (el) => {
@@ -227,8 +229,36 @@ export const COLLECT_SCRIPT = `(() => {
   const directText = (el) => [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent || "").join(" ").trim();
   const norm = (s) => (s || "").replace(/\\s+/g, " ").trim();
 
-  // Inspect authored CSS rules for webkit-scrollbar hiding and transition: all
-  const hiddenScrollbarSelectors = new Set();
+  // Compute accessible name following ARIA precedence: aria-labelledby -> aria-label -> visible non-aria-hidden subtree -> title.
+  const accessibleName = (el) => {
+    const labelledBy = (el.getAttribute("aria-labelledby") || "").trim();
+    if (labelledBy) {
+      const parts = labelledBy.split(/\\s+/).map((id) => norm(document.getElementById(id)?.textContent || "")).filter(Boolean);
+      if (parts.length) return parts.join(" ");
+    }
+    const ariaLabel = norm(el.getAttribute("aria-label"));
+    if (ariaLabel) return ariaLabel;
+    const walkText = (node) => {
+      if (node.nodeType === 3) return node.textContent || "";
+      if (node.nodeType !== 1) return "";
+      if (node.getAttribute("aria-hidden") === "true") return "";
+      const cs = getComputedStyle(node);
+      if (cs.display === "none" || cs.visibility === "hidden") return "";
+      const ownLabel = norm(node.getAttribute("aria-label"));
+      if (ownLabel) return ownLabel;
+      if (node.tagName === "IMG") return norm(node.getAttribute("alt"));
+      if (node.tagName.toLowerCase() === "svg") {
+        const titleEl = node.querySelector(":scope > title");
+        if (titleEl) return norm(titleEl.textContent);
+      }
+      return [...node.childNodes].map(walkText).join(" ");
+    };
+    const inner = norm(walkText(el));
+    if (inner) return inner;
+    return norm(el.getAttribute("title"));
+  };
+
+  // Inspect authored CSS rules for transition: all (computed transition-property splits shorthands).
   const transitionAllSelectors = new Set();
   for (const sheet of [...document.styleSheets]) {
     let rules;
@@ -237,9 +267,6 @@ export const COLLECT_SCRIPT = `(() => {
       for (const r of [...list]) {
         if (r.cssRules) walk(r.cssRules);
         if (!r.selectorText || !r.style) continue;
-        if (r.selectorText.includes("::-webkit-scrollbar") && (r.style.display === "none" || r.style.width === "0px")) {
-          for (const part of r.selectorText.split(",")) hiddenScrollbarSelectors.add(part.replace(/::-webkit-scrollbar.*/, "").trim());
-        }
         if (/\\ball\\b/.test(r.style.transition || "") || /\\ball\\b/.test(r.style.transitionProperty || "")) {
           transitionAllSelectors.add(r.selectorText.trim());
         }
@@ -271,15 +298,14 @@ export const COLLECT_SCRIPT = `(() => {
     const anc = el.parentElement?.closest(INTERACTIVE);
     if (anc) nestedInteractive.push({ selector: sel(el), tag: el.tagName.toLowerCase(), ancestor: sel(anc) });
     if (el.tagName === "BUTTON" || el.tagName === "A") {
-      const labelBy = (el.getAttribute("aria-labelledby") || "").split(/\\s+/).map((id) => document.getElementById(id)?.textContent || "").join(" ").trim();
-      const imgAlt = [...el.querySelectorAll("img[alt]")].map((i) => i.getAttribute("alt") || "").join(" ").trim();
-      const name = norm(el.getAttribute("aria-label") || labelBy || el.textContent || imgAlt);
-      if (!name) unnamedInteractive.push({ selector: sel(el), tag: el.tagName.toLowerCase() });
+      if (!accessibleName(el)) unnamedInteractive.push({ selector: sel(el), tag: el.tagName.toLowerCase() });
     }
   }
 
-  // Open modal count (also checks static dialog elements if any are open)
-  const openDialogs = [...document.querySelectorAll("dialog[open], [role='dialog'][aria-modal='true']")].filter(visible);
+  // Count modal dialogs only: native dialog:modal (showModal) plus visible non-native [role=dialog][aria-modal=true].
+  const nativeModals = [...document.querySelectorAll("dialog:modal")].filter(visible);
+  const customModals = [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')].filter((el) => el.tagName !== "DIALOG" && visible(el));
+  const openDialogCount = nativeModals.length + customModals.length;
 
   // Table row click target check
   for (const tr of document.querySelectorAll("tbody tr")) {
@@ -305,22 +331,22 @@ export const COLLECT_SCRIPT = `(() => {
     const cs = getComputedStyle(el);
     const r = el.getBoundingClientRect();
     const txt = directText(el);
+    const cls = clsStr(el);
 
-    // Scrollbars
+    // Scrollbars: inspect browser-resolved styles for the active theme/media state.
     const ox = cs.overflowX, oy = cs.overflowY;
     const isScrollableX = (ox === "auto" || ox === "scroll") && el.scrollWidth > el.clientWidth + 1;
     const isScrollableY = (oy === "auto" || oy === "scroll") && el.scrollHeight > el.clientHeight + 1;
     if (isScrollableX || isScrollableY) {
-      let webkitHidden = false;
-      for (const s of hiddenScrollbarSelectors) {
-        try { if (s && el.matches(s)) webkitHidden = true; } catch {}
-      }
+      const sb = getComputedStyle(el, "::-webkit-scrollbar");
+      const webkitHidden = sb.display === "none" || sb.width === "0px" || sb.height === "0px";
       const hidden = cs.scrollbarWidth === "none" || webkitHidden;
       scrollContainers.push({
         selector: sel(el),
         overflows: true,
+        overflowsY: isScrollableY,
         scrollbarHidden: hidden,
-        reason: cs.scrollbarWidth === "none" ? "scrollbar-width: none" : webkitHidden ? "::-webkit-scrollbar display: none" : "",
+        reason: cs.scrollbarWidth === "none" ? "scrollbar-width: none" : webkitHidden ? "::-webkit-scrollbar hidden" : "",
         hasScrollbarGutter: (cs.scrollbarGutter || "").includes("stable"),
         scrollbarGutter: cs.scrollbarGutter || "auto",
       });
@@ -334,17 +360,25 @@ export const COLLECT_SCRIPT = `(() => {
       koreanMissingKeepAll.push({ selector: sel(el), wordBreak: cs.wordBreak });
     }
 
-    // Infinite animations
-    if (cs.animationName && cs.animationName !== "none" && cs.animationIterationCount === "infinite" && cs.animationPlayState !== "paused") {
-      const name = cs.animationName;
-      const smallDot = r.width <= 24 && r.height <= 24;
-      const looksLikePulse = /pulse|ping|blink|glow|breathe/i.test(name) || (smallDot && !/spin|rotate/i.test(name));
-      if (/spin|rotate/i.test(name) || /spinner/i.test(el.className || "")) hasSpinner = true;
-      infiniteAnimations.push({ selector: sel(el), name, looksLikePulse });
+    // Infinite animations: evaluate each comma-separated animation independently.
+    if (cs.animationName && cs.animationName !== "none") {
+      const names = cs.animationName.split(",").map((s) => s.trim());
+      const counts = (cs.animationIterationCount || "1").split(",").map((s) => s.trim());
+      const states = (cs.animationPlayState || "running").split(",").map((s) => s.trim());
+      for (let i = 0; i < names.length; i++) {
+        const name = names[i];
+        const count = counts[i % counts.length];
+        const state = states[i % states.length];
+        if (!name || name === "none" || count !== "infinite" || state === "paused") continue;
+        const smallDot = r.width <= 24 && r.height <= 24;
+        const looksLikePulse = /pulse|ping|blink|glow|breathe/i.test(name) || (smallDot && !/spin|rotate/i.test(name));
+        if (/spin|rotate/i.test(name) || /spinner/i.test(cls)) hasSpinner = true;
+        infiniteAnimations.push({ selector: sel(el), name, looksLikePulse });
+      }
     }
 
     // Skeleton alongside data
-    if (/skeleton|shimmer/i.test(el.className || "") && el.parentElement && norm(el.parentElement.textContent).length > 0) {
+    if (/skeleton|shimmer/i.test(cls) && el.parentElement && norm(el.parentElement.textContent).length > 0) {
       hasSkeletonWithData = true;
     }
 
@@ -361,23 +395,23 @@ export const COLLECT_SCRIPT = `(() => {
       }
     }
 
-    // Gradient text or colored glow shadow
+    // Gradient text or multi-layer colored glow shadow
     const bgClip = cs.webkitBackgroundClip || cs.backgroundClip || "";
     if (bgClip === "text" && (cs.color === "rgba(0, 0, 0, 0)" || cs.webkitTextFillColor === "rgba(0, 0, 0, 0)")) {
       glowOrGradientText.push({ selector: sel(el), detail: "gradient-clipped transparent text" });
     }
     if (cs.boxShadow && cs.boxShadow !== "none") {
-      const sm = /rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)[^)]*\\)\\s+-?\\d+px\\s+-?\\d+px\\s+(\\d+)px/.exec(cs.boxShadow);
-      if (sm) {
+      for (const sm of cs.boxShadow.matchAll(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)[^)]*\\)\\s+-?\\d+px\\s+-?\\d+px\\s+(\\d+)px/g)) {
         const [R, G, B, blur] = [Number(sm[1]), Number(sm[2]), Number(sm[3]), Number(sm[4])];
         if (blur >= 12 && Math.max(R, G, B) - Math.min(R, G, B) >= 35) {
-          glowOrGradientText.push({ selector: sel(el), detail: "colored glow box-shadow (" + cs.boxShadow.slice(0, 48) + ")" });
+          glowOrGradientText.push({ selector: sel(el), detail: "colored glow box-shadow (" + sm[0].slice(0, 48) + ")" });
+          break;
         }
       }
     }
 
     // Emoji in functional UI
-    if (["H1", "H2", "H3", "H4", "BUTTON", "A", "LABEL", "TH"].includes(el.tagName) || /badge|eyebrow/i.test(el.className || "")) {
+    if (["H1", "H2", "H3", "H4", "BUTTON", "A", "LABEL", "TH"].includes(el.tagName) || /badge|eyebrow/i.test(cls)) {
       const full = norm(el.textContent);
       if (full && EMOJI.test(full) && !emojiControls.some((e) => e.sample === full.slice(0, 32))) {
         emojiControls.push({ selector: sel(el), sample: full.slice(0, 32) });
@@ -404,7 +438,7 @@ export const COLLECT_SCRIPT = `(() => {
   const loadedFonts = [...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family.replace(/^["']|["']$/g, ""));
   const generic = new Set(["system-ui", "sans-serif", "serif", "monospace", "ui-sans-serif", "ui-serif", "ui-monospace"]);
   const primaryCustom = declaredFonts.find((f) => !generic.has(f.toLowerCase()));
-  const fontFallbackSuspected = Boolean(primaryCustom && !loadedFonts.some((f) => f.toLowerCase() === primaryCustom.toLowerCase()));
+  const noWebFontLoaded = Boolean(primaryCustom && !loadedFonts.some((f) => f.toLowerCase() === primaryCustom.toLowerCase()));
 
   const buttons = [...document.querySelectorAll("button")].filter(visible);
   const inventory = {
@@ -418,7 +452,7 @@ export const COLLECT_SCRIPT = `(() => {
 
   return {
     overflowPx: Math.max(0, Math.round(document.documentElement.scrollWidth - document.documentElement.clientWidth)),
-    openDialogCount: openDialogs.length,
+    openDialogCount,
     nestedInteractive,
     unnamedInteractive,
     scrollContainers,
@@ -437,25 +471,71 @@ export const COLLECT_SCRIPT = `(() => {
     hasSkeletonWithData,
     declaredFonts,
     loadedFonts: [...new Set(loadedFonts)],
-    fontFallbackSuspected,
+    noWebFontLoaded,
     inventory,
   };
 })()`;
 
 const MIME = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "application/javascript", ".mjs": "application/javascript", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".json": "application/json" };
 
+/** Resolve a URL path strictly inside realDir, rejecting malformed URIs, sibling prefixes, and symlink escapes. */
+export function resolveContainedFile(realDir, rawUrlPath) {
+	let rel;
+	try {
+		rel = decodeURIComponent((rawUrlPath || "/").split(/[?#]/)[0]).replace(/^\/+/, "");
+	} catch {
+		return { status: 400 };
+	}
+	if (!rel || rel.includes("\0")) return { status: 400 };
+	const candidate = resolve(realDir, rel);
+	if (!existsSync(candidate)) return { status: 404 };
+	let realFull;
+	try {
+		realFull = realpathSync(candidate);
+	} catch {
+		return { status: 404 };
+	}
+	const inside = relative(realDir, realFull);
+	if (!inside || inside.startsWith("..") || isAbsolute(inside)) return { status: 403 };
+	if (!statSync(realFull).isFile()) return { status: 404 };
+	return { status: 200, path: realFull };
+}
+
 function serveFileDir(filePath) {
-	const dir = dirname(filePath);
+	const realFile = realpathSync(filePath);
+	const realDir = realpathSync(dirname(realFile));
 	const server = createServer((req, res) => {
 		if (!["GET", "HEAD"].includes(req.method || "")) { res.writeHead(405); res.end(); return; }
-		const rel = decodeURIComponent((req.url || "/").split(/[?#]/)[0]).replace(/^\/+/, "");
-		const full = resolve(dir, rel || ".");
-		if (!full.startsWith(dir) || !existsSync(full) || !statSync(full).isFile()) { res.writeHead(404); res.end(); return; }
-		res.writeHead(200, { "content-type": MIME[extname(full).toLowerCase()] || "application/octet-stream" });
+		const resolved = resolveContainedFile(realDir, req.url || "/");
+		if (resolved.status !== 200) { res.writeHead(resolved.status); res.end(); return; }
+		res.writeHead(200, { "content-type": MIME[extname(resolved.path).toLowerCase()] || "application/octet-stream" });
 		if (req.method === "HEAD") res.end();
-		else res.end(readFileSync(full));
+		else res.end(readFileSync(resolved.path));
 	});
-	return new Promise((ok) => server.listen(0, "127.0.0.1", () => ok({ server, url: `http://127.0.0.1:${server.address().port}/${encodeURIComponent(filePath.slice(dir.length + 1))}` })));
+	return new Promise((ok) => server.listen(0, "127.0.0.1", () => ok({ server, url: `http://127.0.0.1:${server.address().port}/${encodeURIComponent(basename(realFile))}` })));
+}
+
+/** Manual-redirect preflight so non-2xx responses and redirects to non-local hosts fail before opening a browser. */
+async function preflightLocalUrl(url) {
+	let current = url;
+	for (let hops = 0; hops < 5; hops++) {
+		const res = await fetch(current, { redirect: "manual" });
+		if (res.status >= 300 && res.status < 400) {
+			const loc = res.headers.get("location");
+			if (!loc) throw new Error(`redirect ${res.status} with no Location header from ${current}`);
+			const next = new URL(loc, current);
+			if (!/^https?:$/.test(next.protocol) || !isLocalHost(next.hostname)) {
+				throw new Error(`refused redirect to non-local host: ${next.href}`);
+			}
+			current = next.href;
+			continue;
+		}
+		if (res.status < 200 || res.status >= 300) {
+			throw new Error(`target returned HTTP ${res.status}: ${current}`);
+		}
+		return current;
+	}
+	throw new Error(`too many redirects from ${url}`);
 }
 
 /** Run the oracle against a local HTML file or local HTTP URL across metamorphic viewports/states. */
@@ -468,15 +548,19 @@ export async function auditTarget(target, options = {}) {
 
 	let server = null;
 	let url = target;
+	let allowedOrigin = null;
 	if (!/^https?:\/\//.test(target)) {
 		const abs = resolve(target);
 		if (!existsSync(abs) || !statSync(abs).isFile()) throw new Error(`file not found: ${target}`);
 		const served = await serveFileDir(abs);
 		server = served.server;
 		url = served.url;
+		allowedOrigin = new URL(url).origin;
 	} else {
-		const host = new URL(target).hostname;
-		if (!isLocalHost(host)) throw new Error(`non-local URL refused: ${host}`);
+		const parsed = new URL(target);
+		if (!isLocalHost(parsed.hostname)) throw new Error(`non-local URL refused: ${parsed.hostname}`);
+		url = await preflightLocalUrl(target);
+		allowedOrigin = new URL(url).origin;
 	}
 
 	const launched = await launchChromium({}, { root: repoRoot(options.root, server ? target : undefined) });
@@ -487,6 +571,8 @@ export async function auditTarget(target, options = {}) {
 	const seen = new Set();
 	let inventory = {};
 	let environment = {};
+	let zoomMethod = null;
+	const failedAssets = new Set();
 
 	const passes = [
 		...widths.map((w) => ({ label: `width-${w}`, width: w, zoom: 100, reducedMotion: false })),
@@ -502,15 +588,70 @@ export async function auditTarget(target, options = {}) {
 				reducedMotion: p.reducedMotion ? "reduce" : "no-preference",
 				serviceWorkers: "block",
 			});
-			const guard = installGuard(ctx, {});
+			const guard = installGuard(ctx, { appOrigins: [allowedOrigin] });
 			await guard.ready;
 			const page = await ctx.newPage();
+			if (typeof page.routeWebSocket === "function") {
+				await page.routeWebSocket("**", (ws) => {
+					try {
+						const wsUrl = new URL(ws.url());
+						if (wsUrl.origin === allowedOrigin) ws.connectToServer();
+						else ws.close({ code: 1008, reason: "blocked by audit-dom local-only guard" });
+					} catch {
+						ws.close({ code: 1008, reason: "blocked by audit-dom" });
+					}
+				});
+			}
+			const passAssetErrors = [];
+			page.on("requestfailed", (req) => {
+				if (["stylesheet", "script"].includes(req.resourceType())) {
+					passAssetErrors.push(`${req.resourceType()} failed: ${req.url()} (${req.failure()?.errorText || "failed"})`);
+				}
+			});
+			page.on("response", (res) => {
+				if (res.status() >= 400 && ["stylesheet", "script"].includes(res.request().resourceType())) {
+					passAssetErrors.push(`${res.request().resourceType()} HTTP ${res.status()}: ${res.url()}`);
+				}
+			});
 			try {
-				await page.goto(url, { waitUntil: "load" });
+				const navRes = await page.goto(url, { waitUntil: "load" });
+				if (!navRes || navRes.status() >= 400) {
+					throw new Error(`navigation failed with HTTP ${navRes ? navRes.status() : "no response"} for ${url}`);
+				}
+				const finalUrl = new URL(page.url());
+				if (!isLocalHost(finalUrl.hostname) || (server && finalUrl.origin !== allowedOrigin)) {
+					throw new Error(`refused navigation outside allowed local origin: ${finalUrl.href}`);
+				}
 				if (p.zoom !== 100) {
-					await page.evaluate((z) => { document.documentElement.style.fontSize = `${z}%`; }, p.zoom);
+					zoomMethod = await page.evaluate((z) => {
+						const factor = z / 100;
+						const threshold = 1 + (factor - 1) * 0.5;
+						const tracked = [];
+						for (const el of document.querySelectorAll("body, body *")) {
+							const hasText = [...el.childNodes].some((n) => n.nodeType === 3 && (n.textContent || "").trim());
+							if (!hasText) continue;
+							const before = parseFloat(getComputedStyle(el).fontSize);
+							if (before > 0) tracked.push([el, before]);
+						}
+						document.documentElement.style.fontSize = `${z}%`;
+						let fixedCount = 0;
+						for (const [el, before] of tracked) {
+							const after = parseFloat(getComputedStyle(el).fontSize);
+							if (after < before * threshold) {
+								el.style.fontSize = `${(before * factor).toFixed(2)}px`;
+								fixedCount++;
+							}
+						}
+						return fixedCount === 0
+							? `root-font-${z}`
+							: `root-font-${z} + computed-text-scale-${z} (${fixedCount} fixed-px element(s))`;
+					}, p.zoom);
 				}
 				await page.evaluate(() => document.fonts.ready);
+				for (const entry of guard.log) {
+					if (entry.action === "abort") passAssetErrors.push(`blocked by guard: ${entry.method} ${entry.url}`);
+				}
+				for (const err of passAssetErrors) failedAssets.add(err);
 				const snapshot = await page.evaluate(COLLECT_SCRIPT);
 				const res = evaluateSnapshot(snapshot, p.label);
 				if (p.label === `width-${Math.max(...widths)}`) { inventory = res.inventory; environment = res.environment; }
@@ -528,22 +669,45 @@ export async function auditTarget(target, options = {}) {
 		server?.close();
 	}
 
+	if (failedAssets.size > 0) {
+		throw new Error(`subresource load failure(s) prevented a clean audit:\n  ${[...failedAssets].join("\n  ")}`);
+	}
+	if ((inventory.textChars ?? 0) === 0 && (inventory.headings ?? 0) === 0 && (inventory.buttons ?? 0) === 0 && (inventory.links ?? 0) === 0) {
+		throw new Error(`empty rendered inventory for ${target} (0 chars, 0 headings, 0 buttons, 0 links)`);
+	}
+
+	environment.zoomMethod = zoomMethod;
 	const errors = allFindings.filter((f) => f.severity === "error");
 	const advisories = allFindings.filter((f) => f.severity === "advisory");
 	const owners = [...new Set(allFindings.map((f) => f.owner))].sort();
 	return { target, passes: passes.map((p) => p.label), errors, advisories, owners, inventory, environment };
 }
 
+const KNOWN_FLAGS = new Set(["--widths", "--height", "--zoom", "--no-reduced-motion", "--theme", "--root", "--json", "--strict", "--help", "-h"]);
+const VALUE_FLAGS = new Set(["--widths", "--height", "--zoom", "--theme", "--root"]);
+
 async function main(argv) {
 	if (!argv.length || argv.includes("--help") || argv.includes("-h")) { console.log(HELP); process.exit(argv.length ? 0 : 2); }
-	const val = (f, d) => { const i = argv.indexOf(f); return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith("--") ? argv[i + 1] : d; };
-	const target = argv.find((a, i) => !a.startsWith("--") && (i === 0 || !["--widths", "--height", "--zoom", "--theme", "--root"].includes(argv[i - 1])));
+	const unknown = argv.filter((a) => a.startsWith("-") && !KNOWN_FLAGS.has(a));
+	if (unknown.length) { console.error(`audit-dom: unknown flag(s): ${unknown.join(", ")}. See --help`); process.exit(2); }
+	for (const flag of VALUE_FLAGS) {
+		const i = argv.indexOf(flag);
+		if (i >= 0 && (!argv[i + 1] || argv[i + 1].startsWith("-"))) {
+			console.error(`audit-dom: ${flag} requires a value`);
+			process.exit(2);
+		}
+	}
+	const val = (f, d) => { const i = argv.indexOf(f); return i >= 0 ? argv[i + 1] : d; };
+	const target = argv.find((a, i) => !a.startsWith("-") && (i === 0 || !VALUE_FLAGS.has(argv[i - 1])));
 	if (!target) { console.error("audit-dom: target file or local URL required"); process.exit(2); }
 	const widths = val("--widths", "320,1280").split(",").map(Number);
-	if (widths.some((w) => !w)) { console.error("audit-dom: --widths must be comma-separated numbers"); process.exit(2); }
+	if (widths.some((w) => !Number.isInteger(w) || w <= 0)) { console.error("audit-dom: --widths must be comma-separated positive integers"); process.exit(2); }
 	const height = Number(val("--height", "900"));
+	if (!Number.isInteger(height) || height <= 0) { console.error("audit-dom: --height must be a positive integer"); process.exit(2); }
 	const zoom = Number(val("--zoom", "200"));
+	if (!Number.isInteger(zoom) || zoom < 0) { console.error("audit-dom: --zoom must be 0 or a positive integer"); process.exit(2); }
 	const theme = val("--theme", "light");
+	if (theme !== "light" && theme !== "dark") { console.error("audit-dom: --theme must be light or dark"); process.exit(2); }
 	const jsonMode = argv.includes("--json");
 	const strict = argv.includes("--strict");
 
@@ -558,8 +722,11 @@ async function main(argv) {
 				console.log(`  [${f.severity.toUpperCase()}] ${f.id} (${f.pass}) @ ${f.selector}: ${f.detail} -> ${f.owner}`);
 			}
 			if (report.owners.length) console.log(`  owners to read: ${report.owners.join(", ")}`);
-			if (report.environment.fontFallbackSuspected) {
-				console.log(`  env note: primary declared font not loaded in browser (${report.environment.declaredFonts[0]}); rendered with fallback`);
+			if (report.environment.noWebFontLoaded) {
+				console.log(`  env note: no web font loaded for ${report.environment.declaredFonts[0]}; browser may be using a local system font or fallback`);
+			}
+			if (report.environment.zoomMethod) {
+				console.log(`  zoom method: ${report.environment.zoomMethod}`);
 			}
 			console.log(`  inventory: headings=${report.inventory.headings ?? 0}, buttons=${report.inventory.buttons ?? 0} [${(report.inventory.buttonIds ?? []).join(",")}], links=${report.inventory.links ?? 0}, rows=${report.inventory.tableRows ?? 0}, chars=${report.inventory.textChars ?? 0}`);
 		}
@@ -570,6 +737,12 @@ async function main(argv) {
 	}
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+function isMain() {
+	if (!process.argv[1]) return false;
+	try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); }
+	catch { return resolve(process.argv[1]) === fileURLToPath(import.meta.url); }
+}
+
+if (isMain()) {
 	await main(process.argv.slice(2));
 }

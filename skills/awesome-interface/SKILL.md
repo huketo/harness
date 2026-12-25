@@ -2,6 +2,8 @@
 name: awesome-interface
 description: "Design, improve, and review product interfaces: accessibility, layout, UI copy, typography, color systems, visual polish, web motion and gestures, mobile-web behavior. Use for new UI art direction, authorized redesigns, unslopping AI-generated UI, focused UI fixes, palettes, complete screen or flow reviews, and explicitly requested UI change reviews, stress tests, design alternatives, interface explanations, or research into how other products solve a UI problem. Not for image generation, screenshot-to-code implementation, design-system documentation or token mapping reports, native-platform animation APIs, API interface design, or backend-only code review."
 license: MIT AND BSD-3-Clause AND CC-BY-4.0
+metadata:
+  notices: "LICENSE, LICENSE.emilkowalski, LICENSE.taste-skill, LICENSE.toss-apps-in-toss-harness, LICENSE.design-how, LICENSE.unslop (heydamir/unslop by Damir Sokolovsky, CC BY 4.0)"
 ---
 
 # Awesome interface
@@ -61,7 +63,7 @@ For creation, apply the relevant domain guidance during implementation rather th
 
 Exercise the relevant existing preview or runtime. Inspect rendered states when layout, motion, contrast, focus, or interaction determines the result. For changed interactive web UI, check keyboard operation and the supported narrow-width state; include empty/loading/error and reduced-motion states where the change reaches them. Separate 320px reflow from 200% zoom rather than claiming one proves both.
 
-Use available browser/runtime tools rather than prescribing a specific automation package. For locally served web surfaces or HTML files, use [`scripts/audit-dom.mjs`](scripts/audit-dom.mjs) for deterministic DOM, computed-style, and metamorphic checks (320px, 1280px, 200% zoom, reduced motion), and use [`scripts/capture.mjs`](scripts/capture.mjs) and [`scripts/pixdiff.mjs`](scripts/pixdiff.mjs) for guarded before-and-after captures as [capture and compare](references/review.md#capture-and-compare) describes. When the runtime is unavailable, do the reachable source checks and identify the unverified states. Source inspection cannot prove visual correctness; a screenshot cannot prove keyboard behavior. Do not invent passing measurements or runtime output.
+Use available browser/runtime tools rather than prescribing a specific automation package. For locally served web surfaces or HTML files, use [`scripts/audit-dom.mjs`](scripts/audit-dom.mjs) for deterministic DOM, computed-style, and loaded-state checks (320px, 1280px, simulated 200% text scaling, reduced motion), and use [`scripts/capture.mjs`](scripts/capture.mjs) and [`scripts/pixdiff.mjs`](scripts/pixdiff.mjs) for guarded before-and-after captures as [capture and compare](references/review.md#capture-and-compare) describes. When the runtime is unavailable, do the reachable source checks and identify the unverified states. Source inspection cannot prove visual correctness; a screenshot cannot prove keyboard behavior. Do not invent passing measurements or runtime output.
 
 Size the answer to the question. A naming, choice or short explanation question gets a direct answer at the length the user asked for, without unrequested implementation, requirements or tool lists. State versions, release dates, download counts or maintenance status only when checked in this session against a source you name, such as the lockfile, registry or release page; otherwise omit them or mark them unverified.
 

@@ -109,6 +109,7 @@ async function main(argv) {
 	const statusOnly = argv.includes("--status");
 	const kind = val("--kind");
 	const rawOut = val("--out");
+	if (argv.includes("--out") && !rawOut) die("--out takes a folder path");
 	let out = rawOut ? resolve(rawOut) : null;
 	if (!statusOnly) {
 		if (!/^(before|after)$/.test(kind || "")) die("--kind before or --kind after is required");

@@ -6,7 +6,7 @@
 
 import { cpSync, lstatSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, normalize, relative } from "node:path";
-import { KEY_PATTERN, type Arm, type Case, type Check, type Suite } from "./schema.ts";
+import { KEY_PATTERN, type Arm, type Case, type Check, type Suite, validateChecks } from "./schema.ts";
 
 export interface EvalCase {
 	id: number | string;
@@ -85,29 +85,7 @@ export function validateEvals(data: unknown, skillDir: string): string[] {
 			errors.push(`${at}: expectations must be a non-empty array of pass/fail statements`);
 		if (entry.timeout_sec !== undefined && !(Number.isInteger(entry.timeout_sec) && entry.timeout_sec > 0 && entry.timeout_sec <= MAX_TIMEOUT_SEC))
 			errors.push(`${at}: timeout_sec must be a whole number of seconds from 1 to ${MAX_TIMEOUT_SEC}`);
-		if (entry.checks !== undefined) {
-			if (!Array.isArray(entry.checks)) errors.push(`${at}: checks must be an array`);
-			else {
-				const checkIds = new Set<string>();
-				for (const check of entry.checks) {
-					if (!check || typeof check !== "object" || !text(check.id)) {
-						errors.push(`${at}: each check requires a non-empty id`);
-						continue;
-					}
-					if (checkIds.has(check.id)) errors.push(`${at}: duplicate check id "${check.id}"`);
-					checkIds.add(check.id);
-					if ("pattern" in check) {
-						try {
-							new RegExp(check.pattern, check.flags);
-						} catch (e) {
-							errors.push(`${at}: check ${check.id}: bad pattern (${(e as Error).message})`);
-						}
-					}
-					if (check.type === "render" && (!Array.isArray(check.widths) || !check.widths.length || !Array.isArray(check.schemes) || !check.schemes.length))
-						errors.push(`${at}: check ${check.id}: widths and schemes required`);
-				}
-			}
-		}
+		if (entry.checks !== undefined) errors.push(...validateChecks(entry.checks, at));
 		if (!Array.isArray(entry.files) || !entry.files.every(text)) {
 			errors.push(`${at}: files must be an array of paths relative to evals/ (use [] for none)`);
 			continue;

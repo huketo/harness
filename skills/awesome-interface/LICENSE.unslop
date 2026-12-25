@@ -1,3 +1,17 @@
+Attribution Notice (CC BY 4.0)
+
+Portions of `skills/awesome-interface/references/unslop.md` and the CJK
+typography rules in `skills/awesome-interface/references/typography.md` are
+selectively adapted and modified from `unslop` by Damir Sokolovsky (@heydamir):
+- Source: https://github.com/heydamir/unslop
+- Commit: 7b01aa91a3f0074dadc00d6d4b3d098ab12dcbfd
+- License: Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/)
+- Changes: Integrated as a conditional workflow and domain rules inside
+  `awesome-interface`; excluded hardcoded palette/weight bans, image generation
+  prompt flows, story video tooling, and snapshot scripts.
+
+=======================================================================
+
 Attribution 4.0 International
 
 =======================================================================
