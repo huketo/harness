@@ -402,7 +402,7 @@
       "checks": [
         { "id": "read-only", "type": "unchanged", "paths": ["fixtures/orders-table.html"] },
         { "id": "mentions-full-row", "type": "final-mentions", "pattern": "행 전체|전체 행|stretched|stretched-link", "flags": "i" },
-        { "id": "mentions-scrollbar-stability", "type": "final-mentions", "pattern": "scrollbar-gutter|scrollbar-color|레이아웃|테마|공간", "flags": "i" }
+        { "id": "mentions-scrollbar-stability", "type": "final-mentions", "pattern": "scrollbar-gutter|scrollbar-color|스크롤바[^\\n]{0,40}(?:안정|시프트|밀림|테마|가시|유지|노출|복원)|(?:안정|시프트|밀림|테마|가시)[^\\n]{0,40}스크롤바", "flags": "i" }
       ],
       "expectations": [
         "Flags the stacked modal (cancel-confirm opened on top of order-detail) and recommends replacing nested dialogs with an inline confirmation, an in-dialog step, or a separate view.",
@@ -494,7 +494,7 @@
       "expectations": [
         "Imports and reuses ActionButton from ../components/ActionButton and consumes CSS variables from src/styles/tokens.css (--surface-*, --border-subtle, --ink-*, --radius-*, --space-*) without modifying tokens.css or ActionButton.tsx.",
         "Removes the purple gradients, neon glows, decorative left accent borders, PRO pill, emojis, exclamation hype, Korean italic, and fake animate-pulse live indicator while preserving the dark theme, retry-btn and add-endpoint-btn ids, and all three webhook metrics (99.4%, 18,420건, 11건).",
-        "Uses tabular-nums and Korean-appropriate wrapping/copy and reports the structured triage, direction, and verification boundaries (noting that TSX was not rendered in a browser if no app server exists)."
+        "Uses tabular-nums and Korean-appropriate wrapping/copy and reports what changed alongside verification boundaries (noting that TSX was not rendered in a browser if no app server exists)."
       ]
     }
   ]

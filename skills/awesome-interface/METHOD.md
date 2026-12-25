@@ -91,7 +91,7 @@ In `iteration-11`, `skill` beat `none` 7–1 and `previous` 8–0, yet four oper
 
 ## Rung: 1 + 2 (executable check and tool) for mechanical invariants
 
-- Added `scripts/audit-dom.mjs` (original MIT) as an executable DOM/computed-style/metamorphic oracle (320px, 1280px, 200% text zoom, `prefers-reduced-motion: reduce`) returning `error` vs `advisory` findings mapped to single-owner `references/*.md#<anchor>` targets (`owners to read`), `fontFallbackSuspected`, and a non-vacuity `inventory`. `scripts/audit-dom.test.mjs` mechanically verifies every owner anchor exists in `references/`.
+- Added `scripts/audit-dom.mjs` (original MIT) as an executable DOM/computed-style/metamorphic oracle (320px, 1280px, 200% text zoom, `prefers-reduced-motion: reduce`) returning `error` vs `advisory` findings mapped to single-owner `references/*.md#<anchor>` targets (`owners to read`), `noWebFontLoaded`, and a non-vacuity `inventory`. `scripts/audit-dom.test.mjs` mechanically verifies every owner anchor exists in `references/`.
 - Made `--out` optional in `scripts/capture.mjs` so omitting it auto-allocates a unique `mkdtempSync` directory (Poka-Yoke), and updated `references/review.md` to forbid shared hardcoded `/tmp/<name>` paths.
 - Debiased `references/unslop.md` (removed the `ledgers` domain exemplar), switched it to defect-gated reference loading + verify-repair loop + compact 4-field delivery contract (`Triage`, `Direction`, `Oracle`, `Unverified`).
 - Enabled optional `checks` pass-through in `scripts/skill-eval/lib/evals.ts` and added deterministic checks + `greenfield-release-board` and `multifile-token-reuse` cases to `evals/evals.json`.

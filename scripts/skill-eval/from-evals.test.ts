@@ -150,6 +150,8 @@ test("validates optional checks and forwards them into the generated suite", () 
 						{ id: "missing-pattern", type: "present", files: "*.md" },
 						{ id: "escape-path", type: "unchanged", paths: ["../secret.md"] },
 						{ id: "dup", type: "present", files: "*.md", pattern: "[" },
+						{ id: "bad-flags-type", type: "final-mentions", pattern: "ok", flags: ["i", "m"] },
+						{ id: "bad-flags-val", type: "final-omits", pattern: "ok", flags: "z" },
 						{ id: "dup", type: "render", entry: "a.html", widths: [], schemes: [], assert: [] },
 					],
 				},
@@ -161,6 +163,8 @@ test("validates optional checks and forwards them into the generated suite", () 
 	assert.ok(bad.some((e) => e.includes("missing-pattern: pattern required")), bad.join("\n"));
 	assert.ok(bad.some((e) => e.includes("escape-path: non-empty relative paths required")), bad.join("\n"));
 	assert.ok(bad.some((e) => e.includes("bad pattern")), bad.join("\n"));
+	assert.ok(bad.some((e) => e.includes("bad-flags-type: flags must be a string")), bad.join("\n"));
+	assert.ok(bad.some((e) => e.includes("bad-flags-val: bad pattern")), bad.join("\n"));
 	assert.ok(bad.some((e) => e.includes('duplicate check id "dup"')), bad.join("\n"));
 	assert.ok(bad.some((e) => e.includes("widths and schemes required")), bad.join("\n"));
 	assert.ok(bad.some((e) => e.includes("valid render assert array required")), bad.join("\n"));

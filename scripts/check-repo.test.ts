@@ -221,26 +221,25 @@ test("requires README License sections to match adopted-skills.json licenses, pa
 		license: "MIT",
 		skills: {
 			demo: {
-				license: "MIT AND BSD-3-Clause AND CC-BY-4.0",
+				license: "MIT AND BSD-3-Clause AND CC-BY-4.0 AND EPL-2.0",
 				license_paths: ["skills/demo/LICENSE.unslop"],
 				upstreams: [
 					{ source: "https://github.com/org/bsd-lib", license: "BSD-3-Clause", license_path: "skills/demo/bundled/LICENSE.txt" },
 					{ source: "https://github.com/org/cc-lib", license: "CC-BY-4.0", retained_license_path: "skills/demo/LICENSE.unslop" },
-					{ source: "https://github.com/org/epl-lib", license: "EPL-2.0" },
 				],
 			},
 		},
 	});
 	const swappedAndMissingKo = repoWith({
 		"third-party/adopted-skills.json": manifest,
-		"README.md": "# Demo\n\n## License\n\n- MIT\n- BSD-3-Clause: org/cc-lib\n- CC-BY-4.0: org/bsd-lib\n",
+		"README.md": "# Demo\n\n## License\n\n- MIT\n- BSD-3-Clause: org/cc-lib\n- CC-BY-4.0: org/cc-lib-extras\n",
 	});
 	const complete = repoWith({
 		"third-party/adopted-skills.json": manifest,
 		"skills/demo/LICENSE.unslop": "CC BY 4.0\n",
 		"skills/demo/bundled/LICENSE.txt": "BSD\n",
-		"README.md": "# Demo\n\n## License\n\n- MIT\n- BSD-3-Clause: org/bsd-lib\n- CC-BY-4.0: org/cc-lib\n- EPL-2.0: org/epl-lib\n",
-		"README.ko.md": "# Demo\n\n## 라이선스\n\n- MIT\n- BSD-3-Clause: org/bsd-lib\n- CC-BY-4.0: org/cc-lib\n- EPL-2.0: org/epl-lib\n",
+		"README.md": "# Demo\n\n## License\n\n- MIT, EPL-2.0\n- BSD-3-Clause: org/bsd-lib\n- CC-BY-4.0: org/cc-lib\n",
+		"README.ko.md": "# Demo\n\n## 라이선스\n\n- MIT, EPL-2.0\n- BSD-3-Clause: org/bsd-lib\n- CC-BY-4.0: org/cc-lib\n",
 	});
 	try {
 		const problems = checkReadmeLicenses(swappedAndMissingKo).map(({ path, message }) => `${path}: ${message}`);

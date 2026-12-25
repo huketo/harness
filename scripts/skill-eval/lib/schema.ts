@@ -343,17 +343,16 @@ export function validateChecks(checks: unknown, at: string): string[] {
 		} else if (type === "only-changed") {
 			if (!Array.isArray(check.allow) || !check.allow.length || !check.allow.every((g) => typeof g === "string" && g.trim() !== ""))
 				errors.push(`${at}: check ${id}: non-empty allow globs required`);
-		} else if (type === "present" || type === "absent") {
-			if (typeof check.files !== "string" || !check.files.trim()) errors.push(`${at}: check ${id}: files glob required`);
-			if (typeof check.pattern !== "string" || !check.pattern.trim()) errors.push(`${at}: check ${id}: pattern required`);
-			else {
-				try { new RegExp(check.pattern, typeof check.flags === "string" ? check.flags : undefined); }
-				catch (e) { errors.push(`${at}: check ${id}: bad pattern (${(e as Error).message})`); }
+		} else if (type === "present" || type === "absent" || type === "final-mentions" || type === "final-omits") {
+			if ((type === "present" || type === "absent") && (typeof check.files !== "string" || !check.files.trim())) {
+				errors.push(`${at}: check ${id}: files glob required`);
 			}
-		} else if (type === "final-mentions" || type === "final-omits") {
-			if (typeof check.pattern !== "string" || !check.pattern.trim()) errors.push(`${at}: check ${id}: pattern required`);
-			else {
-				try { new RegExp(check.pattern, typeof check.flags === "string" ? check.flags : undefined); }
+			if (check.flags !== undefined && typeof check.flags !== "string") {
+				errors.push(`${at}: check ${id}: flags must be a string`);
+			} else if (typeof check.pattern !== "string" || !check.pattern.trim()) {
+				errors.push(`${at}: check ${id}: pattern required`);
+			} else {
+				try { new RegExp(check.pattern, check.flags); }
 				catch (e) { errors.push(`${at}: check ${id}: bad pattern (${(e as Error).message})`); }
 			}
 		} else if (type === "render") {

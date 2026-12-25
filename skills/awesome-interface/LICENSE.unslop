@@ -1,8 +1,9 @@
 Attribution Notice (CC BY 4.0)
 
-Portions of `skills/awesome-interface/references/unslop.md` and the CJK
-typography rules in `skills/awesome-interface/references/typography.md` are
-selectively adapted and modified from `unslop` by Damir Sokolovsky (@heydamir):
+Portions of `skills/awesome-interface/references/unslop.md` and selected rules
+integrated into `layout.md`, `ui.md`, `writing.md`, `typography.md`,
+`art-direction.md`, `redesign.md`, and `playbook.md` are selectively adapted
+and modified from `unslop` by Damir Sokolovsky (@heydamir):
 - Source: https://github.com/heydamir/unslop
 - Commit: 7b01aa91a3f0074dadc00d6d4b3d098ab12dcbfd
 - License: Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/)

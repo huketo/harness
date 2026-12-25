@@ -189,20 +189,81 @@ test("browser oracle detects defects, edge cases, failed loads, and redirects ac
 	assert.ok(ordersIds.has("stacked-loading-indicators"), [...ordersIds].join(", "));
 	assert.ok(ordersIds.has("reduced-motion-loop"), [...ordersIds].join(", "));
 
-	// Edge cases: multi-animation reduced motion, accessible name via title/aria-label/aria-hidden, modeless dialog, dark-only scrollbar in light mode.
+	// Edge cases: multi-animation reduced motion, Chromium AXTree accessible names, modeless & hidden custom dialogs,
+	// axis-aware scrollbars + standard scrollbar-width precedence, zoom-200 with 62.5% root / !important / transition:all,
+	// per-pass empty render, subresource redirect blocking, non-fatal blocked image/font/POST notes, and WebSocket origin guard.
 	const tmp = mkdtempSync(join(tmpdir(), "audit-dom-edge-"));
+	let externalHits = 0;
+	let sameOriginWsUpgrades = 0;
+	let otherOriginWsUpgrades = 0;
+	const otherServer = createServer((_req, res) => {
+		externalHits++;
+		res.writeHead(200, { "content-type": "text/css" });
+		res.end("body { color: red; }");
+	});
+	otherServer.on("upgrade", (_req, socket) => {
+		otherOriginWsUpgrades++;
+		socket.destroy();
+	});
 	const server = createServer((req, res) => {
 		if (req.url === "/err500") { res.writeHead(500, { "content-type": "text/html" }); res.end("<h1>Server Error</h1>"); }
 		else if (req.url === "/ext-redirect") { res.writeHead(302, { location: "http://example.com/" }); res.end(); }
 		else if (req.url === "/blank") { res.writeHead(200, { "content-type": "text/html" }); res.end("<!doctype html><html><body></body></html>"); }
-		else { res.writeHead(404); res.end(); }
+		else if (req.url === "/hide-mobile") {
+			res.writeHead(200, { "content-type": "text/html" });
+			res.end(`<!doctype html><html><head><style>@media (max-width: 600px) { body { display: none; } }</style></head><body><h1>Desktop only</h1></body></html>`);
+		} else if (req.url === "/redir-asset.css") {
+			res.writeHead(302, { location: `http://127.0.0.1:${otherServer.address().port}/leak.css` });
+			res.end();
+		} else if (req.url === "/with-redir-css") {
+			res.writeHead(200, { "content-type": "text/html" });
+			res.end(`<!doctype html><html><head><link rel="stylesheet" href="/redir-asset.css"></head><body><h1>Wide</h1><div style="width:2000px">x</div></body></html>`);
+		} else if (req.url === "/with-notes-and-ws") {
+			res.writeHead(200, { "content-type": "text/html" });
+			res.end(`<!doctype html><html><head>
+				<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400&display=swap">
+			</head><body>
+				<h1>App</h1>
+				<img src="https://example.com/avatar.png" alt="avatar">
+				<div style="width:2000px">wide</div>
+				<script>
+					fetch("/api/log", { method: "POST", body: "{}" }).catch(() => {});
+					new WebSocket("ws://" + location.host + "/ws");
+					new WebSocket("ws://127.0.0.1:${otherServer.address().port}/ws");
+				</script>
+			</body></html>`);
+		} else { res.writeHead(404); res.end(); }
+	});
+	server.on("upgrade", (req, socket) => {
+		sameOriginWsUpgrades++;
+		const key = req.headers["sec-websocket-key"];
+		if (key) {
+			socket.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n");
+		}
+		socket.end();
 	});
 	try {
+		await new Promise((ok) => otherServer.listen(0, "127.0.0.1", ok));
 		await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
 		const base = `http://127.0.0.1:${server.address().port}`;
 		await assert.rejects(() => auditTarget(`${base}/err500`, { widths: [1280], zoom: 0 }), /HTTP 500/);
 		await assert.rejects(() => auditTarget(`${base}/ext-redirect`, { widths: [1280], zoom: 0 }), /non-local host/);
-		await assert.rejects(() => auditTarget(`${base}/blank`, { widths: [1280], zoom: 0 }), /empty rendered inventory/);
+		await assert.rejects(() => auditTarget(`${base}/blank`, { widths: [1280], zoom: 0 }), /empty rendered inventory in pass width-1280/);
+		await assert.rejects(() => auditTarget(`${base}/hide-mobile`, { widths: [320, 1280], zoom: 0 }), /empty rendered inventory in pass width-320/);
+
+		// Subresource redirect to another origin must never reach otherServer, must report failedAssets, and still return findings.
+		const redir = await auditTarget(`${base}/with-redir-css`, { widths: [1280], zoom: 0, reducedMotion: false });
+		assert.equal(externalHits, 0, "redirected stylesheet must not reach other origin");
+		assert.ok(redir.environment.failedAssets.length > 0, JSON.stringify(redir.environment));
+		assert.ok(redir.errors.some((f) => f.id === "horizontal-overflow"), "overflow finding must still be returned");
+
+		// Blocked Google Fonts, external img, POST fetch, and cross-origin WS must stay notes while same-origin WS connects.
+		const notesRes = await auditTarget(`${base}/with-notes-and-ws`, { widths: [1280], zoom: 0, reducedMotion: false });
+		assert.deepEqual(notesRes.environment.failedAssets, []);
+		assert.ok(notesRes.environment.blockedRequests.length >= 3, JSON.stringify(notesRes.environment.blockedRequests));
+		assert.ok(notesRes.errors.some((f) => f.id === "horizontal-overflow"));
+		assert.ok(sameOriginWsUpgrades >= 1, "same-origin WebSocket must be allowed");
+		assert.equal(otherOriginWsUpgrades, 0, "cross-origin WebSocket must be blocked");
 
 		const edgeHtml = join(tmp, "edge.html");
 		writeFileSync(
@@ -211,16 +272,28 @@ test("browser oracle detects defects, edge cases, failed loads, and redirects ac
 @keyframes appear { from { opacity: 0 } to { opacity: 1 } }
 @keyframes pulse { 50% { opacity: 0.4 } }
 .multi { animation: appear 1s, pulse 2s infinite; }
-.scroll { width: 120px; overflow-x: auto; white-space: nowrap; }
-@media (prefers-color-scheme: dark) { .scroll::-webkit-scrollbar { display: none; } }
+.scroll-dark { width: 120px; overflow-x: auto; white-space: nowrap; }
+@media (prefers-color-scheme: dark) { .scroll-dark::-webkit-scrollbar { display: none; } }
+.scroll-horiz { width: 120px; overflow-x: auto; white-space: nowrap; }
+.scroll-horiz::-webkit-scrollbar { width: 0; height: 12px; }
+.scroll-thin { width: 120px; overflow-x: auto; white-space: nowrap; scrollbar-width: thin; }
+.scroll-thin::-webkit-scrollbar { display: none; }
+a.pseudo-named::before { content: "Close"; }
+.closed-overlay { opacity: 0; pointer-events: none; position: fixed; inset: 0; }
 </style></head><body>
 <h1>Edge cases</h1>
 <div class="multi">pulse</div>
+<img id="save-img" alt="Save settings" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">
 <button id="titled" title="Close"><svg width="10" height="10"></svg></button>
 <button id="svgnamed"><svg role="img" aria-label="Save" width="10" height="10"></svg></button>
+<button id="imglabelled" aria-labelledby="save-img"><svg width="10" height="10"></svg></button>
+<a id="pseudolink" href="#x" class="pseudo-named"></a>
 <button id="hiddenonly"><span aria-hidden="true">X</span></button>
 <dialog open>Modeless 1</dialog><dialog open>Modeless 2</dialog>
-<div class="scroll">aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa</div>
+<div class="closed-overlay"><div role="dialog" aria-modal="true">Hidden 1</div><div role="dialog" aria-modal="true">Hidden 2</div></div>
+<div class="scroll-dark">aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa</div>
+<div class="scroll-horiz">bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb</div>
+<div class="scroll-thin">cccccccccccccccccccccccccccccccccccccccccccccccccccc</div>
 </body></html>`,
 		);
 		const edge = await auditTarget(edgeHtml, { widths: [1280], zoom: 0, theme: "light" });
@@ -228,8 +301,28 @@ test("browser oracle detects defects, edge cases, failed loads, and redirects ac
 		assert.deepEqual(edge.errors.filter((f) => f.id === "unnamed-interactive").map((f) => f.selector), ["button#hiddenonly"]);
 		assert.equal(edge.errors.filter((f) => f.id === "stacked-dialogs").length, 0);
 		assert.equal(edge.advisories.filter((f) => f.id === "hidden-overflow-scrollbar").length, 0);
+
+		// Zoom pass edge cases: 62.5% root must scale 2x (not 3.2x), transition:all and !important px must still trigger overflow.
+		const zoomRootHtml = join(tmp, "zoom-root.html");
+		writeFileSync(
+			zoomRootHtml,
+			`<!doctype html><html lang="en" style="font-size:62.5%"><body style="margin:0"><p style="font-size:1.6rem;white-space:nowrap;width:30ch;margin:0">012345678901234567890123456789</p></body></html>`,
+		);
+		const zoomRoot = await auditTarget(zoomRootHtml, { widths: [1280], zoom: 200, reducedMotion: false });
+		assert.equal(zoomRoot.errors.filter((f) => f.id === "horizontal-overflow").length, 0, JSON.stringify(zoomRoot.errors));
+		assert.equal(zoomRoot.environment.zoomIncomplete, 0);
+
+		const zoomImpHtml = join(tmp, "zoom-important.html");
+		writeFileSync(
+			zoomImpHtml,
+			`<!doctype html><html lang="en"><head><style>* { transition: all 0.3s; } p { font-size: 16px !important; white-space: nowrap; }</style></head><body><p>${"word ".repeat(30)}</p></body></html>`,
+		);
+		const zoomImp = await auditTarget(zoomImpHtml, { widths: [1280], zoom: 200, reducedMotion: false });
+		assert.ok(zoomImp.errors.some((f) => f.id === "horizontal-overflow" && f.pass === "zoom-200"), JSON.stringify(zoomImp.errors));
+		assert.equal(zoomImp.environment.zoomIncomplete, 0);
 	} finally {
 		server.close();
+		otherServer.close();
 		rmSync(tmp, { recursive: true, force: true });
 	}
 });

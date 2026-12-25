@@ -240,6 +240,27 @@ function hasLicenseToken(text: string, id: string): boolean {
 	return new RegExp(`(?<![A-Za-z0-9-])${escapeRegExp(id)}(?![A-Za-z0-9-])`).test(text);
 }
 
+function hasUpstreamSlug(text: string, slug: string): boolean {
+	return new RegExp(`(?<![A-Za-z0-9._-])${escapeRegExp(slug)}(?![A-Za-z0-9_-]|\\/[A-Za-z0-9._-]|\\.[A-Za-z0-9_-])`).test(text);
+}
+
+function extractLicenseTokens(raw: string | undefined): string[] {
+	if (!raw) return [];
+	const trimmed = raw.trim();
+	if (!trimmed) return [];
+	if (!/[;,:]/.test(trimmed)) {
+		const parts = trimmed
+			.replace(/[()]/g, " ")
+			.split(/\s+(?:AND|OR|WITH)\s+/)
+			.map((s) => s.trim())
+			.filter(Boolean);
+		if (parts.length > 0 && parts.every((p) => /^[A-Za-z0-9][A-Za-z0-9.+-]*$/.test(p))) {
+			return parts;
+		}
+	}
+	return [...trimmed.matchAll(SPDX_TOKEN)].map((m) => m[0]);
+}
+
 function licenseSection(text: string): { text: string; lines: string[]; line: number } | null {
 	const lines = text.split("\n");
 	const start = lines.findIndex((line) => /^##\s+(?:License|라이선스)\s*$/.test(line.trim()));
@@ -272,19 +293,12 @@ export function checkReadmeLicenses(repo: string): Problem[] {
 	}
 	const licenses = new Set<string>();
 	const nonMitUpstreams = new Map<string, string>();
-	const addTokens = (raw: string | undefined, requireKnown = false) => {
-		if (!raw) return;
-		const matched = [...raw.matchAll(SPDX_TOKEN)].map((m) => m[0]);
-		for (const id of matched) licenses.add(id);
-		if (requireKnown && matched.length === 0) {
-			const trimmed = raw.trim();
-			if (trimmed) licenses.add(trimmed);
-		}
+	const addTokens = (raw: string | undefined) => {
+		for (const id of extractLicenseTokens(raw)) licenses.add(id);
 	};
-	addTokens(manifest.license, true);
+	addTokens(manifest.license);
 	for (const [skillName, record] of Object.entries(manifest.skills ?? {})) {
-		const isSimpleId = typeof record.license === "string" && !/[.;]/.test(record.license);
-		addTokens(record.license, isSimpleId);
+		addTokens(record.license);
 		const localUpstreamNotices = (record.upstreams ?? []).flatMap((u) => {
 			const paths: string[] = [];
 			if (u.retained_license_path) paths.push(u.retained_license_path);
@@ -304,7 +318,7 @@ export function checkReadmeLicenses(repo: string): Problem[] {
 		}
 		for (const upstream of record.upstreams ?? []) {
 			if (upstream.license) {
-				addTokens(upstream.license, true);
+				addTokens(upstream.license);
 				if (upstream.license !== "MIT" && upstream.source) {
 					nonMitUpstreams.set(repoSlug(upstream.source), upstream.license);
 				}
@@ -328,7 +342,7 @@ export function checkReadmeLicenses(repo: string): Problem[] {
 			}
 		}
 		for (const [slug, license] of [...nonMitUpstreams.entries()].sort()) {
-			const paired = section.lines.some((line) => line.includes(slug) && hasLicenseToken(line, license));
+			const paired = section.lines.some((line) => hasUpstreamSlug(line, slug) && hasLicenseToken(line, license));
 			if (!paired) {
 				problems.push({ path: readme, line: section.line, message: `License section must pair non-MIT upstream \`${slug}\` with \`${license}\` in the same entry in ${readme}.` });
 			}
