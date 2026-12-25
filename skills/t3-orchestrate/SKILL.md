@@ -17,7 +17,7 @@ description: T3 Code에서 독립 구현을 여러 워크트리의 자식 에이
 | --- | --- | --- |
 | 오케스트레이터 | 이 스레드 | 분해, 브리프, 검수 판정, 통합, 사람과의 유일한 접점 |
 | 워커 | `delegate_task`, `role: "implementation"`, `isolation: "worktree"` | 슬라이스 하나를 자기 워크트리에서 구현하고 브랜치에 커밋, 마지막 응답으로 보고 |
-| 리뷰어 | `review-loop` 스킬의 읽기 전용 리뷰어, 워커와 다른 모델 계열(기본 Codex Sol) | 미리 저장된 diff와 파일만 읽고 `review-loop`의 리뷰 기준으로 판정 |
+| 리뷰어 | `review-loop` 스킬의 읽기 전용 리뷰어, 워커와 다른 모델 계열(기본값은 `review-loop`이 정한다) | 미리 저장된 diff와 파일만 읽고 `review-loop`의 리뷰 기준으로 판정 |
 | 스카우트 | `delegate_task`, `role: "research"` | 웹·문서 조사. 출처 URL 필수 |
 | 카운슬 | 세 계열 혼합 | 계약·설계나 갈리는 선택지를 `council` 스킬로 여러 각도에서 검토 |
 
