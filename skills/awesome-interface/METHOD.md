@@ -75,3 +75,23 @@ The edits target only these observed gaps plus the missing structural craft rule
 - Check: whether a redesigned screen fell into a generic template, kept full-row clickability, or preserved dark appearance cannot be enforced by lint.
 - Tool: browser capture checks layout/pixels, not product direction or slop triage.
 - Known methodology: general visual hierarchy is known to the model, yet baseline runs still shipped generic gray/blue templates, flipped dark mode unasked, missed full-row click targets, and suggested gratuitous status badges.
+
+---
+
+# Method: Executable UI oracle, Poka-Yoke capture, and ecological eval cases
+
+## Evidence (gaps observed in `iteration-11`)
+
+In `iteration-11`, `skill` beat `none` 7–1 and `previous` 8–0, yet four operational limits surfaced:
+
+- `row-modal-scrollbar-review`: secondary prose rules (`scrollbar-gutter`, full-row clickability on run-1) were still dropped when larger bugs competed for attention.
+- `unslop-dashboard`: both runs copied the concrete `ledgers` metaphor from `unslop.md` (prompt-anchor bias) and omitted the triage label in the report, while reading 7–8 reference files upfront doubled latency (`66.0 s` vs `32.3 s`).
+- Parallel capture collision: two concurrent runs chose the same hardcoded `/tmp/billing-check` path because `capture.mjs` required a manual `--out` and `review.md` showed `--out /tmp/...`.
+- Evaluation scope: `evals.ts` dropped `checks` (`0/0 checks passed`), and cases covered only single-file HTML repairs/reviews (no greenfield creation or multi-file component/token reuse).
+
+## Rung: 1 + 2 (executable check and tool) for mechanical invariants
+
+- Added `scripts/audit-dom.mjs` (original MIT) as an executable DOM/computed-style/metamorphic oracle (320px, 1280px, 200% text zoom, `prefers-reduced-motion: reduce`) returning `error` vs `advisory` findings mapped to single-owner `references/*.md#<anchor>` targets (`owners to read`), `fontFallbackSuspected`, and a non-vacuity `inventory`. `scripts/audit-dom.test.mjs` mechanically verifies every owner anchor exists in `references/`.
+- Made `--out` optional in `scripts/capture.mjs` so omitting it auto-allocates a unique `mkdtempSync` directory (Poka-Yoke), and updated `references/review.md` to forbid shared hardcoded `/tmp/<name>` paths.
+- Debiased `references/unslop.md` (removed the `ledgers` domain exemplar), switched it to defect-gated reference loading + verify-repair loop + compact 4-field delivery contract (`Triage`, `Direction`, `Oracle`, `Unverified`).
+- Enabled optional `checks` pass-through in `scripts/skill-eval/lib/evals.ts` and added deterministic checks + `greenfield-release-board` and `multifile-token-reuse` cases to `evals/evals.json`.

@@ -1,17 +1,23 @@
 # Unslop AI-generated UI
 
-Use when cleaning up a screen that looks AI-generated or generic ("unslop", "AI가 만든 느낌 걷어내기", polishing vibecoded chrome) while keeping the product's features, structure, and real data contracts. Domain rules remain in [layout](layout.md), [colors](colors.md), [ui](ui.md), [writing](writing.md), [typography](typography.md), and [accessibility](accessibility.md); load the ones the audit implicates.
+Use when cleaning up a screen that looks AI-generated or generic ("unslop", "AI가 만든 느낌 걷어내기", polishing vibecoded chrome) while keeping the product's features, structure, and real data contracts. Domain rules remain in [layout](layout.md), [colors](colors.md), [ui](ui.md), [writing](writing.md), [typography](typography.md), and [accessibility](accessibility.md); load only the ones the audit implicates.
 
 Removing decoration is only half the work. A screen stripped of gradients that falls back to plain neutral gray, a default blue button, and identical boxes is just another template. Keep chrome quiet and put craft into one or two moments of real product content.
 
-## 1. Audit and triage before editing
+## 1. Run the oracle, audit, and triage before editing
 
-Inspect the rendered screen (when available) and source, then list each observed tell with its location:
+When Playwright and Chromium are available on the machine, run [`scripts/audit-dom.mjs`](../scripts/audit-dom.mjs) on the target HTML file or local dev URL before loading every domain reference:
 
-- **Chrome and surfaces:** unmotivated purple/blue or multi-hue gradients, gradient headings or numbers, colored glow shadows, radial color washes or blobs, decorative inline-start accent stripes on ordinary cards, everything rounded into pills.
-- **Icons, badges, and motion:** emojis or decorative symbols (`✨`, `🔥`, `🚀`) used as UI icons or label trim, unbacked `NEW`/`PRO`/`HOT`/`Beta` pills, pulsing or pinging indicators (`animate-pulse`, `animate-ping`) not backed by real live state, `transition-all`, card `hover:scale`.
-- **Copy and proof:** generic greeting headlines (`Welcome back!`), exclamation marks, hype adjectives, unverified social proof (`10,000+ teams`, `10x faster`), deltas without a comparison baseline, mixed currency/number formats, redundant eyebrow labels repeating the heading.
-- **Type and layout:** Latin-only font stacks or synthetic italics on CJK text, uppercase tracked eyebrows, uniform equal-width cards hiding hierarchy, stacked modals, narrow link-only row targets, duplicated skeletons, hidden scrollbars.
+```bash
+node <skill-dir>/scripts/audit-dom.mjs <file.html | http://localhost:port/path>
+```
+
+It checks structural `error` invariants (horizontal overflow at 320px/1280px/200% zoom, nested interactive controls, stacked dialogs, hidden overflow scrollbars, CJK italics, infinite animations under reduced motion, unnamed controls) and contextual `advisory` smells (missing `keep-all`, narrow row link targets, missing `scrollbar-gutter`, decorative inline-start accent borders, gradient text or colored glow shadows, emojis in functional UI, `transition-all`, pulsing dots, duplicate eyebrows, stacked loading indicators), prints the exact `owners to read` anchors, notes whether the primary declared font fell back, and records a non-vacuity `inventory` (headings, buttons, `id`s, rows, text length).
+
+Combine the oracle output (or source inspection when no browser is available) with a semantic scan of copy, proof claims, and hierarchy:
+
+- **Copy and proof:** generic greeting headlines (`Welcome back!`), exclamation marks, hype adjectives, unverified social proof (`10,000+ teams`, `10x faster`), deltas without a comparison baseline, mixed currency/number formats, redundant eyebrow labels, unbacked `NEW`/`PRO`/`HOT`/`Beta` pills.
+- **Structure and rhythm:** uniform equal-width cards hiding hierarchy, everything pill-shaped, silent theme flips, or missing component/token reuse in a multi-file repository.
 
 Triage the screen honestly before planning edits:
 
@@ -23,19 +29,19 @@ Triage the screen honestly before planning edits:
 
 ## 2. Set a product-grounded direction (heavy slop only)
 
-Before editing a heavy-slop screen, write five short lines derived from what the product actually does and who uses it:
+Before editing a heavy-slop screen, write five short lines derived strictly from the screen's own nouns, audience, and data—never from generic template words or stock metaphors:
 
 - **Product:** what it does and for whom, in one plain sentence.
 - **Character:** two or three concrete adjectives (avoid generic template words such as *clean*, *modern*, *sleek*, *minimal*, or *premium*).
-- **World:** the material or domain environment the product belongs to (e.g., ledgers and receipts for billing, instruments for monitoring), which subtly tints the neutral ramp and accent.
-- **Moments:** one or two content focal points where visual richness belongs (a primary metric hierarchy, a purposeful chart, a real product object), while navigation, borders, and chrome stay quiet.
-- **Signature:** one restrained detail specific to this product, used consistently and nowhere else.
+- **World:** what real physical medium, tool, or work environment does this product's user operate in? Derive a subtle neutral tint and restrained accent from that domain rather than falling back to default gray and saturated blue.
+- **Moments:** which one or two pieces of real content deserve visual richness or distinct hierarchy, while navigation, borders, and chrome stay quiet?
+- **Signature:** what single restrained structural or typographic detail belongs specifically to this product's subject, used consistently and nowhere else?
 
-Preserve real brand logos, colors, and typefaces; treat generic purple-glow sparkles as slop unless the owner confirms they are brand assets. On dark themes, a restrained off-white primary button or quiet tonal step often reads more deliberately than a bright saturated fill, letting the accent mark one meaningful focus.
+Preserve real brand logos, colors, existing design tokens, and shared project components; treat generic purple-glow sparkles as slop unless the owner confirms they are brand assets. On dark themes, a restrained off-white primary button or quiet tonal step often reads more deliberately than a bright saturated fill, letting the accent mark one meaningful focus.
 
-## 3. Clean up in order
+## 3. Clean up in order and run the verify-repair loop
 
-Work across the affected layers in order so earlier rhythm and copy length govern later choices, applying each owning domain's rules:
+Read only the domain sections implicated by `owners to read` plus semantic owners needed for the task (do not read untouched domain files out of habit), then apply changes in order:
 
 1. **Spacing and rhythm** ([layout](layout.md)): consistent spacing steps, aligned columns, tighter gaps inside groups than between groups.
 2. **Surfaces and color** ([colors](colors.md), [ui](ui.md)): one quiet neutral ramp (subtly tinted to the product's world), clear text hierarchy, subtle hairlines, one restrained accent; remove glows, washes, gradient text, and decorative inline-start stripes.
@@ -44,10 +50,23 @@ Work across the affected layers in order so earlier rhythm and copy length gover
 5. **Typography** ([typography](typography.md)): role-based scale, `tabular-nums` and uniform currency/number formatting, script-appropriate CJK/RTL rules (real CJK fonts, no CJK italics, `word-break: keep-all` with `overflow-wrap: anywhere` for Korean).
 6. **Layout, interactions, and motion** ([layout](layout.md), [accessibility](accessibility.md), [ui](ui.md)): vary grid rhythm where hierarchy warrants it, apply nested corner radii, avoid stacked modals and duplicated skeletons, keep whole clickable rows and visible stable scrollbars, remove fake live pulses and `transition-all`.
 
-## 4. Template check and delivery
+After editing, re-run `scripts/audit-dom.mjs` until:
+
+- zero `error` findings remain;
+- every remaining `advisory` finding is either resolved or recorded as an explicit waiver with its product reason;
+- the non-vacuity `inventory` confirms that required headings, buttons, `id`s, rows, and meaningful content were preserved (never game the oracle by deleting real UI).
+
+## 4. Template check and delivery contract
 
 Run the **template check** before finishing: *if you swapped the product name for another product's, would the screen still fit?* If yes, sharpen the copy specificity, focal-moment hierarchy, or signature detail rather than delivering a generic gray-and-blue template.
 
-Report the triage level, audited tells, product direction (for heavy slop), concrete changes, and rendered versus unverified checks. Separate image generation and before/after video work belong to `imagegen` and `make-video`, not this workflow.
+Open or structure the final reply with this compact four-field summary so no required evidence is omitted:
+
+- **Triage:** `Heavy slop`, `Light slop`, or `No slop`, with a one-sentence justification.
+- **Direction:** the five-line product direction (for heavy slop) or `Preserved existing design` (for light/no slop).
+- **Oracle:** before → after `audit-dom` error/advisory counts, any waived advisories with reasons, and preserved inventory (or `Not run` with the exact reason).
+- **Unverified:** untested browsers, real devices, fallback-rendered fonts (`env note`), or interactive states.
+
+Separate image generation and before/after video work belong to `imagegen` and `make-video`, not this workflow.
 
 Adapted selectively from `heydamir/unslop` by Damir Sokolovsky (`@heydamir`, <https://github.com/heydamir/unslop>), licensed under CC BY 4.0; see `../LICENSE.unslop` and the repository's adopted-skills provenance record. Keep attribution when copying or adapting this material.

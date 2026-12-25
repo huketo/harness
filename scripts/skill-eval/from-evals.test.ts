@@ -131,3 +131,22 @@ test("refuses a checkout whose skills directory is a link, and writes the checko
 	assert.equal(viaAlias, 0, lines.join("\n"));
 	assert.deepEqual(loadSuite(join(real, "var/skill-eval/suites/demo/suite.json")).arms.skill?.skills, [{ source: "local", path: "skills/demo" }]);
 });
+
+test("validates optional checks and forwards them into the generated suite", () => {
+	const check = { id: "no-italic", type: "absent", files: "fixtures/draft.md", pattern: "italic" };
+	const repo = repoWith({ ...tree, "skills/demo/evals/evals.json": evals({ ...routine, checks: [check] }) });
+	const { code, lines } = convert(repo);
+	assert.equal(code, 0, lines.join("\n"));
+	assert.deepEqual(loadSuite(join(repo, "var/skill-eval/suites/demo/suite.json")).cases[0]?.checks, [check]);
+
+	const bad = validateEvals(
+		{
+			skill_name: "demo",
+			evals: [{ ...routine, checks: [{ id: "dup", type: "present", files: "*.md", pattern: "[" }, { id: "dup", type: "render", entry: "a.html", widths: [], schemes: [], assert: [] }] }],
+		},
+		join(repo, "skills/demo"),
+	);
+	assert.ok(bad.some((e) => e.includes("bad pattern")), bad.join("\n"));
+	assert.ok(bad.some((e) => e.includes('duplicate check id "dup"')), bad.join("\n"));
+	assert.ok(bad.some((e) => e.includes("widths and schemes required")), bad.join("\n"));
+});
