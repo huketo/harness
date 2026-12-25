@@ -235,6 +235,12 @@ test("browser oracle detects defects, edge cases, failed loads, and redirects ac
 		} else if (req.url === "/with-redir-css") {
 			res.writeHead(200, { "content-type": "text/html" });
 			res.end(`<!doctype html><html><head><link rel="stylesheet" href="/redir-asset.css"></head><body><h1>Wide</h1><div style="width:2000px">x</div></body></html>`);
+		} else if (req.url === "/popup-redir") {
+			res.writeHead(302, { location: `http://127.0.0.1:${otherServer.address().port}/popup-leak` });
+			res.end();
+		} else if (req.url === "/sw.js") {
+			res.writeHead(200, { "content-type": "application/javascript" });
+			res.end(`fetch("/popup-redir");`);
 		} else if (req.url === "/") {
 			res.writeHead(200, { "content-type": "text/html" });
 			res.end(`<!doctype html><html><head>
@@ -247,6 +253,8 @@ test("browser oracle detects defects, edge cases, failed loads, and redirects ac
 				<div style="width:2000px">wide</div>
 				<script>
 					fetch("/api/log", { method: "POST", body: "{}" }).catch(() => {});
+					window.open("/popup-redir");
+					new SharedWorker("/sw.js");
 					new WebSocket("ws://" + location.host + "/ws");
 					new WebSocket("ws://127.0.0.1:${otherServer.address().port}/ws");
 				</script>
@@ -330,24 +338,49 @@ a.pseudo-named::before { content: "Close"; }
 		assert.equal(edge.errors.filter((f) => f.id === "stacked-dialogs").length, 0);
 		assert.equal(edge.advisories.filter((f) => f.id === "hidden-overflow-scrollbar").length, 0);
 
-		// Fade-in entrance animation must settle so defects inside the animated wrapper are still caught.
+		// Fade-in entrance animation AND below-the-fold IntersectionObserver reveal must settle;
+		// paused/exit animations and display:contents text wrappers must stay visible.
 		const fadeHtml = join(tmp, "fade.html");
 		writeFileSync(
 			fadeHtml,
 			`<!doctype html><html lang="en"><head><style>
 @keyframes up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes out { from { opacity: 1; } to { opacity: 0; } }
 main { animation: up 0.6s ease 0.15s both; }
+.hero { min-height: 1100px; }
+.reveal { opacity: 0; transition: opacity 0.4s ease; }
+.reveal.in { opacity: 1; }
 .card { border-left: 4px solid rgb(139, 92, 246); width: 240px; padding: 8px; }
+.toast { animation: out 0.3s 5s forwards; }
+.paused-head { animation: out 1s paused; }
 </style></head><body><main>
-<h1>✨ Welcome</h1>
+<section class="hero"><h1 class="paused-head">Hero</h1><div class="toast"><p>Notice</p></div></section>
+<section class="reveal" id="below">
+<h2>✨ Below fold</h2>
 <div class="card"><button><a href="#x">Nested</a></button><button id="blank-icon"><svg width="10" height="10"></svg></button></div>
+</section>
+<script>
+const obs = new IntersectionObserver((entries) => {
+  for (const e of entries) if (e.isIntersecting) e.target.classList.add("in");
+});
+obs.observe(document.getElementById("below"));
+</script>
 </main></body></html>`,
 		);
 		const fade = await auditTarget(fadeHtml, { widths: [1280], zoom: 0, reducedMotion: false });
 		const fadeIds = new Set([...fade.errors, ...fade.advisories].map((f) => f.id));
 		for (const id of ["nested-interactive", "unnamed-interactive", "emoji-in-functional-ui", "decorative-left-accent-border"]) {
-			assert.ok(fadeIds.has(id), `expected ${id} on fade-in page, got ${[...fadeIds].join(", ")}`);
+			assert.ok(fadeIds.has(id), `expected ${id} on fade-in/scroll-reveal page, got ${[...fadeIds].join(", ")}`);
 		}
+
+		// display:contents text wrapper and paused opacity:1->0 sole heading must NOT be rejected as empty.
+		const contentsHtml = join(tmp, "contents.html");
+		writeFileSync(
+			contentsHtml,
+			`<!doctype html><html lang="en"><head><style>@keyframes out { from { opacity: 1 } to { opacity: 0 } } h1 { animation: out 1s paused; }</style></head><body><h1>Paused heading</h1><div style="display:contents">Visible order summary</div></body></html>`,
+		);
+		const contentsRes = await auditTarget(contentsHtml, { widths: [1280], zoom: 0, reducedMotion: false });
+		assert.ok(contentsRes.inventory.textChars >= 20, JSON.stringify(contentsRes.inventory));
 
 		// Zoom pass edge cases: 62.5% root must scale 2x (not 3.2x), calc(8px + 0.5rem) must reach full 200%,
 		// and transition:all + !important px must still trigger overflow.

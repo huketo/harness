@@ -6,7 +6,7 @@ import { createServer } from "node:http";
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, extname, isAbsolute, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { decide, installGuard, isLocalHost } from "./capture-guard.mjs";
+import { decide, isLocalHost } from "./capture-guard.mjs";
 import { launchChromium, repoRoot } from "./find-chromium.mjs";
 
 const HELP = `audit-dom.mjs: executable DOM, computed-style, and metamorphic UI invariant oracle
@@ -476,12 +476,25 @@ export const COLLECT_SCRIPT = `(() => {
   let visibleTextChars = 0;
   if (!bodyHidden) {
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
     let node;
     while ((node = walker.nextNode())) {
       const t = norm(node.nodeValue);
       if (!t) continue;
       const parent = node.parentElement;
-      if (parent && visible(parent)) visibleTextChars += t.length;
+      if (!parent || getComputedStyle(parent).visibility === "hidden") continue;
+      let boxAnc = parent;
+      while (boxAnc && getComputedStyle(boxAnc).display === "contents") boxAnc = boxAnc.parentElement;
+      if (!boxAnc) continue;
+      if (typeof boxAnc.checkVisibility === "function") {
+        if (!boxAnc.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      } else {
+        const bcs = getComputedStyle(boxAnc);
+        if (bcs.display === "none" || bcs.visibility === "hidden" || parseFloat(bcs.opacity) === 0) continue;
+      }
+      range.selectNodeContents(node);
+      const r = range.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) visibleTextChars += t.length;
     }
   }
   const buttons = [...document.querySelectorAll("button")].filter(visible);
@@ -641,15 +654,30 @@ async function collectBrowserUnnamedInteractive(cdp) {
 	return unnamed;
 }
 
-/** Let initial reveal observers run and fast-forward finite entrance animations/transitions while keeping infinite loops running. */
+/** Trigger below-the-fold scroll reveals and fast-forward running finite entrance animations (never paused, infinite, or exit animations). */
 async function settleEntranceAnimations(page) {
 	await page.evaluate(async () => {
-		await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-		for (const anim of document.getAnimations()) {
-			const timing = anim.effect?.getComputedTiming?.();
-			if (timing && Number.isFinite(timing.iterations)) {
-				try { anim.finish(); } catch {}
+		const twoFrames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+		await twoFrames();
+		const vh = window.innerHeight || 900;
+		const maxScroll = Math.max(0, document.documentElement.scrollHeight - vh);
+		if (maxScroll > 0) {
+			const steps = Math.min(20, Math.ceil(maxScroll / vh));
+			for (let i = 1; i <= steps; i++) {
+				window.scrollTo(0, Math.min(maxScroll, i * vh));
+				await twoFrames();
 			}
+			window.scrollTo(0, 0);
+			await twoFrames();
+		}
+		for (const anim of document.getAnimations()) {
+			if (anim.playState !== "running") continue;
+			const timing = anim.effect?.getComputedTiming?.();
+			if (!timing || !Number.isFinite(timing.iterations)) continue;
+			const frames = anim.effect?.getKeyframes?.() ?? [];
+			const last = frames[frames.length - 1];
+			if (last && last.opacity !== undefined && parseFloat(String(last.opacity)) === 0) continue;
+			try { anim.finish(); } catch {}
 		}
 		await new Promise((r) => requestAnimationFrame(r));
 	});
@@ -686,6 +714,10 @@ export async function auditTarget(target, options = {}) {
 	if (launched.error) { server?.close(); throw new Error(launched.error); }
 
 	const browser = launched.browser;
+	// Enforce origin and read-only policy at the browser CDP level across every target (main page, popups,
+	// iframes, dedicated/shared workers) and every redirect hop before Chromium connects.
+	const browserCdp = await browser.newBrowserCDPSession();
+	await browserCdp.send("Fetch.enable", { patterns: [{ urlPattern: "*", requestStage: "Request" }] });
 	const allFindings = [];
 	const seen = new Set();
 	let inventory = {};
@@ -694,6 +726,21 @@ export async function auditTarget(target, options = {}) {
 	let zoomIncomplete = 0;
 	const failedAssets = new Set();
 	const blockedRequests = new Set();
+	let activePassAssetErrors = [];
+	browserCdp.on("Fetch.requestPaused", async (ev) => {
+		const d = decide({ method: ev.request.method, url: ev.request.url, postData: ev.request.postData }, { appOrigins: [allowedOrigin] });
+		if (d.action === "continue") {
+			await browserCdp.send("Fetch.continueRequest", { requestId: ev.requestId }).catch(() => {});
+			return;
+		}
+		const note = `${ev.request.method} ${ev.request.url} (${d.reason})`;
+		blockedRequests.add(note);
+		const rt = (ev.resourceType || "").toLowerCase();
+		if ((rt === "stylesheet" && !isExternalFontStylesheet(ev.request.url, allowedOrigin)) || rt === "script") {
+			activePassAssetErrors.push(`${rt} blocked: ${ev.request.url} (${d.reason})`);
+		}
+		await browserCdp.send("Fetch.failRequest", { requestId: ev.requestId, errorReason: "BlockedByClient" }).catch(() => {});
+	});
 
 	const passes = [
 		...widths.map((w) => ({ label: `width-${w}`, width: w, zoom: 100, reducedMotion: false })),
@@ -709,29 +756,11 @@ export async function auditTarget(target, options = {}) {
 				reducedMotion: p.reducedMotion ? "reduce" : "no-preference",
 				serviceWorkers: "block",
 			});
-			const guard = installGuard(ctx, { appOrigins: [allowedOrigin] });
-			await guard.ready;
 			const page = await ctx.newPage();
 			ctx.on("page", (popup) => { popup.close().catch(() => {}); });
 			const passAssetErrors = [];
-			// Enforce origin and read-only policy via CDP Fetch.requestPaused on every request and redirect hop
-			// before Chromium connects, preserving native redirect chains (relative CSS @import) and WebSocket upgrades.
+			activePassAssetErrors = passAssetErrors;
 			const cdp = await ctx.newCDPSession(page);
-			await cdp.send("Fetch.enable", { patterns: [{ urlPattern: "*", requestStage: "Request" }] });
-			cdp.on("Fetch.requestPaused", async (ev) => {
-				const d = decide({ method: ev.request.method, url: ev.request.url, postData: ev.request.postData }, { appOrigins: [allowedOrigin] });
-				if (d.action === "continue") {
-					await cdp.send("Fetch.continueRequest", { requestId: ev.requestId }).catch(() => {});
-					return;
-				}
-				const note = `${ev.request.method} ${ev.request.url} (${d.reason})`;
-				blockedRequests.add(note);
-				const rt = (ev.resourceType || "").toLowerCase();
-				if ((rt === "stylesheet" && !isExternalFontStylesheet(ev.request.url, allowedOrigin)) || rt === "script") {
-					passAssetErrors.push(`${rt} blocked: ${ev.request.url} (${d.reason})`);
-				}
-				await cdp.send("Fetch.failRequest", { requestId: ev.requestId, errorReason: "BlockedByClient" }).catch(() => {});
-			});
 			if (typeof page.routeWebSocket === "function") {
 				await page.routeWebSocket("**", (ws) => {
 					try {
@@ -753,6 +782,7 @@ export async function auditTarget(target, options = {}) {
 				const errText = req.failure()?.errorText || "failed";
 				// Requests aborted by Fetch.requestPaused are already classified once using the destination URL.
 				if (errText.includes("ERR_BLOCKED_BY_CLIENT")) return;
+				if (req.resourceType() === "stylesheet" && isExternalFontStylesheet(req.url(), allowedOrigin)) return;
 				passAssetErrors.push(`${req.resourceType()} failed: ${req.url()} (${errText})`);
 			});
 			page.on("response", (res) => {
@@ -814,9 +844,6 @@ export async function auditTarget(target, options = {}) {
 					zoomIncomplete = zoomInfo.unscaled;
 				}
 				await page.evaluate(() => document.fonts.ready);
-				for (const entry of guard.log) {
-					if (entry.action === "abort") blockedRequests.add(`${entry.method} ${entry.url} (${entry.reason})`);
-				}
 				for (const err of passAssetErrors) failedAssets.add(err);
 				const snapshot = await page.evaluate(COLLECT_SCRIPT);
 				snapshot.unnamedInteractive = await collectBrowserUnnamedInteractive(cdp);
@@ -831,11 +858,11 @@ export async function auditTarget(target, options = {}) {
 				}
 			} finally {
 				await cdp.detach().catch(() => {});
-				await guard.releaseAll();
 				await ctx.close();
 			}
 		}
 	} finally {
+		await browserCdp.detach().catch(() => {});
 		await browser.close();
 		server?.close();
 	}
