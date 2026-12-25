@@ -2,7 +2,8 @@
 // audit-dom.mjs: executable UI oracle for DOM, computed-style, accessibility, and metamorphic state checks.
 // Run `node audit-dom.mjs --help` for usage. Tests: audit-dom.test.mjs.
 // Original to this repository (MIT).
-import { createServer } from "node:http";
+import { createServer, request as httpRequest } from "node:http";
+import { connect as netConnect } from "node:net";
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, extname, isAbsolute, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -34,7 +35,8 @@ Limits
 Exit codes
   0  zero error findings (and zero advisories under --strict)
   1  one or more error findings (or advisories under --strict)
-  2  bad input, non-local URL/redirect, failed page/subresource load, empty render, or no browser`;
+  2  bad input, non-local URL/redirect, failed page/stylesheet/script load, empty render, or no browser
+  (Other failed same-origin subresources such as images, fonts, or APIs are reported as notes.)`;
 
 /**
  * Authoritative rule registry. Every `owner` points to a real file and heading anchor in `../references/`,
@@ -45,6 +47,11 @@ export const RULES = {
 		severity: "error",
 		owner: "references/accessibility.md#motion-timing-and-reflow",
 		summary: "Page overflows horizontally beyond the viewport width",
+	},
+	"clipped-horizontal-overflow": {
+		severity: "advisory",
+		owner: "references/accessibility.md#motion-timing-and-reflow",
+		summary: "Content extends past the viewport width but is clipped by overflow-x: hidden/clip",
 	},
 	"nested-interactive": {
 		severity: "error",
@@ -64,12 +71,17 @@ export const RULES = {
 	"reduced-motion-loop": {
 		severity: "error",
 		owner: "references/accessibility.md#motion-timing-and-reflow",
-		summary: "Infinite CSS animation still runs under prefers-reduced-motion: reduce",
+		summary: "Infinite spatial/motion CSS animation still runs under prefers-reduced-motion: reduce",
+	},
+	"reduced-motion-opacity-loop": {
+		severity: "advisory",
+		owner: "references/accessibility.md#motion-timing-and-reflow",
+		summary: "Infinite opacity-only CSS animation runs under prefers-reduced-motion: reduce (keep only if restrained and essential)",
 	},
 	"unnamed-interactive": {
 		severity: "error",
 		owner: "references/accessibility.md#start-with-the-interaction-contract",
-		summary: "Visible button or link has no accessible name",
+		summary: "Visible interactive widget has no accessible name",
 	},
 	"hidden-overflow-scrollbar": {
 		severity: "advisory",
@@ -141,7 +153,11 @@ export function evaluateSnapshot(snapshot, passLabel = "default") {
 	};
 
 	if (snapshot.overflowPx > 1) {
-		push("horizontal-overflow", "html", `scrollWidth exceeds clientWidth by ${snapshot.overflowPx}px`);
+		if (snapshot.overflowClipped) {
+			push("clipped-horizontal-overflow", "html", `content extends ${snapshot.overflowPx}px past viewport but is clipped by overflow-x: hidden/clip`);
+		} else {
+			push("horizontal-overflow", "html", `scrollWidth exceeds clientWidth by ${snapshot.overflowPx}px`);
+		}
 	}
 	if ((snapshot.openDialogCount ?? 0) > 1) {
 		push("stacked-dialogs", "dialog:modal", `${snapshot.openDialogCount} modal dialogs open at once`);
@@ -171,7 +187,11 @@ export function evaluateSnapshot(snapshot, passLabel = "default") {
 	}
 	for (const item of snapshot.infiniteAnimations ?? []) {
 		if (snapshot.reducedMotion) {
-			push("reduced-motion-loop", item.selector, `animation "${item.name}" still runs infinitely under prefers-reduced-motion: reduce`);
+			if (item.opacityOnly) {
+				push("reduced-motion-opacity-loop", item.selector, `opacity-only animation "${item.name}" runs infinitely under prefers-reduced-motion: reduce`);
+			} else {
+				push("reduced-motion-loop", item.selector, `animation "${item.name}" still runs infinitely under prefers-reduced-motion: reduce`);
+			}
 		} else if (item.looksLikePulse) {
 			push("infinite-pulse-indicator", item.selector, `infinite animation "${item.name}" on small/status element`);
 		}
@@ -206,13 +226,11 @@ export function evaluateSnapshot(snapshot, passLabel = "default") {
 	return { findings, inventory: snapshot.inventory ?? {}, environment };
 }
 
-/**
- * Self-contained browser evaluation script (compatible with `page.evaluate` and `capture.mjs --eval`).
- */
-export const COLLECT_SCRIPT = `(() => {
+/** Self-contained browser evaluation script run by `auditTarget`. */
+const COLLECT_SCRIPT = `(() => {
   const CJK = /[\\u3040-\\u30ff\\u3400-\\u9fff\\uac00-\\ud7af]/;
   const HANGUL = /[\\uac00-\\ud7af]/;
-  const EMOJI = /[\\p{Extended_Pictographic}\\u2728\\u2726\\u2605\\u2606\\u2764]/u;
+  const EMOJI = /[\\p{Emoji_Presentation}\\u2728\\u2726\\u2605\\u2606\\u2764\\u26a1\\u26a0]/u;
   const INTERACTIVE = 'a[href], button, input:not([type="hidden"]), select, textarea, [role="button"], [role="link"]';
   const clsStr = (el) => typeof el.className === "string" ? el.className : (el.getAttribute && el.getAttribute("class")) || "";
   const sel = (el) => {
@@ -240,43 +258,39 @@ export const COLLECT_SCRIPT = `(() => {
   };
   const directText = (el) => [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent || "").join(" ").trim();
   const norm = (s) => (s || "").replace(/\\s+/g, " ").trim();
-  const pseudoText = (el, pseudo) => {
-    const c = getComputedStyle(el, pseudo).content || "";
-    if (!c || c === "none" || c === "normal") return "";
-    const parts = [...c.matchAll(/"((?:\\\\.|[^"\\\\])*)"|'((?:\\\\.|[^'\\\\])*)'/g)].map((m) => m[1] ?? m[2] ?? "");
-    return norm(parts.join(" "));
-  };
 
-  // Fallback accessible-name computation for offline/standalone COLLECT_SCRIPT use; auditTarget overrides with Chromium's AXTree.
-  const walkText = (node, fromLabelledBy = false) => {
-    if (!node) return "";
-    if (node.nodeType === 3) return node.textContent || "";
-    if (node.nodeType !== 1) return "";
-    if (!fromLabelledBy && node.getAttribute("aria-hidden") === "true") return "";
-    const cs = getComputedStyle(node);
-    if (!fromLabelledBy && (cs.display === "none" || cs.visibility === "hidden")) return "";
-    const ownLabel = norm(node.getAttribute("aria-label"));
-    if (ownLabel) return ownLabel;
-    if (node.tagName === "IMG") return norm(node.getAttribute("alt"));
-    if (node.tagName.toLowerCase() === "svg") {
-      const titleEl = node.querySelector(":scope > title");
-      if (titleEl) return norm(titleEl.textContent);
-    }
-    const before = pseudoText(node, "::before");
-    const after = pseudoText(node, "::after");
-    return [before, ...[...node.childNodes].map((c) => walkText(c, false)), after].filter(Boolean).join(" ");
+  // Normalize any CSS color (including oklch(), color-mix(), color(display-p3 ...)) to sRGB bytes via a 1x1 canvas.
+  const colorCanvas = document.createElement("canvas");
+  colorCanvas.width = 1;
+  colorCanvas.height = 1;
+  const colorCtx = colorCanvas.getContext("2d", { willReadFrequently: true });
+  const toRgb = (cssColor) => {
+    if (!colorCtx || !cssColor) return null;
+    colorCtx.clearRect(0, 0, 1, 1);
+    colorCtx.fillStyle = "rgba(0, 0, 0, 0)";
+    colorCtx.fillStyle = cssColor;
+    colorCtx.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = colorCtx.getImageData(0, 0, 1, 1).data;
+    return a === 0 ? null : [r, g, b, a];
   };
-  const accessibleName = (el) => {
-    const labelledBy = (el.getAttribute("aria-labelledby") || "").trim();
-    if (labelledBy) {
-      const parts = labelledBy.split(/\\s+/).map((id) => norm(walkText(document.getElementById(id), true))).filter(Boolean);
-      if (parts.length) return parts.join(" ");
+  const splitTopComma = (s) => {
+    const out = [];
+    let depth = 0, start = 0;
+    for (let i = 0; i < s.length; i++) {
+      if (s[i] === "(") depth++;
+      else if (s[i] === ")") depth--;
+      else if (s[i] === "," && depth === 0) { out.push(s.slice(start, i).trim()); start = i + 1; }
     }
-    const ariaLabel = norm(el.getAttribute("aria-label"));
-    if (ariaLabel) return ariaLabel;
-    const inner = norm(walkText(el, false));
-    if (inner) return inner;
-    return norm(el.getAttribute("title"));
+    if (start < s.length) out.push(s.slice(start).trim());
+    return out;
+  };
+  const parseShadowLayer = (layer) => {
+    const fnMatch = /(?:rgba?|hsla?|hwb|oklch|oklab|lab|lch|color|color-mix)\\([^)]*(?:\\([^)]*\\)[^)]*)*\\)/i.exec(layer);
+    const color = fnMatch ? fnMatch[0] : "";
+    const rest = (fnMatch ? layer.replace(fnMatch[0], " ") : layer).replace(/\\binset\\b/gi, " ").trim();
+    const lengths = rest.match(/-?\\d*\\.?\\d+(?:px|rem|em)?/gi) || [];
+    const blur = lengths.length >= 3 ? parseFloat(lengths[2]) || 0 : 0;
+    return { color, blur };
   };
 
   // Inspect authored CSS rules for transition: all (computed transition-property splits shorthands).
@@ -299,7 +313,6 @@ export const COLLECT_SCRIPT = `(() => {
 
   const allEls = [...document.querySelectorAll("body *")];
   const nestedInteractive = [];
-  const unnamedInteractive = [];
   const scrollContainers = [];
   const cjkElements = [];
   const koreanMissingKeepAll = [];
@@ -314,14 +327,11 @@ export const COLLECT_SCRIPT = `(() => {
   const isKorean = (document.documentElement.lang || "").toLowerCase().startsWith("ko") || HANGUL.test(document.body.innerText || "");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // Interactive checks
+  // Interactive nesting check (unnamed controls come from Chromium's accessibility tree in auditTarget).
   for (const el of document.querySelectorAll(INTERACTIVE)) {
     if (!visible(el)) continue;
     const anc = el.parentElement?.closest(INTERACTIVE);
     if (anc) nestedInteractive.push({ selector: sel(el), tag: el.tagName.toLowerCase(), ancestor: sel(anc) });
-    if (el.tagName === "BUTTON" || el.tagName === "A") {
-      if (!accessibleName(el)) unnamedInteractive.push({ selector: sel(el), tag: el.tagName.toLowerCase() });
-    }
   }
 
   // Count modal dialogs only: native dialog:modal (showModal) plus visible non-native [role=dialog][aria-modal=true].
@@ -348,30 +358,41 @@ export const COLLECT_SCRIPT = `(() => {
 
   let hasSpinner = false;
   let hasSkeletonWithData = false;
+
+  // Running infinite CSS animations across elements AND pseudo-elements (::before/::after).
+  const KEYFRAME_META = new Set(["offset", "computedOffset", "easing", "composite"]);
+  for (const anim of document.getAnimations()) {
+    if (anim.playState !== "running") continue;
+    const timing = anim.effect?.getComputedTiming?.();
+    if (!timing || timing.iterations !== Infinity) continue;
+    const target = anim.effect?.target;
+    if (!target || target.nodeType !== 1 || !layoutVisible(target)) continue;
+    const pseudo = anim.effect?.pseudoElement || "";
+    const name = anim.animationName || anim.id || "animation";
+    const frames = anim.effect?.getKeyframes?.() ?? [];
+    const propVals = new Map();
+    for (const f of frames) {
+      for (const [k, v] of Object.entries(f)) {
+        if (KEYFRAME_META.has(k) || v === undefined) continue;
+        if (!propVals.has(k)) propVals.set(k, new Set());
+        propVals.get(k).add(String(v));
+      }
+    }
+    const animatedProps = [...propVals.entries()].filter(([, vals]) => vals.size > 1 || frames.length === 1).map(([k]) => k);
+    const opacityOnly = animatedProps.length > 0 && animatedProps.every((p) => p === "opacity");
+    const r = target.getBoundingClientRect();
+    const cls = clsStr(target);
+    const smallDot = (r.width <= 24 && r.height <= 24) || Boolean(pseudo);
+    const looksLikePulse = /pulse|ping|blink|glow|breathe/i.test(name) || (smallDot && !/spin|rotate/i.test(name));
+    if (/spin|rotate/i.test(name) || /spinner/i.test(cls)) hasSpinner = true;
+    infiniteAnimations.push({ selector: sel(target) + pseudo, name, looksLikePulse, opacityOnly });
+  }
+
   for (const el of allEls) {
-    if (!layoutVisible(el)) continue;
+    if (!visible(el)) continue;
     const cs = getComputedStyle(el);
     const r = el.getBoundingClientRect();
     const cls = clsStr(el);
-
-    // Infinite animations: evaluate each comma-separated animation independently (even if frame 0 is opacity: 0).
-    if (cs.animationName && cs.animationName !== "none") {
-      const names = cs.animationName.split(",").map((s) => s.trim());
-      const counts = (cs.animationIterationCount || "1").split(",").map((s) => s.trim());
-      const states = (cs.animationPlayState || "running").split(",").map((s) => s.trim());
-      for (let i = 0; i < names.length; i++) {
-        const name = names[i];
-        const count = counts[i % counts.length];
-        const state = states[i % states.length];
-        if (!name || name === "none" || count !== "infinite" || state === "paused") continue;
-        const smallDot = r.width <= 24 && r.height <= 24;
-        const looksLikePulse = /pulse|ping|blink|glow|breathe/i.test(name) || (smallDot && !/spin|rotate/i.test(name));
-        if (/spin|rotate/i.test(name) || /spinner/i.test(cls)) hasSpinner = true;
-        infiniteAnimations.push({ selector: sel(el), name, looksLikePulse });
-      }
-    }
-
-    if (!visible(el)) continue;
     const txt = directText(el);
 
     // Scrollbars: standard scrollbar-width or scrollbar-color overrides ::-webkit-scrollbar in Chromium; check active scroll axis.
@@ -413,29 +434,31 @@ export const COLLECT_SCRIPT = `(() => {
       hasSkeletonWithData = true;
     }
 
-    // Decorative left accent border
+    // Decorative left accent border (handles rgb, oklch, color-mix, etc. via canvas normalization)
     const bl = parseFloat(cs.borderLeftWidth) || 0;
     const otherMax = Math.max(parseFloat(cs.borderTopWidth) || 0, parseFloat(cs.borderRightWidth) || 0, parseFloat(cs.borderBottomWidth) || 0);
     if (bl >= 3 && otherMax <= 1.5 && !["BLOCKQUOTE", "HR"].includes(el.tagName) && r.width >= 120) {
-      const m = /rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)/.exec(cs.borderLeftColor);
-      if (m) {
-        const [R, G, B] = [Number(m[1]), Number(m[2]), Number(m[3])];
+      const rgb = toRgb(cs.borderLeftColor);
+      if (rgb) {
+        const [R, G, B] = rgb;
         if (Math.max(R, G, B) - Math.min(R, G, B) >= 25) {
           leftAccentBorders.push({ selector: sel(el), width: bl, color: cs.borderLeftColor, otherMax });
         }
       }
     }
 
-    // Gradient text or multi-layer colored glow shadow
+    // Gradient text or multi-layer colored glow shadow (handles rgb, oklch, color-mix, etc.)
     const bgClip = cs.webkitBackgroundClip || cs.backgroundClip || "";
     if (bgClip === "text" && (cs.color === "rgba(0, 0, 0, 0)" || cs.webkitTextFillColor === "rgba(0, 0, 0, 0)")) {
       glowOrGradientText.push({ selector: sel(el), detail: "gradient-clipped transparent text" });
     }
     if (cs.boxShadow && cs.boxShadow !== "none") {
-      for (const sm of cs.boxShadow.matchAll(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)[^)]*\\)\\s+-?\\d+px\\s+-?\\d+px\\s+(\\d+)px/g)) {
-        const [R, G, B, blur] = [Number(sm[1]), Number(sm[2]), Number(sm[3]), Number(sm[4])];
-        if (blur >= 12 && Math.max(R, G, B) - Math.min(R, G, B) >= 35) {
-          glowOrGradientText.push({ selector: sel(el), detail: "colored glow box-shadow (" + sm[0].slice(0, 48) + ")" });
+      for (const layer of splitTopComma(cs.boxShadow)) {
+        const { color, blur } = parseShadowLayer(layer);
+        if (blur < 12 || !color) continue;
+        const rgb = toRgb(color);
+        if (rgb && Math.max(rgb[0], rgb[1], rgb[2]) - Math.min(rgb[0], rgb[1], rgb[2]) >= 35) {
+          glowOrGradientText.push({ selector: sel(el), detail: "colored glow box-shadow (" + layer.slice(0, 48) + ")" });
           break;
         }
       }
@@ -508,11 +531,16 @@ export const COLLECT_SCRIPT = `(() => {
     textChars: visibleTextChars,
   };
 
+  const htmlOx = getComputedStyle(document.documentElement).overflowX;
+  const bodyOx = getComputedStyle(document.body).overflowX;
+  const overflowClipped = ["hidden", "clip"].includes(htmlOx) || ["hidden", "clip"].includes(bodyOx);
+
   return {
     overflowPx: Math.max(0, Math.round(document.documentElement.scrollWidth - document.documentElement.clientWidth)),
+    overflowClipped,
     openDialogCount,
     nestedInteractive,
-    unnamedInteractive,
+    unnamedInteractive: [],
     scrollContainers,
     cjkElements,
     isKorean,
@@ -640,7 +668,6 @@ async function collectBrowserUnnamedInteractive(cdp) {
 			functionDeclaration: `function() {
 				if (!this || this.nodeType !== 1) return null;
 				const tag = this.tagName.toLowerCase();
-				if (tag !== "button" && tag !== "a") return null;
 				if (typeof this.checkVisibility === "function" && !this.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return null;
 				const r = this.getBoundingClientRect();
 				if (r.width <= 0 || r.height <= 0) return null;
@@ -694,6 +721,59 @@ async function settleEntranceAnimations(page) {
 	});
 }
 
+/** Local loopback proxy enforcing allowedOrigin at the TCP/CONNECT layer (covering worker WebSockets and all targets). */
+function startOriginProxy(allowedParsed, blockedRequests) {
+	const allowedHost = allowedParsed.hostname.toLowerCase();
+	const allowedPort = allowedParsed.port || (allowedParsed.protocol === "https:" ? "443" : "80");
+	const matchesAllowed = (authority) => {
+		try {
+			const u = new URL(`http://${authority}`);
+			const p = u.port || "80";
+			return u.hostname.toLowerCase() === allowedHost && p === allowedPort;
+		} catch {
+			return false;
+		}
+	};
+	const proxy = createServer((req, res) => {
+		try {
+			const u = new URL(req.url || "");
+			if (u.origin !== allowedParsed.origin) {
+				blockedRequests.add(`PROXY ${req.method} ${u.href} (non-allowed origin)`);
+				res.writeHead(403);
+				res.end();
+				return;
+			}
+			const up = httpRequest(u, { method: req.method, headers: req.headers }, (ures) => {
+				res.writeHead(ures.statusCode || 502, ures.headers);
+				ures.pipe(res);
+			});
+			up.on("error", () => { if (!res.headersSent) res.writeHead(502); res.end(); });
+			req.pipe(up);
+		} catch {
+			res.writeHead(403);
+			res.end();
+		}
+	});
+	proxy.on("connect", (req, clientSock, head) => {
+		if (!matchesAllowed(req.url || "")) {
+			blockedRequests.add(`CONNECT ${req.url} (non-allowed origin)`);
+			clientSock.write("HTTP/1.1 403 Forbidden\r\n\r\n");
+			clientSock.destroy();
+			return;
+		}
+		const targetHost = allowedHost.replace(/^\[|\]$/g, "");
+		const up = netConnect(Number(allowedPort), targetHost, () => {
+			clientSock.write("HTTP/1.1 200 Connection Established\r\n\r\n");
+			if (head.length) up.write(head);
+			up.pipe(clientSock);
+			clientSock.pipe(up);
+		});
+		up.on("error", () => clientSock.destroy());
+		clientSock.on("error", () => up.destroy());
+	});
+	return new Promise((ok) => proxy.listen(0, "127.0.0.1", () => ok({ proxy, serverUrl: `http://127.0.0.1:${proxy.address().port}` })));
+}
+
 /** Run the oracle against a local HTML file or local HTTP URL across metamorphic viewports/states. */
 export async function auditTarget(target, options = {}) {
 	const widths = options.widths ?? [320, 1280];
@@ -704,6 +784,7 @@ export async function auditTarget(target, options = {}) {
 
 	let server = null;
 	let url = target;
+	let requestedUrl = null;
 	let allowedOrigin = null;
 	if (!/^https?:\/\//.test(target)) {
 		const abs = resolve(target);
@@ -715,18 +796,25 @@ export async function auditTarget(target, options = {}) {
 	} else {
 		const parsed = new URL(target);
 		if (!isLocalHost(parsed.hostname)) throw new Error(`non-local URL refused: ${parsed.hostname}`);
+		requestedUrl = parsed.href;
 		url = await preflightLocalUrl(target);
 		allowedOrigin = new URL(url).origin;
 	}
 	const allowedParsed = new URL(allowedOrigin);
 	const expectedWsProto = allowedParsed.protocol === "https:" ? "wss:" : "ws:";
+	const blockedRequests = new Set();
+	const { proxy, serverUrl: proxyServerUrl } = await startOriginProxy(allowedParsed, blockedRequests);
 
-	const launched = await launchChromium({}, { root: repoRoot(options.root, server ? target : undefined) });
-	if (launched.error) { server?.close(); throw new Error(launched.error); }
+	const launched = await launchChromium(
+		{ proxy: { server: proxyServerUrl }, args: ["--proxy-bypass-list=<-loopback>"] },
+		{ root: repoRoot(options.root, server ? target : undefined) },
+	);
+	if (launched.error) { proxy.closeAllConnections?.(); proxy.close(); server?.close(); throw new Error(launched.error); }
 
 	const browser = launched.browser;
 	// Enforce HTTP origin and read-only policy at the browser CDP level across every target (main page, popups,
-	// iframes, dedicated/shared workers) and every redirect hop before Chromium connects.
+	// iframes, dedicated/shared workers) and every redirect hop before Chromium connects; the local proxy enforces
+	// the same origin boundary for TCP/WebSocket connections including worker WebSockets.
 	const browserCdp = await browser.newBrowserCDPSession();
 	await browserCdp.send("Fetch.enable", { patterns: [{ urlPattern: "*", requestStage: "Request" }] });
 	const allFindings = [];
@@ -735,8 +823,9 @@ export async function auditTarget(target, options = {}) {
 	let environment = {};
 	let zoomMethod = null;
 	let zoomIncomplete = 0;
+	let auditedFinalUrl = url;
 	const failedAssets = new Set();
-	const blockedRequests = new Set();
+	const failedSubresources = new Set();
 	let activePassAssetErrors = [];
 	browserCdp.on("Fetch.requestPaused", async (ev) => {
 		const d = decide({ method: ev.request.method, url: ev.request.url, postData: ev.request.postData }, { appOrigins: [allowedOrigin] });
@@ -767,38 +856,56 @@ export async function auditTarget(target, options = {}) {
 				reducedMotion: p.reducedMotion ? "reduce" : "no-preference",
 				serviceWorkers: "block",
 			});
+			if (typeof ctx.routeWebSocket !== "function") {
+				await ctx.close();
+				throw new Error("Playwright BrowserContext.routeWebSocket is required to enforce WebSocket origin guard");
+			}
+			await ctx.routeWebSocket("**", (ws) => {
+				try {
+					const wsUrl = new URL(ws.url());
+					if (wsUrl.protocol === expectedWsProto && wsUrl.host === allowedParsed.host) {
+						ws.connectToServer();
+					} else {
+						blockedRequests.add(`WS ${ws.url()} (non-allowed origin)`);
+						ws.close({ code: 1008, reason: "blocked by audit-dom local-only guard" });
+					}
+				} catch {
+					blockedRequests.add(`WS ${ws.url()} (invalid URL)`);
+					ws.close({ code: 1008, reason: "blocked by audit-dom" });
+				}
+			});
 			const page = await ctx.newPage();
 			ctx.on("page", (popup) => { popup.close().catch(() => {}); });
 			const passAssetErrors = [];
 			activePassAssetErrors = passAssetErrors;
 			const cdp = await ctx.newCDPSession(page);
-			if (typeof ctx.routeWebSocket === "function") {
-				await ctx.routeWebSocket("**", (ws) => {
-					try {
-						const wsUrl = new URL(ws.url());
-						if (wsUrl.protocol === expectedWsProto && wsUrl.host === allowedParsed.host) {
-							ws.connectToServer();
-						} else {
-							blockedRequests.add(`WS ${ws.url()} (non-allowed origin)`);
-							ws.close({ code: 1008, reason: "blocked by audit-dom local-only guard" });
-						}
-					} catch {
-						blockedRequests.add(`WS ${ws.url()} (invalid URL)`);
-						ws.close({ code: 1008, reason: "blocked by audit-dom" });
-					}
-				});
-			}
 			page.on("requestfailed", (req) => {
-				if (!["stylesheet", "script"].includes(req.resourceType())) return;
+				const rt = req.resourceType();
 				const errText = req.failure()?.errorText || "failed";
 				// Requests aborted by Fetch.requestPaused are already classified once using the destination URL.
 				if (errText.includes("ERR_BLOCKED_BY_CLIENT")) return;
-				if (req.resourceType() === "stylesheet" && isExternalFontStylesheet(req.url(), allowedOrigin)) return;
-				passAssetErrors.push(`${req.resourceType()} failed: ${req.url()} (${errText})`);
+				if (["stylesheet", "script"].includes(rt)) {
+					if (rt === "stylesheet" && isExternalFontStylesheet(req.url(), allowedOrigin)) return;
+					passAssetErrors.push(`${rt} failed: ${req.url()} (${errText})`);
+				} else {
+					try {
+						if (new URL(req.url()).origin === allowedOrigin) {
+							failedSubresources.add(`${rt} failed: ${req.url()} (${errText})`);
+						}
+					} catch {}
+				}
 			});
 			page.on("response", (res) => {
-				if (res.status() >= 400 && ["stylesheet", "script"].includes(res.request().resourceType())) {
-					passAssetErrors.push(`${res.request().resourceType()} HTTP ${res.status()}: ${res.url()}`);
+				if (res.status() < 400) return;
+				const rt = res.request().resourceType();
+				if (["stylesheet", "script"].includes(rt)) {
+					passAssetErrors.push(`${rt} HTTP ${res.status()}: ${res.url()}`);
+				} else if (rt !== "document") {
+					try {
+						if (new URL(res.url()).origin === allowedOrigin) {
+							failedSubresources.add(`${rt} HTTP ${res.status()}: ${res.url()}`);
+						}
+					} catch {}
 				}
 			});
 			try {
@@ -810,6 +917,7 @@ export async function auditTarget(target, options = {}) {
 				if (!isLocalHost(finalUrl.hostname) || finalUrl.origin !== allowedOrigin) {
 					throw new Error(`refused navigation outside allowed local origin: ${finalUrl.href}`);
 				}
+				auditedFinalUrl = finalUrl.href;
 				await settleEntranceAnimations(page);
 				if (p.zoom !== 100) {
 					const zoomInfo = await page.evaluate((z) => {
@@ -886,17 +994,24 @@ export async function auditTarget(target, options = {}) {
 	} finally {
 		await browserCdp.detach().catch(() => {});
 		await browser.close();
+		proxy.closeAllConnections?.();
+		proxy.close();
+		server?.closeAllConnections?.();
 		server?.close();
 	}
 
+	environment.requestedUrl = requestedUrl;
+	environment.finalUrl = auditedFinalUrl;
+	environment.redirected = Boolean(requestedUrl && auditedFinalUrl !== requestedUrl);
 	environment.zoomMethod = zoomMethod;
 	environment.zoomIncomplete = zoomIncomplete;
 	environment.failedAssets = [...failedAssets];
+	environment.failedSubresources = [...failedSubresources];
 	environment.blockedRequests = [...blockedRequests];
 	const errors = allFindings.filter((f) => f.severity === "error");
 	const advisories = allFindings.filter((f) => f.severity === "advisory");
 	const owners = [...new Set(allFindings.map((f) => f.owner))].sort();
-	return { target, passes: passes.map((p) => p.label), errors, advisories, owners, inventory, environment };
+	return { target, finalUrl: auditedFinalUrl, passes: passes.map((p) => p.label), errors, advisories, owners, inventory, environment };
 }
 
 const KNOWN_FLAGS = new Set(["--widths", "--height", "--zoom", "--no-reduced-motion", "--theme", "--root", "--json", "--strict", "--help", "-h"]);
@@ -933,6 +1048,9 @@ async function main(argv) {
 			console.log(JSON.stringify(report, null, 2));
 		} else {
 			console.log(`audit-dom: ${report.target} (${report.passes.join(", ")})`);
+			if (report.environment.redirected) {
+				console.log(`  REDIRECTED: requested ${report.environment.requestedUrl} -> audited ${report.environment.finalUrl}`);
+			}
 			console.log(`  errors: ${report.errors.length}, advisories: ${report.advisories.length}`);
 			for (const f of [...report.errors, ...report.advisories]) {
 				console.log(`  [${f.severity.toUpperCase()}] ${f.id} (${f.pass}) @ ${f.selector}: ${f.detail} -> ${f.owner}`);
@@ -943,6 +1061,9 @@ async function main(argv) {
 			}
 			if (report.environment.zoomMethod) {
 				console.log(`  zoom method: ${report.environment.zoomMethod}`);
+			}
+			if (report.environment.failedSubresources?.length) {
+				console.log(`  failed subresources (notes): ${report.environment.failedSubresources.join("; ")}`);
 			}
 			if (report.environment.blockedRequests?.length) {
 				console.log(`  blocked requests (notes): ${report.environment.blockedRequests.join("; ")}`);

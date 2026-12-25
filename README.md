@@ -81,6 +81,7 @@ Repository-owned code and skills are licensed under [MIT](LICENSE). Adopted comp
 - **MIT** — root repository ([LICENSE](LICENSE)) and most adopted skills and patches, each retaining its local `LICENSE*` file.
 - **BSD-3-Clause** — UX writing principles in [`awesome-interface`](skills/awesome-interface/), adapted from [toss/apps-in-toss-harness](https://github.com/toss/apps-in-toss-harness) ([notice](skills/awesome-interface/LICENSE.toss-apps-in-toss-harness)).
 - **CC-BY-4.0** — AI-slop cleanup workflow and CJK typography notes in [`awesome-interface`](skills/awesome-interface/), adapted from [heydamir/unslop](https://github.com/heydamir/unslop) by Damir Sokolovsky (`@heydamir`) ([notice](skills/awesome-interface/LICENSE.unslop)).
+- **CC0-1.0** — bundled brand icon paths in [`diagram-design`](skills/diagram-design/), redistributed from [simple-icons/simple-icons](https://github.com/simple-icons/simple-icons) (see [`references/primitive-icons.md`](skills/diagram-design/references/primitive-icons.md)).
 - **OFL-1.1** (not redistributed) — Korean fonts downloaded at build time by [`awesome-slides`](skills/awesome-slides/) under their own OFL-1.1 terms.
 
 This repository accepts no issues, pull requests, or support requests; you may fork it under the applicable licenses. See [CONTRIBUTING.md](CONTRIBUTING.md).

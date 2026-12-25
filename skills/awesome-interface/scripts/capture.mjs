@@ -19,7 +19,7 @@ Usage
 
   Example, with the app served on port 3000 (omit --out to auto-create a unique temporary folder):
   node capture.mjs --base http://localhost:3000 --kind before \\
-    --surfaces /tmp/ui-review/surfaces.tsv --writes /tmp/ui-review/writes.txt
+    --surfaces <dir>/surfaces.tsv --writes <dir>/writes.txt
 
 Routes
   --routes <r>...      each a path (/settings/profile) or surface=path (profile=/settings/profile), separated by
@@ -117,7 +117,7 @@ async function main(argv) {
 		if (val("--writes") && argv.includes("--no-backend")) die("give --writes or --no-backend, not both");
 	}
 	const bodiesFile = val("--bodies") && resolve(val("--bodies"));
-	if (argv.includes("--bodies") && !bodiesFile) die("--bodies takes a file, such as /tmp/ui-review/bodies.before.json");
+	if (argv.includes("--bodies") && !bodiesFile) die("--bodies takes a file, such as <dir>/bodies.before.json");
 	if (bodiesFile && statusOnly) die("--bodies records request bodies from a capture, so it does not go with --status");
 	const widths = val("--widths", "390,1280").split(",").map(Number);
 	if (widths.some((w) => !w)) die("--widths takes numbers, such as 390,1280");

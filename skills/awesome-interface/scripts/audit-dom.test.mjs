@@ -235,6 +235,18 @@ test("browser oracle detects defects, edge cases, failed loads, and redirects ac
 		} else if (req.url === "/with-redir-css") {
 			res.writeHead(200, { "content-type": "text/html" });
 			res.end(`<!doctype html><html><head><link rel="stylesheet" href="/redir-asset.css"></head><body><h1>Wide</h1><div style="width:2000px">x</div></body></html>`);
+		} else if (req.url === "/dash") {
+			res.writeHead(302, { location: "/login" });
+			res.end();
+		} else if (req.url === "/login") {
+			res.writeHead(200, { "content-type": "text/html" });
+			res.end("<!doctype html><html><body><h1>Sign in</h1><img src='/missing-logo.png' alt='logo'><script>fetch('/api/orders').catch(() => {});</script></body></html>");
+		} else if (req.url === "/api/orders") {
+			res.writeHead(500);
+			res.end("err");
+		} else if (req.url === "/w.js") {
+			res.writeHead(200, { "content-type": "application/javascript" });
+			res.end(`new WebSocket("ws://127.0.0.1:${otherServer.address().port}/from-worker"); new WebSocket("ws://" + location.host + "/worker-same");`);
 		} else if (req.url === "/popup-redir") {
 			res.writeHead(302, { location: `http://127.0.0.1:${otherServer.address().port}/popup-leak` });
 			res.end();
@@ -255,6 +267,7 @@ test("browser oracle detects defects, edge cases, failed loads, and redirects ac
 					fetch("/api/log", { method: "POST", body: "{}" }).catch(() => {});
 					window.open("/popup-redir");
 					new SharedWorker("/sw.js");
+					new Worker("/w.js");
 					new WebSocket("ws://" + location.host + "/ws");
 					new WebSocket("ws://127.0.0.1:${otherServer.address().port}/ws");
 				</script>
@@ -297,13 +310,25 @@ test("browser oracle detects defects, edge cases, failed loads, and redirects ac
 		assert.ok(sameOriginWsUpgrades >= 1, "same-origin WebSocket must connect even without trailing slash");
 		assert.equal(otherOriginWsUpgrades, 0, "cross-origin WebSocket must be blocked");
 
+		// Same-origin redirect (/dash -> /login) reports finalUrl + redirected flag, and 404 img / 500 API stay in failedSubresources.
+		const dashRes = await auditTarget(`${base}/dash`, { widths: [1280], zoom: 0, reducedMotion: false });
+		assert.equal(dashRes.environment.redirected, true);
+		assert.equal(dashRes.finalUrl, `${base}/login`);
+		assert.deepEqual(dashRes.environment.failedAssets, []);
+		assert.ok(dashRes.environment.failedSubresources.some((s) => s.includes("/missing-logo.png")), JSON.stringify(dashRes.environment.failedSubresources));
+		assert.ok(dashRes.environment.failedSubresources.some((s) => s.includes("/api/orders")), JSON.stringify(dashRes.environment.failedSubresources));
+
 		const edgeHtml = join(tmp, "edge.html");
 		writeFileSync(
 			edgeHtml,
 			`<!doctype html><html lang="en"><head><style>
 @keyframes appear { from { opacity: 0 } to { opacity: 1 } }
-@keyframes pulse { 50% { opacity: 0.4 } }
-.multi { animation: appear 1s, pulse 2s infinite; }
+@keyframes wobble { 50% { transform: translateX(4px); } }
+@keyframes fadePulse { 50% { opacity: 0.4; } }
+.multi { animation: appear 1s, wobble 2s infinite; }
+.opacity-only { animation: fadePulse 2s infinite; }
+.live::before { content: ""; display: inline-block; width: 8px; height: 8px; animation: wobble 1s infinite; }
+.oklch-card { width: 240px; padding: 12px; border-left: 4px solid oklch(0.606 0.25 292.7); box-shadow: 0 0 24px color-mix(in srgb, #8b5cf6 80%, white); }
 .scroll-dark { width: 120px; overflow-x: auto; white-space: nowrap; }
 @media (prefers-color-scheme: dark) { .scroll-dark::-webkit-scrollbar { display: none; } }
 .scroll-horiz { width: 120px; overflow-x: auto; white-space: nowrap; }
@@ -316,14 +341,20 @@ a.pseudo-named::before { content: "Close"; }
 .closed-overlay { opacity: 0; pointer-events: none; position: fixed; inset: 0; }
 </style></head><body>
 <h1>Edge cases</h1>
-<div class="multi">pulse</div>
+<div class="multi">wobble</div>
+<div class="opacity-only">calm fade</div>
+<span class="live">Live</span>
+<div class="oklch-card">OKLCH accent and glow</div>
 <img id="save-img" alt="Save settings" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">
 <button id="titled" title="Close"><svg width="10" height="10"></svg></button>
 <button id="svgnamed"><svg role="img" aria-label="Save" width="10" height="10"></svg></button>
 <button id="imglabelled" aria-labelledby="save-img"><svg width="10" height="10"></svg></button>
 <a id="pseudolink" href="#x" class="pseudo-named"></a>
+<a id="legal" href="#l">© 2026 Acme™</a>
+<button id="next">Next ▶</button>
 <button id="hiddenonly"><span aria-hidden="true">X</span></button>
 <button id="icontag" role="tab"><svg width="10" height="10"></svg></button>
+<div id="divbtn" role="button" style="width:20px;height:20px"></div>
 <dialog open>Modeless 1</dialog><dialog open>Modeless 2</dialog>
 <div class="closed-overlay"><div role="dialog" aria-modal="true">Hidden 1</div><div role="dialog" aria-modal="true">Hidden 2</div></div>
 <div class="scroll-dark">aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa</div>
@@ -334,9 +365,22 @@ a.pseudo-named::before { content: "Close"; }
 		);
 		const edge = await auditTarget(edgeHtml, { widths: [1280], zoom: 0, theme: "light" });
 		assert.ok(edge.errors.some((f) => f.id === "reduced-motion-loop" && f.selector === "div.multi"), JSON.stringify(edge.errors));
-		assert.deepEqual(edge.errors.filter((f) => f.id === "unnamed-interactive").map((f) => f.selector).sort(), ["button#hiddenonly", "button#icontag"]);
+		assert.ok(edge.errors.some((f) => f.id === "reduced-motion-loop" && f.selector === "span.live::before"), JSON.stringify(edge.errors));
+		assert.ok(!edge.errors.some((f) => f.id === "reduced-motion-loop" && f.selector === "div.opacity-only"), JSON.stringify(edge.errors));
+		assert.ok(edge.advisories.some((f) => f.id === "reduced-motion-opacity-loop" && f.selector === "div.opacity-only"), JSON.stringify(edge.advisories));
+		assert.ok(edge.advisories.some((f) => f.id === "decorative-left-accent-border" && f.selector === "div.oklch-card"), JSON.stringify(edge.advisories));
+		assert.ok(edge.advisories.some((f) => f.id === "chrome-glow-or-gradient-text" && f.selector === "div.oklch-card"), JSON.stringify(edge.advisories));
+		assert.equal(edge.advisories.filter((f) => f.id === "emoji-in-functional-ui").length, 0, JSON.stringify(edge.advisories));
+		assert.deepEqual(edge.errors.filter((f) => f.id === "unnamed-interactive").map((f) => f.selector).sort(), ["button#hiddenonly", "button#icontag", "div#divbtn"]);
 		assert.equal(edge.errors.filter((f) => f.id === "stacked-dialogs").length, 0);
 		assert.equal(edge.advisories.filter((f) => f.id === "hidden-overflow-scrollbar").length, 0);
+
+		// Clipped horizontal overflow under body { overflow-x: hidden } is reported as an advisory, not a scrollable-overflow error.
+		const clippedHtml = join(tmp, "clipped.html");
+		writeFileSync(clippedHtml, `<!doctype html><html lang="en"><body style="margin:0;overflow-x:hidden"><h1>Clipped</h1><div style="width:2000px">off-canvas</div></body></html>`);
+		const clipped = await auditTarget(clippedHtml, { widths: [1280], zoom: 0, reducedMotion: false });
+		assert.equal(clipped.errors.filter((f) => f.id === "horizontal-overflow").length, 0);
+		assert.ok(clipped.advisories.some((f) => f.id === "clipped-horizontal-overflow"), JSON.stringify(clipped.advisories));
 
 		// Fade-in entrance animation AND below-the-fold IntersectionObserver reveal must settle;
 		// paused/exit animations and display:contents text wrappers must stay visible.

@@ -478,7 +478,7 @@
       "adopted_on": "2026-09-10",
       "source": "cathrynlavery/diagram-design",
       "ownership": "harness-owned; excluded from skills CLI updates",
-      "license": "MIT",
+      "license": "MIT AND CC0-1.0",
       "license_paths": [
         "skills/diagram-design/LICENSE",
         "skills/diagram-design/LICENSE.stack-diagram"
@@ -513,6 +513,11 @@
           "snapshot_sha256": "f4c9973e77f6a729371afd7baac02b698ce7cd13f4589663ffd49dea33837d13",
           "license": "MIT",
           "license_path": "skills/stack-diagram/LICENSE"
+        },
+        {
+          "source": "https://github.com/simple-icons/simple-icons",
+          "license": "CC0-1.0",
+          "use": "Bundled monochrome brand icon SVG paths redistributed in references/primitive-icons.md and assets/icons.html under CC0-1.0 (brand trademarks remain with their respective owners)."
         }
       ],
       "local_changes": [
